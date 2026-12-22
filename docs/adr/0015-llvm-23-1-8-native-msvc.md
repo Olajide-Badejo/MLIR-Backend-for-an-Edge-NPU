@@ -56,6 +56,7 @@ cmake -G Ninja -S C:/dev/llvm-project/llvm -B C:/dev/llvm-project/build
   -DLLVM_ENABLE_PROJECTS=mlir -DLLVM_TARGETS_TO_BUILD=host
   -DLLVM_INSTALL_UTILS=ON -DLLVM_INSTALL_GTEST=ON
   -DMLIR_ENABLE_BINDINGS_PYTHON=ON -DPython3_EXECUTABLE=C:/dev/venvs/mlir-build/Scripts/python.exe
+  -DPython_EXECUTABLE=C:/dev/venvs/mlir-build/Scripts/python.exe
   -DLLVM_PARALLEL_COMPILE_JOBS=12 -DLLVM_PARALLEL_LINK_JOBS=2
   -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_LIBXML2=OFF
   -DLLVM_INCLUDE_BENCHMARKS=OFF -DCMAKE_INSTALL_PREFIX=C:/dev/llvm-install
@@ -98,6 +99,11 @@ The choices inside it, each for a reason:
 - One LLVM build, hours long, on the laptop. CI never rebuilds it; it
   downloads an install prefix packaged from this build (ADR 0016).
 - The project is pinned to Python 3.12 by the bindings.
+- The bindings build is sensitive to which Python CMake finds. Both
+  `Python3_EXECUTABLE` and `Python_EXECUTABLE` must name the 3.12 venv, or the
+  `Python_` lookup can pick another installed Python and nanobind builds the
+  extensions for it; `docs/BUILD.md` records the trap and the stale cache
+  entries to delete.
 - **Risk for Option 2:** MLIR text and bytecode written by upstream 23.1.8 may
   not parse in Intel's fork, or the reverse, if the two have drifted. That is
   a question for gate N0 of Section 19, to be answered by trying it, and a

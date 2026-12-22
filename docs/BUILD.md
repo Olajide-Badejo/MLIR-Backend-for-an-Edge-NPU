@@ -63,6 +63,7 @@ cmake -G Ninja -S C:/dev/llvm-project/llvm -B C:/dev/llvm-project/build
   -DLLVM_ENABLE_PROJECTS=mlir -DLLVM_TARGETS_TO_BUILD=host
   -DLLVM_INSTALL_UTILS=ON -DLLVM_INSTALL_GTEST=ON
   -DMLIR_ENABLE_BINDINGS_PYTHON=ON -DPython3_EXECUTABLE=C:/dev/venvs/mlir-build/Scripts/python.exe
+  -DPython_EXECUTABLE=C:/dev/venvs/mlir-build/Scripts/python.exe
   -DLLVM_PARALLEL_COMPILE_JOBS=12 -DLLVM_PARALLEL_LINK_JOBS=2
   -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_LIBXML2=OFF
   -DLLVM_INCLUDE_BENCHMARKS=OFF -DCMAKE_INSTALL_PREFIX=C:/dev/llvm-install
@@ -77,6 +78,26 @@ ninja -C C:/dev/llvm-project/build
 `LLVM_PARALLEL_LINK_JOBS=2` is there because a static MLIR tool link takes
 several gigabytes, and the laptop has 31.5 GB. The build has about 6000 steps
 and takes hours, once.
+
+### Known issue: FindPython has two prefixes, and nanobind caches the wrong one
+
+CMake's FindPython modules come in two spellings, `Python3_*` and `Python_*`,
+and LLVM's configure uses both. Setting only `-DPython3_EXECUTABLE` left the
+`Python_` lookup free, and on this laptop it found
+`C:/Users/olaji/AppData/Local/Python/pythoncore-3.15-64`. nanobind then built
+the MLIR Python extension modules for CPython 3.15 (`cp315`), and the stub
+generation step failed when it tried to import them from the 3.12 venv.
+
+The fix is to pass **both** variables, naming the same interpreter, as the
+configure line above does. On a build directory that was already configured
+with the wrong interpreter that is not enough: delete the cached `NB_SUFFIX`,
+`NB_SUFFIX_S` and `_Python_RUNTIME_LIBRARY_RELEASE` entries from
+`C:/dev/llvm-project/build/CMakeCache.txt` (or the whole cache) before
+reconfiguring, because they keep the 3.15 values otherwise.
+
+To check the result, `python -c "from mlir import ir"` with the venv's Python
+and `PYTHONPATH=C:/dev/llvm-project/build/tools/mlir/python_packages/mlir_core`
+must succeed.
 
 ## 2. The project's Python environment
 
@@ -94,11 +115,16 @@ only openvino, numpy, pytest, ruff, black, mypy and reuse.
 ```
 cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release ^
   -DMLIR_DIR=C:/dev/llvm-project/build/lib/cmake/mlir ^
-  -DPython3_EXECUTABLE=C:/dev/npu-mlir/.venv/Scripts/python.exe
+  -DPython3_EXECUTABLE=C:/dev/npu-mlir/.venv/Scripts/python.exe ^
+  -DPython_EXECUTABLE=C:/dev/npu-mlir/.venv/Scripts/python.exe
 cmake --build build
 cmake --build build --target check-npu
 ```
 
+- This project looks up only `Python3_EXECUTABLE`, for lit and the bindings
+  test, and builds no Python extension, so the two prefix trap above cannot
+  bite here. `Python_EXECUTABLE` is passed as well so that both lookups agree
+  if a later phase adds one.
 - **Build type must be Release** to match the LLVM build. A Debug build of this
   project links the debug C++ runtime against an LLVM built with the release
   runtime, and MSVC refuses the mix (`_ITERATOR_DEBUG_LEVEL` and

@@ -42,7 +42,8 @@ python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-lock.txt
 cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release ^
   -DMLIR_DIR=C:/dev/llvm-project/build/lib/cmake/mlir ^
-  -DPython3_EXECUTABLE=C:/dev/npu-mlir/.venv/Scripts/python.exe
+  -DPython3_EXECUTABLE=C:/dev/npu-mlir/.venv/Scripts/python.exe ^
+  -DPython_EXECUTABLE=C:/dev/npu-mlir/.venv/Scripts/python.exe
 cmake --build build --target check-npu
 .venv\Scripts\python -m pytest
 .venv\Scripts\python scripts\probe_npu.py
