@@ -8,9 +8,9 @@ Semantic Versioning once a release is tagged.
 
 Release 3.0.0 rebuilds the compiler from scratch for the Intel NPU 5010 in
 place of the simulated edge NPU. The repository is renamed
-`MLIR-Backend-for-an-Edge-NPU`. The section headed `[Unreleased]` below holds
-the v2 line's entries, which shipped as `v2.0.0` (tag at e1a94d3); they are
-left as written.
+`MLIR-Backend-for-an-Edge-NPU`. The section headed `[2.0.0]` below holds the
+v2 line's entries, which shipped as `v2.0.0` (tag at e1a94d3); they are left as
+written.
 
 ### Phase P0: foundations
 
@@ -37,7 +37,11 @@ left as written.
 - **Ported from v2 at e1a94d3:** the dash lint and its fixture, the REUSE
   setup, the pre-commit hooks and `.clang-format` (ADR 0017).
 
-## [Unreleased]
+## [2.0.0] - 2026-12-22
+
+The simulated edge NPU line, phases P0 to P13 and P13b of the v2 rebuild,
+tagged at e1a94d3. Phase P14 (INT8) was not completed; its work stays on the
+branch `phase/p14-int8` and is not part of this release.
 
 ### Interphase P13b: the nightly suite, red on main for twelve days
 
