@@ -22,6 +22,10 @@ project(npu-mlir VERSION 3.0.0 LANGUAGES CXX C)
 set(CMAKE_CXX_STANDARD 20 CACHE STRING "C++ standard to conform to")
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+# No C++20 modules are used. With C++20, Ninja and MSVC, CMake otherwise scans
+# every source for module dependencies, the MSVC std module interfaces
+# included, which costs build steps and prints D9025 warnings for nothing.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
 set(CMAKE_BUILD_WITH_INSTALL_NAME_DIR ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)

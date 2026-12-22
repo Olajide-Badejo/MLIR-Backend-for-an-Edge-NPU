@@ -10,7 +10,13 @@
 # REQUIRES: mlir-python-bindings
 # RUN: %python %s | FileCheck %s
 
+import os
+
 from mlir import ir
+
+# Where the package came from, so the test fails if some other mlir on the
+# path shadowed the LLVM tree's bindings.
+print("bindings:", os.path.dirname(os.path.abspath(ir.__file__)))
 
 with ir.Context() as ctx, ir.Location.unknown():
     module = ir.Module.parse("""
@@ -22,5 +28,6 @@ with ir.Context() as ctx, ir.Location.unknown():
     assert module.operation.verify()
     print(module)
 
+# CHECK: bindings: {{.*}}python_packages{{[/\\]}}mlir_core{{[/\\]}}mlir
 # CHECK: func.func @double(%arg0: f32) -> f32
 # CHECK: arith.addf %arg0, %arg0 : f32
