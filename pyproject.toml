@@ -1,0 +1,89 @@
+# SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+
+[project]
+name = "npu-mlir"
+version = "3.0.0.dev0"
+description = "An MLIR compiler for the Intel NPU, through OpenVINO IR and the Intel NPU compiler"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+authors = [{ name = "Olajide Badejo", email = "olajideayomidebadejo@gmail.com" }]
+
+# The direct dependencies of P0, pinned exactly. requirements-lock.txt pins the
+# full transitive closure they resolved to on 2026-12-22, which is what CI and
+# the venv install from. onnx, onnxruntime and torch join at P3.
+#
+# Python is held to 3.12 because the MLIR Python bindings in the LLVM build are
+# compiled for exactly one minor version, and it is 3.12 (docs/BUILD.md).
+dependencies = [
+  "openvino==2026.5.1",
+  "numpy==2.5.5",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest==9.2.0",
+  "black==26.12.0",
+  "ruff==0.17.8",
+  "mypy==2.5.0",
+  # The charset-normalizer extra is what lets reuse detect file encodings on
+  # Windows, where python-magic has no libmagic to load and reuse refuses to
+  # start without one of the two.
+  "reuse[charset-normalizer]==6.3.0",
+]
+
+[build-system]
+requires = ["setuptools>=78"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = []
+
+# The grammar target of both formatters is requires-python's floor, not the
+# developer's interpreter. v2's D-0038 is why: a newer target let syntax
+# through that the older CI interpreter could not parse.
+[tool.black]
+line-length = 88
+target-version = ["py312"]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+extend-exclude = ["scripts/testdata"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+# lit execs its config files with `config` and `lit_config` already bound in
+# the namespace. There is no import to write for either and upstream MLIR
+# writes them the same way, so F821 here describes lit's calling convention
+# rather than a bug.
+"test/lit.cfg.py" = ["F821"]
+"test/Unit/lit.cfg.py" = ["F821"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["scripts", "test/Python"]
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+strict_equality = true
+exclude = ["scripts/testdata/"]
+
+[tool.pytest.ini_options]
+testpaths = ["test/Python"]
+# -ra prints a line for every test that did not pass, skips included, with the
+# reason. A skipped hardware test has to be visible in the log of a green run,
+# or "skipped because there is no NPU" and "passed on the NPU" look the same.
+addopts = "-ra"
+markers = [
+  "npu: needs an Intel NPU visible to OpenVINO; skipped with the reason when there is none",
+]
