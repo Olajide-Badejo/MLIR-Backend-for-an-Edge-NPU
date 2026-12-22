@@ -1,0 +1,175 @@
+<!--
+SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+
+SPDX-License-Identifier: MIT
+-->
+
+# Building on Windows
+
+*Diataxis type: how-to.*
+
+Release 3.0.0 builds natively on Windows with MSVC. There is no WSL step and
+nothing here depends on it: the NPU is driven through the Windows driver. The
+versions below are the ones this project was set up with on 2026-12-22.
+
+## Prerequisites
+
+| Tool | Version | Notes |
+|---|---|---|
+| Windows | 11 Home, build 26300 | |
+| Visual Studio Build Tools 2022 | 17.14 (Developer Command Prompt v17.14.47), MSVC toolset 14.44.35207, compiler 19.44.35230, Windows SDK 10.0.26100 | The "Desktop development with C++" workload. VS Code is an editor only; the compiler, linker and SDK come from the Build Tools. |
+| CMake | 4.5.2 | 3.28 or newer is required. |
+| Ninja | 1.13.2 | |
+| Git | 2.56.1 | `core.autocrlf=false`; `.gitattributes` decides line endings. |
+| GitHub CLI | 2.108.0 | Only for publishing the LLVM package. |
+| Python | 3.12.10 | Exactly 3.12: the MLIR Python bindings are built for one minor version. |
+| Intel NPU driver | 32.0.100.4841 | Only for running on the device; offline compilation needs none. |
+
+**The repository must be at a path with no spaces.** lit and FileCheck do not
+support them. This project uses `C:\dev\npu-mlir` and the LLVM tree at
+`C:\dev\llvm-project`.
+
+Every command below runs inside the MSVC x64 environment. Either open "x64
+Native Tools Command Prompt for VS 2022", or call the environment script first:
+
+```
+call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
+```
+
+## 1. LLVM and MLIR 23.1.8, built once
+
+The pin and the reasons for it are in [ADR 0015](adr/0015-llvm-23-1-8-native-msvc.md).
+The source is a shallow clone of the upstream tag:
+
+```
+git clone --depth 1 --branch llvmorg-23.1.8 https://github.com/llvm/llvm-project.git C:\dev\llvm-project
+```
+
+The MLIR Python bindings need a Python with their build requirements. A
+separate venv keeps them apart from the project's:
+
+```
+py -3.12 -m venv C:\dev\venvs\mlir-build
+C:\dev\venvs\mlir-build\Scripts\python -m pip install -r C:\dev\llvm-project\mlir\python\requirements.txt
+```
+
+The configure line used for this project, verbatim (the full script, which
+also runs the build and writes `C:\dev\llvm-build.done` on success, is
+`C:\dev\llvm-build.cmd`):
+
+```
+cmake -G Ninja -S C:/dev/llvm-project/llvm -B C:/dev/llvm-project/build
+  -DCMAKE_BUILD_TYPE=Release -DLLVM_ENABLE_ASSERTIONS=ON
+  -DLLVM_ENABLE_PROJECTS=mlir -DLLVM_TARGETS_TO_BUILD=host
+  -DLLVM_INSTALL_UTILS=ON -DLLVM_INSTALL_GTEST=ON
+  -DMLIR_ENABLE_BINDINGS_PYTHON=ON -DPython3_EXECUTABLE=C:/dev/venvs/mlir-build/Scripts/python.exe
+  -DLLVM_PARALLEL_COMPILE_JOBS=12 -DLLVM_PARALLEL_LINK_JOBS=2
+  -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_LIBXML2=OFF
+  -DLLVM_INCLUDE_BENCHMARKS=OFF -DCMAKE_INSTALL_PREFIX=C:/dev/llvm-install
+```
+
+(In a `.cmd` file each line but the last ends in `^`.) Then:
+
+```
+ninja -C C:/dev/llvm-project/build
+```
+
+`LLVM_PARALLEL_LINK_JOBS=2` is there because a static MLIR tool link takes
+several gigabytes, and the laptop has 31.5 GB. The build has about 6000 steps
+and takes hours, once.
+
+## 2. The project's Python environment
+
+```
+cd C:\dev\npu-mlir
+py -3.12 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-lock.txt
+```
+
+`.venv` is gitignored. `requirements-lock.txt` pins the whole closure; P0 needs
+only openvino, numpy, pytest, ruff, black, mypy and reuse.
+
+## 3. Configure, build and test the project
+
+```
+cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release ^
+  -DMLIR_DIR=C:/dev/llvm-project/build/lib/cmake/mlir ^
+  -DPython3_EXECUTABLE=C:/dev/npu-mlir/.venv/Scripts/python.exe
+cmake --build build
+cmake --build build --target check-npu
+```
+
+- **Build type must be Release** to match the LLVM build. A Debug build of this
+  project links the debug C++ runtime against an LLVM built with the release
+  runtime, and MSVC refuses the mix (`_ITERATOR_DEBUG_LEVEL` and
+  `RuntimeLibrary` mismatches).
+- `check-npu` runs lit over `test/`. That covers the `npu-opt` smoke tests, the
+  MLIR Python bindings test in `test/Bindings`, and, through the nested suite
+  in `test/Unit`, every GoogleTest binary under `build/unittests`. lit comes
+  from the LLVM build tree (`build/bin/llvm-lit.py`) and FileCheck from its
+  `bin` directory.
+- On Windows lit runs RUN lines with its internal shell, since there is no
+  bash. Pipes, redirections, `not` and `env` work; shell builtins do not.
+- Configure stops if the LLVM was built with the Python bindings and they
+  cannot be found, and stops if no GoogleTest is found. Pass
+  `-DNPU_ENABLE_UNITTESTS=OFF` to build without the unit tests on purpose.
+- `compile_commands.json` is written to `build/` for editors and clangd.
+
+A single GoogleTest binary can also be run directly:
+
+```
+build\unittests\Registration\NPURegistrationTests.exe
+```
+
+## 4. Python checks
+
+```
+.venv\Scripts\python -m pytest
+bash scripts/dash-lint.sh
+bash scripts/dash-lint.sh --self-test
+.venv\Scripts\reuse lint
+.venv\Scripts\ruff check .
+.venv\Scripts\black --check .
+.venv\Scripts\mypy
+```
+
+pytest prints every skip with its reason. Tests marked `npu` need the device
+and are skipped, visibly, where OpenVINO sees no NPU. `bash` is Git Bash.
+
+## 5. The NPU probe
+
+```
+.venv\Scripts\python scripts\probe_npu.py --json probe_npu.json
+.venv\Scripts\python scripts\probe_npu.py --offline --json probe_offline.json
+```
+
+The first records the OpenVINO version, the NPU's properties and the OS,
+compiles a small convolution for the NPU, checks it against the CPU under a
+derived error bound, exports the blob and summarises its ELF sections. The
+second compiles for NPU platform 5010 without using the device
+(`NPU_PLATFORM=5010`, `NPU_COMPILER_TYPE=PLUGIN`); it is what CI runs. See
+[ADR 0016](adr/0016-ci-prebuilt-llvm-and-offline-npu-compile.md).
+
+## 6. Publishing the LLVM package for CI
+
+CI does not build LLVM. It downloads the release asset
+`llvm-23.1.8-msvc-x64.zip` from the GitHub release
+`toolchain-llvm-23.1.8-msvc`. After the LLVM build in step 1 has finished:
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\package-llvm.ps1
+gh release create toolchain-llvm-23.1.8-msvc --title "LLVM 23.1.8, MSVC" ^
+  --notes-file C:\dev\llvm-23.1.8-msvc-x64.zip.manifest.json ^
+  C:\dev\llvm-23.1.8-msvc-x64.zip C:\dev\llvm-23.1.8-msvc-x64.zip.sha256
+```
+
+The script installs the build tree into `C:\dev\llvm-install`, adds a
+relocatable `bin\llvm-lit.py`, checks the prefix holds what the project needs,
+and writes the archive and its SHA-256. GitHub refuses assets of 2 GiB or
+more, and the script fails if the archive is over that.
+
+## 7. pre-commit (optional)
+
+`.pre-commit-config.yaml` runs the same checks on commit. pre-commit is not in
+the lock file; install it into the venv if wanted. The local hooks need Git
+Bash and the venv's `reuse` on `PATH`.

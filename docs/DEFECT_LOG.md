@@ -4407,3 +4407,25 @@ the one minute number alone is what three of these four reds have in common.
   treated as exact, where the channel is a list of paths and the loss is every
   path after the first. **Silence and success looked alike**, which Section 19.0
   forbids for a step and which nobody had checked for an artifact.
+
+## Release 3.0.0 (from 2026-12-22)
+
+Entries from here on belong to release 3.0.0, the Intel NPU rebuild. They
+start at **D-0073**, because D-0066 to D-0072 are taken on `phase/p14-int8`.
+The Open and Resolved lists above are the v2 line's and stay as they were.
+
+### D-0073 the probe's ELF reader rejected a real NPU blob
+
+- **Found:** 2026-12-22, P0, by running `scripts/probe_npu.py` on the device.
+- **Reproduce:** at the first version of the reader, compile the probe model
+  for the NPU and summarise the exported blob; it failed with "section
+  'program.metadata.cmx' lies outside the file".
+- **What was wrong:** the reader bounds checked every section except NOBITS.
+  The NPU compiler writes on-chip memory allocations as vendor section types
+  (0x8aaaaaac, 0x8aaaaaad) with a size, no file bytes, and offset 0, so their
+  sizes (51200, 135936, 133888) exceed the 45185 byte file.
+- **Resolved:** 2026-12-22, before the probe was first committed (508da26). A
+  section at offset 0, or of type NULL or NOBITS, is an allocation with no file
+  bytes; every other section is still bounds checked.
+  `test_elf_summary_reads_sections_and_allocations` and
+  `test_elf_summary_refuses_a_section_past_the_end` pin both halves.

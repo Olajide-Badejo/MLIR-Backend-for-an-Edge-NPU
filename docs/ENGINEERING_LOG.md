@@ -6820,3 +6820,67 @@ the deltas, all 154 ablation cells against the end to end band, and the budget
 verdict. **They passed**, and inside the loop no cell went red at either timing
 bound. D-0064 recorded that P13's ablation band had been checked on this machine
 and nowhere else; it has now been checked on two.
+
+---
+
+**2026-12-22: the 3.0.0 era begins.** Every entry above this line belongs to
+v1 and v2, the simulated edge NPU (tags `v1.0.0` and `v2.0.0`). Every entry
+below it belongs to release 3.0.0, which targets the Intel NPU 5010 in the
+owner's laptop. Defect ids continue from D-0073 and ADRs from 0015.
+
+## 2026-12-22 Phase v3 P0: foundations
+
+**What P0 set up.** An out of tree MLIR project against upstream LLVM 23.1.8
+built natively with MSVC (ADR 0015), `npu-opt`, lit and GoogleTest on Windows
+behind one `check-npu` target, the Python tooling and lock file, the NPU probe,
+the ported dash lint and REUSE setup (ADR 0017), and a CI skeleton that gets
+LLVM from a release asset and compiles NPU blobs offline (ADR 0016).
+
+**Offline compilation, found rather than assumed.** The spec left open whether
+OpenVINO can compile an NPU blob without the device. The property is
+`NPU_PLATFORM` (`ov::intel_npu::platform`). Trying it on the laptop with
+OpenVINO 2026.5.1 and driver 32.0.100.4841:
+
+- `5010` and `NPU5010` are both accepted and give the same blob.
+- With `NPU_COMPILER_TYPE=PLUGIN` (the compiler in the openvino wheel) the
+  offline blob is byte identical to a default on-device compile's.
+- `NPU_PLATFORM=4000` also compiles with `PLUGIN`, on a 5010 machine, and
+  gives a different blob: the plugin compiler honours the platform and does
+  not need the device.
+- With `NPU_COMPILER_TYPE=DRIVER` the platforms with no matching device fail
+  with "Could not find a valid NPU device for the provided configuration",
+  and for 5010 the driver compiler's blob differs from the plugin compiler's.
+
+So CI pins `PLUGIN`. The proof that it works with no NPU at all is the CI
+`python` job, on a runner that has none; that has not run yet.
+
+**The blob's ELF has sections no textbook reader accepts.** The first version
+of the probe's ELF reader rejected the on-device blob: `program.metadata.cmx`
+claimed 51200 bytes at offset 0 in a 45185 byte file. The NPU compiler writes
+its on-chip memory allocations as vendor section types (0x8aaaaaac for the CMX
+metadata, 0x8aaaaaad for the three `buffer.CMX_NN` sections) with a size and
+no file bytes, at offset 0, much as NOBITS would. The reader now treats a
+section at offset 0 as an allocation and still bounds checks every section
+that has bytes. Recorded as D-0073. The probe model's blob is an ELF64
+relocatable file with machine 0 and 44 sections: 15 PROGBITS, 9 RELA, 3 SYMTAB,
+3 NOBITS, 2 STRTAB, 2 NOTE, a NULL, and seven sections of vendor types in the
+0x8aaaaaaa range (MetadataSection, PlatformInfo, perf.metrics, the compiler
+hash, a compatibility string and the CMX allocations).
+
+**Two upstream API facts the scaffold met.** `mlir::registerAllPasses` has no
+guard against a second call, and registering a pass pipeline twice is a fatal
+error in `PassRegistry.cpp`, so `mlir::npu::registerAllPasses` wraps it in a
+function local static. `DialectRegistry::getDialectNames` does not exist in
+23.1.8; the accessor is `getRegisteredDialectNames`.
+
+**Probe observations, not results.** On the device, the probe convolution
+(1x8x32x32 input, 16 3x3 filters, bias, ReLU) ran at f16 with a maximum
+|NPU - CPU| of 1.198e-3, 0.57 percent of the worst case rounding bound, and a
+host inclusive synchronous median of about 195 us over 100 runs. These come
+from one run with no committed result file, so law 3 keeps them out of the
+README; P5 measures properly.
+
+**The LLVM build was interrupted once.** The session that started it ended at
+step 3846 of 5976, killing the compiler mid file; it was not a compiler error.
+It was restarted from the same build directory and resumed where Ninja left
+off.
