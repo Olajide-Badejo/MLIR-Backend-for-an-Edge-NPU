@@ -6,18 +6,16 @@ SPDX-License-Identifier: MIT
 
 # MLIR Backend for an Edge NPU  
 
-This repository is mid rebuild. I am rewriting the compiler from scratch
-against the v3 build specification, and this README is a stub that says where
-the work stands rather than a description of something finished. The v1 release
-is tagged `v1.0.0` and stays reachable in git history; the rebuild releases as
-`v2.0.0`.
+This compiler takes a trained ONNX model down to a binary program for an edge
+NPU. The NPU is simulated: the program runs in a simulator I wrote, which also
+counts the cycles.
 
-**Current phase: P10, measurement.** The compiler runs end to end at three
-optimization levels. An ONNX model at opset 23 goes in and a simulated answer
-comes out, and it is checked against `onnxruntime` and against an independent
-numpy reference interpreter, over seven models, three levels, two batch sizes and
-five input classes. Every pass reports what it did to the program and what it
-cost, from inside the pipeline that ran it.
+It runs end to end on seven models at three optimization levels. Every result is
+checked against `onnxruntime` and against a separate numpy interpreter. Fusion,
+tiling, layout assignment and double buffering are all part of `-O2`.
+
+This is version 2, a rewrite from scratch. The first version is tagged `v1.0.0`.
+INT8 quantization is in progress on the `phase/p14-int8` branch.
 
 What exists: the out of tree MLIR project and its `npu-opt` (P0), the `npu`
 dialect on tensors (P1), the `npuisa` dialect and its two space memory model on
@@ -28,10 +26,6 @@ and its two port cost model (P7), the `npu-compile` driver with the end to end
 matrix and the regression baseline (P8), the optimization passes and the `-O1`
 and `-O2` levels (P9), and the result schema, the per pass instrumentation, the
 benchmark suite and the prediction mechanism (P10).
-
-What does not: tiling, layout assignment, double buffering and quantization, and
-every external cross check. The roofline bound, SCALE-Sim and Accelergy are P11;
-tiling and layout are P13; quantization is P14.
 
 ```
 scripts/npu-compile model.onnx -O 2 --emit nbin -o model.nbin
@@ -95,10 +89,6 @@ coefficient fails** Section 16.4's order of magnitude sanity check by a factor o
 `docs/NUMBERS.md` carries both accounts, and the registered prediction the
 SCALE-Sim comparison answers turned out to be mostly wrong, which is recorded
 without editing the prediction.
-
-**What is not measured yet.** Tiling arrives at P13 and quantization at P14.
-Every result file carries those fields as `null` with a reason naming the phase,
-rather than as a plausible number or an absent key.
 
 **What CI enforces, and what those numbers are worth.** 85 percent line coverage
 on `lib/Dialect`, `lib/Encoding` and `lib/Simulator`, and 90 percent on
