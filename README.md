@@ -7,10 +7,9 @@ SPDX-License-Identifier: MIT
 # MLIR Backend for an Edge NPU
 
 **Release 3.0.0 is being rebuilt from scratch for a real target: the Intel NPU
-(architecture 5010, "Intel AI Boost") in a Panther Lake laptop.** The project
-owns the ONNX frontend, its own MLIR dialects and passes, a Level Zero runtime
-and the measurement; Intel's NPU compiler generates the native code from
-OpenVINO IR. Nothing in this tree is finished yet, and no performance number
+(architecture 5010) in a Panther Lake laptop.** The project owns the ONNX
+frontend, its own MLIR dialects and passes, a Level Zero runtime and the
+measurement; Intel's NPU compiler generates the native code from OpenVINO IR. Nothing in this tree is finished yet, and no performance number
 is claimed until it is measured and committed.
 
 **Current phase: P0, foundations.** The build system, the `npu-opt` driver, lit
