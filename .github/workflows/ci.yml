@@ -1,0 +1,230 @@
+# SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+#
+# The CI skeleton of release 3.0.0 (spec Section 17, docs/adr/0016).
+#
+#   lint            dash lint and its self test, reuse lint, ruff, black, mypy
+#   python          pytest on Windows and Linux, which includes compiling a
+#                   blob for NPU platform 5010 on a runner with no NPU: the
+#                   first real proof that offline compilation works
+#   build-and-test  configure against the prebuilt LLVM 23.1.8 release asset,
+#                   build, and run check-npu (lit plus the GoogleTest suite)
+#
+# A step that cannot do its job fails. Nothing here skips quietly: a missing
+# LLVM package is a red build-and-test, not a green one with nothing tested,
+# and the on-device pytest is the only skip, printed with its reason.
+
+name: ci
+
+on:
+  push:
+    branches:
+      - main
+      - "phase/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  LLVM_RELEASE_TAG: toolchain-llvm-23.1.8-msvc
+  LLVM_ASSET: llvm-23.1.8-msvc-x64.zip
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      # The whole lock rather than the linters alone: at P0 it is small, mypy
+      # needs numpy and openvino to check the probe, and one install line
+      # means the linters CI runs are exactly the versions the venv runs.
+      - name: Install the lock file
+        run: |
+          set -euxo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+
+      # The fixture is what proves the exemption fires in both directions. A
+      # linter that passes everything looks the same as one that checks
+      # nothing, and the self test tells them apart.
+      - name: dash lint
+        run: bash scripts/dash-lint.sh
+
+      - name: dash lint self test
+        run: bash scripts/dash-lint.sh --self-test
+
+      - name: reuse lint
+        run: reuse lint
+
+      - name: ruff
+        run: ruff check .
+
+      - name: black --check
+        run: black --check --diff .
+
+      - name: mypy
+        run: mypy
+
+  python:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install the lock file
+        shell: bash
+        run: |
+          set -euxo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+
+      # test_offline_compile_for_platform_5010 runs here on a machine with no
+      # NPU. If OpenVINO cannot compile for platform 5010 without the device,
+      # this step is red, which is the answer the spec asks P0 to find out.
+      # The on-device test is skipped and -ra prints why.
+      - name: pytest
+        shell: bash
+        run: python -m pytest
+
+      - name: Keep the offline probe report
+        if: always()
+        shell: bash
+        run: |
+          python scripts/probe_npu.py --offline --json probe-offline.json \
+            --blob probe-offline.blob || true
+
+      - name: Upload the offline probe report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: probe-offline-${{ matrix.os }}
+          path: |
+            probe-offline.json
+            probe-offline.blob
+          if-no-files-found: error
+
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v5
+
+      - name: Set up Python
+        id: python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install the lock file
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # The LLVM package is built on the owner's laptop by
+      # scripts/package-llvm.ps1 and published as a release asset, because
+      # building LLVM on a hosted runner takes hours (docs/adr/0016). If the
+      # release or the asset is missing, this step fails and the job is red.
+      # It must never be turned into a skip: a green build-and-test that built
+      # nothing is the one outcome this job exists to rule out.
+      - name: Download the prebuilt LLVM 23.1.8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP "llvm-download"
+          New-Item -ItemType Directory -Force $dest | Out-Null
+          gh release download $env:LLVM_RELEASE_TAG --repo $env:GITHUB_REPOSITORY `
+            --pattern $env:LLVM_ASSET --pattern "$env:LLVM_ASSET.sha256" --dir $dest
+          if ($LASTEXITCODE -ne 0) {
+            Write-Output "::error::Could not download $env:LLVM_ASSET from release $env:LLVM_RELEASE_TAG. The toolchain package is missing; run scripts/package-llvm.ps1 and publish it (docs/BUILD.md). This job fails rather than skips."
+            exit 1
+          }
+          $zip = Join-Path $dest $env:LLVM_ASSET
+          $expected = ((Get-Content -Raw "$zip.sha256").Trim() -split '\s+')[0]
+          $actual = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+          if ($expected -ne $actual) {
+            Write-Output "::error::SHA-256 mismatch for $env:LLVM_ASSET (expected $expected, got $actual)."
+            exit 1
+          }
+          # A short path with no spaces, because lit and FileCheck support none.
+          New-Item -ItemType Directory -Force C:\llvm | Out-Null
+          tar -x -f $zip -C C:\llvm
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path C:\llvm\lib\cmake\mlir\MLIRConfig.cmake)) {
+            Write-Output "::error::The package has no lib/cmake/mlir/MLIRConfig.cmake."
+            exit 1
+          }
+          Get-Content C:\llvm\npu-mlir-toolchain.json
+
+      # The MSVC environment, imported into every later step, without a third
+      # party action: vswhere finds the newest Visual Studio with the x64
+      # toolset and vcvars64.bat's resulting environment is copied out.
+      - name: Set up the MSVC environment
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { Write-Output "::error::No Visual Studio with the x64 toolset."; exit 1 }
+          $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvars64.bat"
+          cmd /c "`"$vcvars`" >nul && set" | ForEach-Object {
+            if ($_ -match '^([^=]+)=(.*)$') {
+              "$($matches[1])=$($matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            }
+          }
+
+      - name: Tool versions
+        run: |
+          cl 2>&1 | Select-Object -First 1
+          cmake --version
+          ninja --version
+          python --version
+
+      - name: Configure
+        run: |
+          cmake -G Ninja -S . -B build `
+            -DCMAKE_BUILD_TYPE=Release `
+            -DMLIR_DIR=C:/llvm/lib/cmake/mlir `
+            -DPython3_EXECUTABLE="${{ steps.python.outputs.python-path }}"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Build
+        run: |
+          cmake --build build
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # check-npu runs the lit suite and, through test/Unit, every GoogleTest
+      # binary, so this one step is both "check-npu" and "the gtests".
+      - name: check-npu
+        run: |
+          cmake --build build --target check-npu
+          if ($LASTEXITCODE -ne 0) { exit 1 }
