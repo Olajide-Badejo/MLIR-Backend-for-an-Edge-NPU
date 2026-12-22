@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+#
+# Every text file is stored and checked out with LF, on Windows too. lit and
+# FileCheck compare bytes, the dash lint reads bytes, and a CRLF that crept in
+# through a Windows checkout would make the same test behave differently on the
+# two CI operating systems. core.autocrlf is false in this clone, so this file
+# is the one place line endings are decided.
+
+* text=auto eol=lf
+
+# Batch files are the exception that proves the rule: cmd.exe misparses labels
+# and multi-line carets in LF files, so they keep CRLF.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Bytes whose exact content is the point. An NPU blob is an ELF file, a .npy
+# is compared for exact equality, and none of them may be normalised or diffed
+# as text.
+*.blob binary
+*.bin binary
+*.onnx binary
+*.npy binary
+*.png binary
+*.pdf binary

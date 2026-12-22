@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+
+# Build trees. Out of tree by construction, never committed.
+build/
+build-*/
+cmake-build-*/
+out/
+compile_commands.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+venv/
+.venv/
+
+# Generated NPU artefacts. A blob is the output of a compile, the probe writes
+# one on every run, and OpenVINO IR pairs are regenerated from models. None of
+# them belong in history; a blob that a test needs as an input is added with
+# an explicit negation and its reason, as v2 did for its fuzz corpus.
+*.blob
+*.onnx
+/probe_npu.json
+
+# LaTeX intermediates.
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+
+# Editors and OS
+.vscode/
+.idea/
+.vs/
+*.swp
+.DS_Store
+Thumbs.db
