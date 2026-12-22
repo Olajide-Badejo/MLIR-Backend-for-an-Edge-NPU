@@ -13,14 +13,12 @@
 from mlir import ir
 
 with ir.Context() as ctx, ir.Location.unknown():
-    module = ir.Module.parse(
-        """
+    module = ir.Module.parse("""
         func.func @double(%x: f32) -> f32 {
           %0 = arith.addf %x, %x : f32
           return %0 : f32
         }
-        """
-    )
+        """)
     assert module.operation.verify()
     print(module)
 

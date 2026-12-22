@@ -78,6 +78,13 @@ no_implicit_optional = true
 strict_equality = true
 exclude = ["scripts/testdata/"]
 
+# openvino ships .pyi files but no py.typed marker, so mypy will not read them
+# and reports the import as untyped. The probe treats OpenVINO objects as Any
+# at that boundary, which is the honest annotation until it does.
+[[tool.mypy.overrides]]
+module = ["openvino", "openvino.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["test/Python"]
 # -ra prints a line for every test that did not pass, skips included, with the
