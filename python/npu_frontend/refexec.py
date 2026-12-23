@@ -35,6 +35,7 @@ model; ADR 0029 records why the analytic bounds were not usable.
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -61,14 +62,18 @@ class ExecutionError(Exception):
 
 @dataclass
 class Bounded:
-    """An output: its exact value and the error scale of a low precision run."""
+    """An output: its exact value, the error scale of a low precision run,
+    and the deterministic bound of the quantization levels that run may
+    choose differently (zero without a quantizer, ADR 0037)."""
 
     value: Array
     error: Array
+    discrete: Array | None = None
 
     @property
     def tolerance(self) -> Array:
-        return tolerances.CONFIDENCE * self.error
+        bound = tolerances.CONFIDENCE * self.error
+        return bound if self.discrete is None else bound + self.discrete
 
 
 @dataclass
@@ -80,9 +85,22 @@ class _Op:
     input_type: str
     """The element type of the first operand (the float side of a quantize)."""
     rng: np.random.Generator
-    precision: str | None = None
-    """The element type every float op computes in, when it is not the
-    module's own: a compiler that lowers an f32 module to f16 (ADR 0033)."""
+    arithmetic: tolerances.Arithmetic = tolerances.ONNXRUNTIME
+    """How the implementation under test computes (`tolerances.Arithmetic`)."""
+    from_quantize: bool = False
+    """The first operand is an `npu.quantize`'s result (an activation pair)."""
+    bounds: list[Array | None] | None = None
+    """Each operand's deterministic quantization bound, or None for none."""
+    bound: Array | None = None
+    """Set by an op that creates or carries a deterministic bound."""
+    samples: int = SAMPLES
+    """The perturbed samples beside the exact one."""
+
+    @property
+    def precision(self) -> str | None:
+        """The element type every float op computes in, when it is not the
+        module's own: a compiler that lowers an f32 module to f16 (ADR 0033)."""
+        return self.arithmetic.precision
 
     @property
     def attributes(self) -> dict[str, Any]:
@@ -107,9 +125,14 @@ class _Op:
         return tolerances.UNDERFLOW[self.computed(self.result_type.element_type)]
 
     def accumulation(self, terms: int) -> float:
+        """A sum in the compute type (a pool, a normalisation's statistics)."""
         return tolerances.accumulation(
             terms, self.computed(self.result_type.element_type)
         )
+
+    def contraction(self, terms: int) -> float:
+        """A contraction's sum, in the dialect's accumulator (ADR 0036)."""
+        return tolerances.accumulation(terms, tolerances.CONTRACTION_ACCUMULATOR)
 
     def rounding(self, value: Array) -> Array:
         """The scale of one rounding of `value` to the result type."""
@@ -239,7 +262,7 @@ def _clamp(op: _Op) -> Result:
 
 def _elementary(op: _Op, value: Array, x: Array) -> Result:
     approximation = (
-        tolerances.ELEMENTARY_ERROR * op.u() * np.maximum(np.abs(_exact(x)), 1.0)
+        op.arithmetic.elementary_error * op.u() * np.maximum(np.abs(_exact(x)), 1.0)
     )
     return value, approximation + op.eta()
 
@@ -288,12 +311,19 @@ def _conv2d(op: _Op) -> Result:
         )
     magnitude = _conv(np.abs(_exact(x)), np.abs(_exact(w)), attributes)
     terms = int(np.prod(w.shape[2:]))
+    roundings = 1.0
     if len(op.inputs) == 3:
         bias = op.inputs[2]
         value = value + bias[:, None, :, None, None]
         magnitude = magnitude + np.abs(_exact(bias))[None, :, None, None]
         terms += 1
-    return value, op.accumulation(terms) * magnitude + op.rounding(_exact(value))
+        # -O0 lowers the bias to an Add after the Convolution (ADR 0033):
+        # the convolution's result and the sum each round once.
+        if op.precision is not None:
+            roundings = 2.0
+    return value, op.contraction(terms) * magnitude + roundings * op.rounding(
+        _exact(value)
+    )
 
 
 def _pool(op: _Op, x: Array, fill: float) -> Array:
@@ -322,7 +352,7 @@ def _matmul(op: _Op) -> Result:
     a, b = _aligned(op)
     value = np.matmul(a, b)
     magnitude = np.matmul(np.abs(_exact(a)), np.abs(_exact(b)))
-    return value, op.accumulation(a.shape[-1]) * magnitude + op.rounding(_exact(value))
+    return value, op.contraction(a.shape[-1]) * magnitude + op.rounding(_exact(value))
 
 
 def _batch_norm(op: _Op) -> Result:
@@ -392,7 +422,7 @@ def _scaled_dot_product_attention(op: _Op) -> Result:
     exact_scores = _exact(scores)
     scores = op.perturb(
         scores,
-        op.accumulation(depth)
+        op.contraction(depth)
         * np.matmul(np.abs(_exact(q)), np.abs(_exact(k_t)))
         / math.sqrt(depth)
         + 2 * u * np.abs(exact_scores)
@@ -408,16 +438,20 @@ def _scaled_dot_product_attention(op: _Op) -> Result:
         weights,
         _exact(weights)
         * (
-            tolerances.SOFTMAX_ERROR * u
+            op.arithmetic.softmax_error * u
             + u * np.abs(exact_shift)
-            + op.accumulation(keys)
+            + op.contraction(keys)
             + 2 * u
         )
-        + op.eta(),
+        + (
+            op.eta()
+            if op.arithmetic.softmax_floor is None
+            else op.arithmetic.softmax_floor
+        ),
     )
     value = np.matmul(weights, v)
     magnitude = np.matmul(np.abs(_exact(weights)), np.abs(_exact(v)))
-    return value, op.accumulation(keys) * magnitude + op.rounding(_exact(value))
+    return value, op.contraction(keys) * magnitude + op.rounding(_exact(value))
 
 
 def _reshape(op: _Op) -> Result:
@@ -469,25 +503,133 @@ _STORAGE_RANGE: Final[dict[str, tuple[int, int]]] = {
 def _quantize(op: _Op) -> Result:
     """`saturate(round_half_to_even(x / s) + z)`.
 
-    The division (or a multiplication by a rounded reciprocal) rounds, so in
-    the perturbed samples `x / s` moves by up to `2u |x / s|` before it is
-    rounded to an integer: an input next to a half integer rounds either way
-    across the samples, which is exactly the discrete error a low precision
-    evaluation can make there.
+    Under the stochastic model (P3) the division (or a multiplication by a
+    rounded reciprocal) rounds, so in the perturbed samples `x / s` moves by
+    up to `2u |x / s|` before it is rounded to an integer: an input next to a
+    half integer rounds either way across the samples, which is exactly the
+    discrete error a low precision evaluation can make there.
+
+    Under the discrete model (ADR 0037) every sample takes the exact level,
+    and the elements the implementation may put on another level are found
+    and bounded instead (`_ambiguous_levels`).
     """
     (x,) = op.inputs
     scales, zero_points = _quantization_parameters(op, x.ndim - 1)
     low, high = _STORAGE_RANGE[op.result_type.element_type]
     quotient = x / scales
+    if op.arithmetic.quantization == "discrete" and op.precision is not None:
+        exact = _exact(quotient)
+        zero = zero_points[0] if np.ndim(zero_points) else zero_points
+        levels = np.clip(np.rint(exact) + zero, low, high)
+        op.bound = _ambiguous_levels(op, x, scales, zero_points, low, high, levels)
+        return levels[None], 0.0
     quotient = op.perturb(quotient, 2 * op.u(op.input_type) * np.abs(_exact(quotient)))
     return np.clip(np.rint(quotient) + zero_points, low, high), 0.0
+
+
+def _f16_limits(
+    op: _Op, scales: Array, zero_points: Array, low: int, high: int
+) -> tuple[Array, Array]:
+    """The FakeQuantize limits -O0 writes: `s (qmin - z)` and `s (qmax - z)`,
+    each rounded once to the compute type (ADR 0033), without the sample axis."""
+    dtype = np.float16 if op.precision == "f16" else np.float32
+    scale = scales[0] if np.ndim(scales) else scales
+    zero = zero_points[0] if np.ndim(zero_points) else zero_points
+    il = np.asarray(scale * (low - zero)).astype(dtype).astype(np.float64)
+    ih = np.asarray(scale * (high - zero)).astype(dtype).astype(np.float64)
+    return il, ih
+
+
+def _ambiguous_levels(
+    op: _Op,
+    x: Array,
+    scales: Array,
+    zero_points: Array,
+    low: int,
+    high: int,
+    levels: Array,
+) -> Array:
+    """How many levels each element may land from its exact one, in an
+    implementation that quantizes on the f16 limit grid (ADR 0037).
+
+    The implementation computes the position of `x` on the grid between the
+    f16 limits, `p16 = (x - il) / (ih - il) (qmax - qmin)`, which is the
+    NPU's grid exactly (measured, `experiments/p4/kernel_error.json`). Its
+    `x` differs from the exact one by the error that reached the quantizer:
+    up to `CONFIDENCE * sigma` of the samples, plus any deterministic bound
+    carried in. Its position may also be off by its own arithmetic
+    (`QUANTIZER_ARITHMETIC`). Every level reachable from that interval, with
+    either tie rule, is a level the implementation may choose; the bound is
+    the largest distance from the exact level.
+    """
+    il, ih = _f16_limits(op, scales, zero_points, low, high)
+    count = high - low
+    step = (ih - il) / count
+    exact_x = _exact(x)
+    if x.shape[0] > 1:
+        sigma = np.sqrt(np.mean((x[1:] - exact_x) ** 2, axis=0))
+    else:
+        sigma = np.zeros(exact_x.shape)
+    incoming = op.bounds[0] if op.bounds and op.bounds[0] is not None else 0.0
+    position = (exact_x - il) / step
+    spread = (tolerances.CONFIDENCE * sigma + incoming) / np.abs(step)
+    spread = spread + tolerances.QUANTIZER_ARITHMETIC * tolerances.UNIT_ROUNDOFF[
+        "f32"
+    ] * (np.abs(position) + count)
+    lowest = np.clip(np.ceil(position - spread - 0.5), 0, count)
+    highest = np.clip(np.floor(position + spread + 0.5), 0, count)
+    exact_level = levels - low
+    return np.maximum(np.maximum(exact_level - lowest, highest - exact_level), 0.0)
 
 
 def _dequantize(op: _Op) -> Result:
     (q,) = op.inputs
     scales, zero_points = _quantization_parameters(op, q.ndim - 1)
     value = (q - zero_points) * scales
-    return value, op.rounding(_exact(value))
+    storage = op.input_type
+    if op.precision is None or storage not in ("i8", "ui8"):
+        # The module's own arithmetic, or an i32 bias, which -O0 folds into
+        # one constant rounded once (ADR 0033): one rounding.
+        return value, op.rounding(_exact(value))
+    low, high = _STORAGE_RANGE[storage]
+    if op.from_quantize:
+        # An activation pair is one FakeQuantize on the f16 limit grid: its
+        # levels sit at `il + k (ih - il) / (qmax - qmin)`, a fixed and known
+        # distance from the exact ones, which is bounded here exactly; a
+        # level chosen differently moves the value by one f16 step per level.
+        il, ih = _f16_limits(op, scales, zero_points, low, high)
+        level = _exact(q) - low
+        grid = il + level * (ih - il) / (high - low)
+        step = np.abs(ih - il) / (high - low)
+        carried = op.bounds[0] if op.bounds and op.bounds[0] is not None else 0.0
+        # The grid value is then rounded to the compute type, a rounding of
+        # the grid value rather than of the exact one; an implementation that
+        # forms `il + k * step` in f32 adds that arithmetic's error, as the
+        # position's (`QUANTIZER_ARITHMETIC`).
+        arithmetic = (
+            tolerances.QUANTIZER_ARITHMETIC
+            * tolerances.UNIT_ROUNDOFF["f32"]
+            * (np.abs(il) + np.abs(level * step))
+        )
+        op.bound = (
+            np.abs(grid - _exact(value))
+            + op.u() * np.abs(grid)
+            + arithmetic
+            + carried * step
+        )
+        return value, op.rounding(_exact(value))
+    # Weights: Convert, Subtract and Multiply by the scale, an f16 constant
+    # (ADR 0033). The scale's rounding is shared by every weight of its
+    # channel, so it is one perturbation per channel and sample, not one per
+    # element; then the product rounds once, which the caller adds.
+    if not op.samples:
+        return value, op.rounding(_exact(value))
+    scale = np.asarray(scales, dtype=np.float64)
+    if scale.ndim == 0:
+        scale = scale.reshape((1,) * q.ndim)
+    noise = op.rng.uniform(-1.0, 1.0, size=(op.samples, *scale.shape[1:]))
+    moved = np.concatenate([scale, scale * (1.0 + op.u() * noise)], axis=0)
+    return (q - zero_points) * moved, op.rounding(_exact(value))
 
 
 #: Every op of the dialect. An op added to NPUOps.td and not here raises by
@@ -518,6 +660,93 @@ OPS: Final[dict[str, Callable[[_Op], Result]]] = {
 }
 
 
+# =============================================================================
+# The deterministic quantization bound, carried through the ops after a
+# quantizer (ADR 0037).
+# =============================================================================
+
+#: The largest slope of each elementwise function: a bound `e` on its input
+#: becomes `slope * e` on its output. GELU's derivative peaks at 1.1289 (at
+#: x = 1.4142 * 1.0); HSwish's at 1.5 (x = 3).
+_SLOPES: Final[dict[str, float]] = {
+    "relu": 1.0,
+    "clamp": 1.0,
+    "sigmoid": 0.25,
+    "hard_swish": 1.5,
+    "gelu": 1.129,
+}
+
+
+def _carry(op: _Op) -> Array | None:
+    """The deterministic bound on `op`'s result, from its operands' bounds.
+
+    Each rule is the op's exact sensitivity to a bounded change of an
+    operand: a linear op maps the bound through the absolute values of its
+    other operand, a 1-Lipschitz op passes it on, a monotone function scales
+    it by its largest slope. An op with no rule here refuses a nonzero bound
+    by name rather than carry a wrong one: the INT8 bound of a normalisation
+    or an attention is P7's. Bounds have no sample axis, so numpy's right
+    aligned broadcasting is ONNX's.
+    """
+    bounds = op.bounds or []
+    if not any(b is not None for b in bounds):
+        return None
+    name = op.operation.name
+
+    def bound(index: int) -> Array:
+        b = bounds[index] if index < len(bounds) else None
+        shape = op.inputs[index].shape[1:]
+        return np.zeros(shape) if b is None else np.broadcast_to(b, shape)
+
+    def magnitude(index: int) -> Array:
+        return np.abs(_exact(op.inputs[index]))
+
+    if name in _SLOPES:
+        return _SLOPES[name] * bound(0)
+    if name == "hard_sigmoid":
+        return abs(float(op.attributes["alpha"])) * bound(0)
+    if name == "reshape":
+        return bound(0).reshape(op.result_type.shape)
+    if name == "transpose":
+        return bound(0).transpose(op.attributes["permutation"])
+    if name == "slice":
+        window = zip(op.attributes["offsets"], op.attributes["sizes"], strict=True)
+        return bound(0)[tuple(slice(o, o + n) for o, n in window)]
+    if name == "concat":
+        parts = [bound(i) for i in range(len(op.inputs))]
+        return np.concatenate(parts, axis=op.attributes["axis"])
+    if name == "add":
+        return bound(0) + bound(1)
+    if name == "mul":
+        return magnitude(1) * bound(0) + magnitude(0) * bound(1) + bound(0) * bound(1)
+    if name == "matmul":
+        a, b = bound(0), bound(1)
+        return np.matmul(a, magnitude(1)) + np.matmul(magnitude(0), b) + np.matmul(a, b)
+    if name == "conv2d":
+        attributes = op.attributes
+        out = _conv(bound(0), magnitude(1), attributes)
+        out = out + _conv(magnitude(0), bound(1), attributes)
+        out = out + _conv(bound(0), bound(1), attributes)
+        if len(op.inputs) == 3:
+            out = out + bound(2)[None, :, None, None]
+        return out
+    if name == "max_pool2d":
+        return _pool(op, bound(0), 0.0).max(axis=(4, 5))
+    if name == "avg_pool2d":
+        ones = np.ones((1, 1, *bound(0).shape[2:]))
+        count = _pool(op, ones, 0.0).sum(axis=(4, 5))
+        return _pool(op, bound(0), 0.0).sum(axis=(4, 5)) / count
+    if name == "batch_norm":
+        gamma, variance = _exact(op.inputs[1]), _exact(op.inputs[4])
+        scale = np.abs(gamma / np.sqrt(variance + op.attributes["epsilon"]))
+        return bound(0) * scale[None, :, None, None]
+    raise ExecutionError(
+        f"npu.{name} ({op.operation.location}) has a quantized operand, and the "
+        "reference interpreter has no deterministic bound for a quantization "
+        "step through it (ADR 0037)"
+    )
+
+
 def execute(
     function: Function,
     inputs: Sequence[Array],
@@ -525,18 +754,27 @@ def execute(
     samples: int = SAMPLES,
     seed: int = DEFAULT_SEED,
     precision: str | None = None,
+    arithmetic: tolerances.Arithmetic | None = None,
 ) -> list[Bounded]:
     """Run the function on `inputs` (one array per argument, in order).
 
     Returns, per result, the exact value and the root mean square distance
     of the perturbed samples from it, the error scale the tolerance is a
-    multiple of. With `samples = 0` only the exact value is computed.
+    multiple of, and the deterministic quantization bound (ADR 0037). With
+    `samples = 0` only the exact value is computed.
 
-    `precision` (`"f16"`) computes the error scales as if every float value
-    were held in that type: each float argument and constant is rounded to
-    it once and every op rounds in it, which is what the -O0 lowering does
-    to an f32 module (ADR 0033). The exact value is unchanged.
+    `arithmetic` says how the implementation under test computes
+    (`tolerances.Arithmetic`; onnxruntime by default). Its precision
+    (`"f16"`, or the `precision` argument, which overrides it) computes the
+    error scales as if every float value were held in that type: each float
+    argument and constant is rounded to it once and every op rounds in it,
+    which is what the -O0 lowering does to an f32 module (ADR 0033). The
+    exact value is unchanged.
     """
+    arithmetic = arithmetic or tolerances.ONNXRUNTIME
+    if precision is not None:
+        arithmetic = dataclasses.replace(arithmetic, precision=precision)
+    precision = arithmetic.precision
     if precision is not None and precision not in tolerances.UNIT_ROUNDOFF:
         raise ExecutionError(f"precision {precision!r} is not one of f32, f16")
     if len(inputs) != len(function.arguments):
@@ -547,6 +785,8 @@ def execute(
     rng = np.random.default_rng(seed)
     values: dict[str, Array] = {}
     types: dict[str, TensorType] = {}
+    producers: dict[str, str] = {}
+    bounds: dict[str, Array] = {}
     for (name, tensor_type), array in zip(function.arguments, inputs, strict=True):
         if tuple(array.shape) != tensor_type.shape:
             raise ExecutionError(
@@ -585,9 +825,19 @@ def execute(
             [values[name] for name in operation.operands],
             types[operation.operands[0]].element_type if operation.operands else "",
             rng,
-            precision,
+            arithmetic,
+            from_quantize=bool(operation.operands)
+            and producers.get(operation.operands[0]) == "quantize",
+            bounds=[bounds.get(name) for name in operation.operands],
+            samples=samples,
         )
         value, scale = implementation(op)
+        carried = op.bound if op.bound is not None else _carry(op)
+        if carried is not None:
+            bounds[operation.result] = np.broadcast_to(
+                carried, operation.result_type.shape
+            ).copy()
+        producers[operation.result] = operation.name
         if value.shape[1:] != operation.result_type.shape:
             raise ExecutionError(
                 f"npu.{operation.name} ({operation.location}) computed shape "
@@ -607,5 +857,5 @@ def execute(
             spread = np.sqrt(np.mean((stacked[1:] - exact) ** 2, axis=0))
         else:
             spread = np.zeros(exact.shape)
-        results.append(Bounded(exact, spread))
+        results.append(Bounded(exact, spread, bounds.get(name)))
     return results

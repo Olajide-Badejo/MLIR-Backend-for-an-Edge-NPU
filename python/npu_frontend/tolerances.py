@@ -45,11 +45,24 @@ and overflowed on ViT-Tiny, whose LayerNorms amplify an upstream bound about
 tenfold each (ADR 0029). A bound that can never fail is not a check. The
 constants below are the only inputs not derived from the IEEE formats, and
 each says where it comes from.
+
+**An NPU run (P4, ADRs 0036 and 0037)** uses the same machinery with the
+arithmetic the device was measured to have (`NPU_O0`): every float value
+held in f16 (the -O0 lowering rounds arguments and weights once), every op
+rounding once in f16 to nearest even, contractions summed in f32
+(`CONTRACTION_ACCUMULATOR`, the dialect's semantics), the NPU's own
+transcendental and softmax kernels (`NPU_ELEMENTARY_ERROR`,
+`NPU_SOFTMAX_ERROR`, `NPU_SOFTMAX_FLOOR`, measured), and for a quantizer a
+deterministic bound on the levels the device may choose differently. The
+NPU's answer is compared with the reference interpreter under that bound,
+and with onnxruntime under the bound of both inexact evaluations
+(`combined`).
 """
 
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from typing import Final
 
 import numpy as np
@@ -99,6 +112,96 @@ ELEMENTARY_ERROR: Final[float] = 4.0
 SOFTMAX_ERROR: Final[float] = 64.0
 
 
+#: Error of the NPU's own elementwise transcendental kernels (Sigmoid, Gelu,
+#: HSigmoid, HSwish) in f16, in units of `u * max(|x|, 1)` with the f16 `u`.
+#:
+#: **Measured, on the NPU, with a test that keeps it true.** Intel publishes
+#: no error bound for the NPU's SHAVE kernels. On 2026-12-23, NPU 5010,
+#: driver 32.0.100.4841, the plugin compiler of OpenVINO 2026.5.1, a sweep of
+#: 300,001 f16 inputs in [-40, 40] through the whole pipeline
+#: (`scripts/npu_kernel_error.py`, `experiments/p4/kernel_error.json`)
+#: measured at most 2.21 (Gelu). The constant is that maximum, doubled and
+#: rounded up to a power of two, as for `ELEMENTARY_ERROR`.
+#: `test_tolerance_constants.py` checks it against the committed
+#: measurement everywhere, and `test_npu_kernel_error.py` re-measures it on
+#: a machine with the NPU.
+NPU_ELEMENTARY_ERROR: Final[float] = 8.0
+
+#: Relative error of the NPU's softmax inside ScaledDotProductAttention, in
+#: units of `u * p` (f16 `u`) for a probability `p`. **Measured** by the same
+#: script, on exactly representable scores at three scales over 256 keys:
+#: at most 11.35 over the weights in f16's normal range; doubled and rounded
+#: up to a power of two. Re-measured by the same tests.
+NPU_SOFTMAX_ERROR: Final[float] = 32.0
+
+#: The absolute error of the NPU's softmax weights below f16's normal range.
+#: **Measured** by the same probe: weights below 2^-14 came back up to
+#: 5.96e-5 from exact, which is a flush to zero of every subnormal weight, so
+#: the floor is 2^-14, f16's smallest normal number, where `UNDERFLOW` (half
+#: the smallest subnormal) assumes gradual underflow.
+NPU_SOFTMAX_FLOOR: Final[float] = 2.0**-14
+
+#: The type a contraction (`npu.conv2d`, `npu.matmul`, both products of
+#: `npu.scaled_dot_product_attention`) accumulates in, whatever its operand
+#: type: the dialect's semantics, fixed by ADR 0036 from the accumulation
+#: study (`experiments/p4/accumulation.json`). The NPU's f16 convolutions and
+#: matmuls form every product exactly and sum in f32, and so does
+#: onnxruntime's f16 CPU kernel; an f16 total is refuted by every long
+#: pattern of the study.
+CONTRACTION_ACCUMULATOR: Final[str] = "f32"
+
+#: How far the f16 grid's positions may lie from the exact ones because of a
+#: FakeQuantize's own arithmetic, in units of `u_f32 * (|p| + levels)`: four
+#: f32 roundings (the subtraction, the scale, the product, the rounding to
+#: an integer). The NPU measured none (its levels equal the f16 limit grid's
+#: computed exactly, `experiments/p4/kernel_error.json`); the term is there
+#: for an implementation that computes the position in f32.
+QUANTIZER_ARITHMETIC: Final[float] = 4.0
+
+
+@dataclass(frozen=True)
+class Arithmetic:
+    """How the implementation under test computes, as the error model sees it.
+
+    The reference interpreter's error scales (`refexec.execute`) describe a
+    low precision evaluation of the module by some implementation: which
+    type it holds float values in, which kernels compute its transcendental
+    functions, and how it handles a quantizer's discrete error.
+    """
+
+    name: str
+    precision: str | None
+    """Every float value is held in this type (`"f16"`: the -O0 lowering,
+    ADR 0033); `None` keeps the module's own types."""
+    elementary_error: float
+    softmax_error: float
+    quantization: str = "stochastic"
+    """`"stochastic"`: a quantizer's input is perturbed and the samples round
+    either way near a tie (P3, ADR 0029). `"discrete"`: every element that
+    the implementation may put on another level is found, and its step is
+    bounded deterministically and propagated (ADR 0037)."""
+    softmax_floor: float | None = None
+    """The absolute error of a softmax weight near zero; `None` is the
+    compute type's `UNDERFLOW` (gradual underflow)."""
+
+
+#: onnxruntime on the CPU, the module's own types (P3).
+ONNXRUNTIME: Final[Arithmetic] = Arithmetic(
+    "onnxruntime", None, ELEMENTARY_ERROR, SOFTMAX_ERROR
+)
+
+#: The NPU at -O0: every float value f16 (ADR 0033), the NPU's measured
+#: kernels, and the INT8-aware bound for quantizers (ADR 0037).
+NPU_O0: Final[Arithmetic] = Arithmetic(
+    "npu -O0",
+    "f16",
+    NPU_ELEMENTARY_ERROR,
+    NPU_SOFTMAX_ERROR,
+    "discrete",
+    NPU_SOFTMAX_FLOOR,
+)
+
+
 def unit_roundoff(element_type: str) -> float:
     return UNIT_ROUNDOFF[element_type] + REFERENCE_ROUNDOFF
 
@@ -108,15 +211,27 @@ def accumulation(terms: int, element_type: str) -> float:
     return math.sqrt(terms) * unit_roundoff(element_type)
 
 
+def combined(*sigmas: np.ndarray) -> np.ndarray:
+    """The error scale of the distance between two inexact evaluations whose
+    errors are independent: the root sum of squares of their scales."""
+    return np.sqrt(sum(np.square(np.asarray(s, dtype=np.float64)) for s in sigmas))
+
+
 def compare(
-    actual: np.ndarray, reference: np.ndarray, sigma: np.ndarray
+    actual: np.ndarray,
+    reference: np.ndarray,
+    sigma: np.ndarray,
+    discrete: np.ndarray | None = None,
 ) -> dict[str, float | bool]:
-    """How far `actual` is from `reference`, against `CONFIDENCE * sigma`.
+    """How far `actual` is from `reference`, against `CONFIDENCE * sigma`
+    plus the deterministic quantization bound `discrete` (ADR 0037).
 
     `ratio` is the worst `|actual - reference| / bound` over the elements; it
     passes at 1 or below. An element with a zero bound must agree exactly.
     """
-    bound = CONFIDENCE * sigma
+    bound = CONFIDENCE * np.asarray(sigma, dtype=np.float64)
+    if discrete is not None:
+        bound = bound + discrete
     difference = np.abs(np.asarray(actual, dtype=np.float64) - reference)
     finite = bool(np.all(np.isfinite(difference)))
     with np.errstate(divide="ignore", invalid="ignore"):
@@ -127,6 +242,9 @@ def compare(
     return {
         "max_abs_error": float(np.max(difference)) if difference.size else 0.0,
         "max_bound": float(np.max(bound)) if bound.size else 0.0,
+        "max_discrete": (
+            float(np.max(discrete)) if discrete is not None and bound.size else 0.0
+        ),
         "median_bound": float(np.median(bound)) if bound.size else 0.0,
         "max_abs_reference": (
             float(np.max(np.abs(reference))) if reference.size else 0.0

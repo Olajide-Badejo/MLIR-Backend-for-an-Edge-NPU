@@ -27,6 +27,7 @@ bitwise alike through npu-run and OpenVINO.
 
 from __future__ import annotations
 
+import dataclasses
 import io
 import json
 import subprocess
@@ -270,27 +271,26 @@ def test_the_ir_computes_the_model_on_cpu(
     request = compiled.create_infer_request()
     request.infer([inputs[n] for n in ir.argument_names])
     imported = import_model(model)
+    arithmetic = tolerances.ONNXRUNTIME
+    if name in QDQ_CASES:
+        # A FakeQuantize on the IR's limit grid: the INT8-aware bound of ADR
+        # 0037, at the IR's precision (f32 limits for the f32 IR).
+        arithmetic = dataclasses.replace(
+            arithmetic, precision=precision, quantization="discrete"
+        )
+    elif precision == "f16":
+        arithmetic = dataclasses.replace(arithmetic, precision="f16")
     bounded = refexec.execute(
         read_function(imported.generic),
         [inputs[n] for n in imported.argument_names],
-        precision=None if precision == "f32" else precision,
+        arithmetic=arithmetic,
     )
     for index, reference in enumerate(bounded):
         actual = request.get_output_tensor(index).data.astype(np.float64)
-        if name in QDQ_CASES:
-            step = max(float(s) for s in _dequantize_scales(imported.text))
-            limit = step * 1.001 + 8 * tolerances.unit_roundoff(precision) * float(
-                np.abs(reference.value).max()
-            )
-            assert float(np.abs(actual - reference.value).max()) <= limit
-        else:
-            measured = tolerances.compare(actual, reference.value, reference.error)
-            assert measured["passed"], measured
-
-
-def _dequantize_scales(npu_text: str) -> list[str]:
-    line = next(line for line in npu_text.splitlines() if "npu.dequantize" in line)
-    return line.split("scales = array<f32: ", 1)[1].split(">", 1)[0].split(", ")
+        measured = tolerances.compare(
+            actual, reference.value, reference.error, reference.discrete
+        )
+        assert measured["passed"], measured
 
 
 # =============================================================================
