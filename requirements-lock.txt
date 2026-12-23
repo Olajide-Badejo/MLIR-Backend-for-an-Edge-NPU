@@ -2,12 +2,17 @@
 #
 # SPDX-License-Identifier: MIT
 #
-# Fully resolved lock file for P0, CPython 3.12.10 on Windows 11, generated on
+# Fully resolved lock file, CPython 3.12.10 on Windows 11, generated on
 # 2026-12-22 with `pip freeze` from C:\dev\npu-mlir\.venv after installing
 # exactly what P0 needs: openvino 2026.5.1, numpy, pytest, ruff, black, mypy
 # and reuse (with its charset-normalizer extra). pyproject.toml pins the
-# direct choices; this file pins what they resolved to. onnx, onnxruntime and
-# torch arrive at P3.
+# direct choices; this file pins what they resolved to.
+#
+# P3 (2026-12-23, ADR 0026) added the ONNX frontend's onnx 1.24.0 and the
+# reference runtime onnxruntime 1.32.0 with their dependencies (protobuf,
+# ml_dtypes, flatbuffers), and clang-format 19.1.5 for the lint job. torch and
+# the rest of the export stack are in requirements-suite.txt instead, so that
+# a job that exports no model does not download them.
 #
 # Install with:
 #
@@ -24,22 +29,28 @@ attrs==26.1.0
 black==26.12.0
 boolean.py==5.0
 charset-normalizer==3.5.3
+clang-format==19.1.5
 click==8.5.1
 colorama==0.4.6
+flatbuffers==26.12.11
 iniconfig==2.3.1
 Jinja2==3.1.6
 librt==0.17.0
 license-expression==30.4.4
 MarkupSafe==3.0.4
-mypy==2.5.0
+ml_dtypes==0.7.0
 mypy_extensions==1.2.0
+mypy==2.5.0
 numpy==2.5.5
-openvino==2026.5.1
+onnx==1.24.0
+onnxruntime==1.32.0
 openvino-telemetry==2026.5.1
+openvino==2026.5.1
 packaging==26.4
 pathspec==1.1.1
 platformdirs==4.16.0
 pluggy==1.7.0
+protobuf==7.37.1
 Pygments==2.21.1
 pytest==9.2.0
 python-debian==1.1.1

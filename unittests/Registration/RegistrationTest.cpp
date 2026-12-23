@@ -98,11 +98,11 @@ TEST(Registration, RefusesAnUnregisteredDialect) {
   ASSERT_FALSE(context.allowsUnregisteredDialects());
 
   std::string diagnostics;
-  mlir::ScopedDiagnosticHandler handler(
-      &context, [&](mlir::Diagnostic &diagnostic) {
-        diagnostics += diagnostic.str();
-        return mlir::success();
-      });
+  mlir::ScopedDiagnosticHandler handler(&context,
+                                        [&](mlir::Diagnostic &diagnostic) {
+                                          diagnostics += diagnostic.str();
+                                          return mlir::success();
+                                        });
 
   // A namespace no dialect claims. Until P2 this test used `npu`, and the
   // npu dialect's arrival is what moved it.

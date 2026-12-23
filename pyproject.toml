@@ -11,15 +11,19 @@ license = "MIT"
 requires-python = ">=3.12,<3.13"
 authors = [{ name = "Olajide Badejo", email = "olajideayomidebadejo@gmail.com" }]
 
-# The direct dependencies of P0, pinned exactly. requirements-lock.txt pins the
-# full transitive closure they resolved to on 2026-12-22, which is what CI and
-# the venv install from. onnx, onnxruntime and torch join at P3.
+# The direct dependencies, pinned exactly. requirements-lock.txt pins the full
+# transitive closure they resolved to, which is what CI and the venv install
+# from. onnx and onnxruntime joined at P3 (ADR 0026); the model export stack
+# (torch and the rest of the `suite` extra) is locked separately, with hashes,
+# in requirements-suite.txt.
 #
 # Python is held to 3.12 because the MLIR Python bindings in the LLVM build are
 # compiled for exactly one minor version, and it is 3.12 (docs/BUILD.md).
 dependencies = [
   "openvino==2026.5.1",
   "numpy==2.5.5",
+  "onnx==1.24.0",
+  "onnxruntime==1.32.0",
 ]
 
 [project.optional-dependencies]
@@ -32,6 +36,16 @@ dev = [
   # Windows, where python-magic has no libmagic to load and reuse refuses to
   # start without one of the two.
   "reuse[charset-normalizer]==6.3.0",
+  # The lint job's C++ formatter, the major version used locally (ADR 0026).
+  "clang-format==19.1.5",
+]
+# What exporting the model suite needs (ADR 0026). The +cpu builds come from
+# the PyTorch CPU index; requirements-suite.txt pins them with hashes.
+suite = [
+  "torch==2.16.0+cpu",
+  "torchvision==0.29.2+cpu",
+  "timm==1.0.32",
+  "onnxscript==0.7.2",
 ]
 
 [build-system]
@@ -67,7 +81,8 @@ ignore = ["E501"]
 
 [tool.mypy]
 python_version = "3.12"
-files = ["scripts", "test/Python"]
+files = ["scripts", "test/Python", "python"]
+mypy_path = "python"
 warn_unused_configs = true
 warn_redundant_casts = true
 warn_unused_ignores = true
@@ -85,19 +100,35 @@ exclude = ["scripts/testdata/"]
 module = ["openvino"]
 ignore_missing_imports = true
 
-# The op census (scripts/op_census.py) runs in a separate venv with torch,
-# torchvision, timm, onnx and onnxruntime, none of which is in the lock until
-# P3. In the project venv they are absent, so their imports are typed Any.
+# The export stack is in the suite lock only (requirements-suite.txt), so in
+# the project venv these are absent and their imports are typed Any.
+# onnxruntime ships no type information either.
 [[tool.mypy.overrides]]
-module = ["torch", "torchvision", "timm", "onnx", "onnxruntime"]
+module = [
+  "torch",
+  "torch.*",
+  "torchvision",
+  "torchvision.*",
+  "timm",
+  "timm.*",
+  "safetensors",
+  "safetensors.*",
+  "onnxruntime",
+  "PIL",
+  "PIL.*",
+]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["test/Python"]
+# The frontend package lives in python/ (spec Section 5's layout) and is not
+# installed; tests import it from the tree.
+pythonpath = ["python"]
 # -ra prints a line for every test that did not pass, skips included, with the
 # reason. A skipped hardware test has to be visible in the log of a green run,
 # or "skipped because there is no NPU" and "passed on the NPU" look the same.
 addopts = "-ra"
 markers = [
   "npu: needs an Intel NPU visible to OpenVINO; skipped with the reason when there is none",
+  "suite: needs the export stack of requirements-suite.txt and the fetched suite cache; skipped with the reason when either is missing",
 ]

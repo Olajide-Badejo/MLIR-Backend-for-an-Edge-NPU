@@ -30,3 +30,9 @@ on `main`, 0011 to 0014 on `phase/p14-int8`) and stay readable at tag
 | 0023 | [ViT-Tiny is the suite's transformer, not a small BERT](adr/0023-vit-tiny-is-the-suite-transformer.md) | Accepted | 2026-12-23 |
 | 0024 | [Quantization is explicit `npu.quantize` and `npu.dequantize` ops, not `!quant.uniform` types](adr/0024-quantization-as-explicit-quantize-dequantize-ops.md) | Accepted | 2026-12-23 |
 | 0025 | [Dialect machinery ported from v2 at e1a94d3: the reference, reachability and shape arithmetic](adr/0025-dialect-machinery-ported-from-v2.md) | Accepted | 2026-12-23 |
+| 0026 | [ONNX opset 23, and the pins of the frontend and of the suite's export stack](adr/0026-onnx-opset-23-and-the-frontend-pins.md) | Accepted | 2026-12-23 |
+| 0027 | [The ONNX frontend and the synthetic models ported from v2 at e1a94d3](adr/0027-onnx-frontend-ported-from-v2.md) | Accepted | 2026-12-23 |
+| 0028 | [The importer writes generic MLIR text with hexadecimal weights, verified by `npu-opt`](adr/0028-textual-generic-ir-emission-verified-by-npu-opt.md) | Accepted | 2026-12-23 |
+| 0029 | [The reference interpreter runs the verified module, and its tolerance is Monte Carlo arithmetic](adr/0029-reference-interpreter-with-monte-carlo-tolerances.md) | Accepted | 2026-12-23 |
+| 0030 | [The model suite is a manifest that pins every weight and every export by hash](adr/0030-suite-manifest-and-provenance.md) | Accepted | 2026-12-23 |
+| 0031 | [The accuracy evaluation dataset: Imagenette, or an owner provided ImageNet validation subset](adr/0031-evaluation-dataset.md) | Proposed | 2026-12-23 |

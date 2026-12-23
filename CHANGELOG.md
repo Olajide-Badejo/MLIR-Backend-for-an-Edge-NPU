@@ -12,6 +12,42 @@ place of the simulated edge NPU. The repository is renamed
 v2 line's entries, which shipped as `v2.0.0` (tag at e1a94d3); they are left as
 written.
 
+### Phase P3: the ONNX frontend and the model suite
+
+- **ONNX importer** (`python/npu_frontend`, ported from v2 at e1a94d3,
+  ADR 0027): the 28 census op types at opset 23 (ADR 0026) into the `npu`
+  dialect, written as generic MLIR text with hexadecimal weights and
+  returned only after `npu-opt` verifies it (ADR 0028). Every refusal names
+  the node, its op type and one of 67 rules (`docs/FRONTEND.md`), and every
+  rule has a test.
+- **Reference interpreter** (`npu_frontend.refexec`): executes the verified
+  module in float64, with a per element tolerance from Monte Carlo
+  arithmetic, 16 perturbed evaluations at each op's own rounding scale
+  (ADR 0029). Agrees with onnxruntime on every mapping case and every suite
+  member; shown to fail on transposed pads, a wrong epsilon and an f16
+  answer.
+- **Model suite** (`models/suite.json`, ADR 0030): ResNet-18, MobileNetV2,
+  MobileNetV3-Small and EfficientNet-B0 from torchvision and ViT-Tiny from
+  timm, with weights pinned by URL and sha256 and licences recorded; v2's
+  seven synthetic models; 22 microbenchmarks (conv, depthwise, matmul,
+  elementwise, pooling at f32 and f16) and 4 INT8 QDQ microbenchmarks.
+  `scripts/fetch_suite.py` downloads into a gitignored cache, checks every
+  hash and exports deterministically.
+- **Results:** `experiments/p3/agreement.json`: all 38 members import,
+  verify and agree with onnxruntime (worst error 0.42 of the tolerance).
+- **Law 2:** `experiments/reachability/import.json` and `model.json`,
+  written by `scripts/write_import_evidence.py` and
+  `scripts/suite_agreement.py`; every P3 exemption deleted, and the `model`
+  entries of `npu.quantize` and `npu.dequantize` too.
+- **Evaluation dataset** (proposed, ADR 0031): a loader interface and an
+  Imagenette backend with the label mapping to ImageNet-1K indices.
+- **Locks:** onnx 1.24.0 and onnxruntime 1.32.0 in the main lock; a hashed,
+  Windows only `requirements-suite.txt` for the export stack.
+- **CI:** clang-format 19.1.5 in the lint job; the frontend tests against
+  the built `npu-opt`; a suite job with a cache keyed on the manifest.
+- **Fixed:** the clang-format violation in
+  `unittests/Registration/RegistrationTest.cpp`.
+
 ### Phase P2: the `npu` dialect
 
 - **Op census:** `scripts/op_census.py` exports the four torchvision CNNs,

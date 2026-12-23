@@ -16,54 +16,51 @@ the open questions, and the exact next command.
 
 ## Current phase
 
-**P2, the `npu` dialect, release 3.0.0.** Branch
-`phase/v3-p2-npu-dialect`, cut from `main` at 15f8543 (P1 merged). Local
-commits only; nothing pushed. The local gate is met; CI has not run on this
-branch.
+**P3, the ONNX frontend and the model suite, release 3.0.0.** Branch
+`phase/v3-p3-frontend-and-suite`, cut from `main` at 53f807a (P2 merged).
+Local commits only; nothing pushed. The local gate is met; CI has not run on
+this branch.
 
-## Gate (spec Section 18, P2 row, and the P2 brief)
+## Gate (spec Section 18, P3 row, and the P3 brief)
 
 | Clause | Status |
 |---|---|
-| `check-npu` green in `build` and `build-ci` | **Verified:** 91 discovered, 91 passed in each (13 dialect lit files, 23 shape arithmetic GoogleTests, 5 registration, 2 smoke, and P1's 48). |
-| pytest green | **45 passed, 0 skipped** on this laptop, `npu` tests included (24 new: 11 reachability, 7 coverage, 6 census schema). |
-| Every op and verifier rule has lit coverage | **Verified mechanically** by `scripts/dialect_coverage.py`: 22 ops each with a custom form round trip, a generic form and a diagnostic; 45 verifier rules each matched to an expected-error; 4 type constraint summaries, a dynamic shape and an encoding refused. |
-| Op set matches the committed census | **Verified** by the same script in both directions: 28 ONNX op types in `experiments/p2/op_census.json`, every one named by an op's `Census:` line or by `Census, no op: Identity.`, and no `Census:` name the census lacks. |
-| Quantization ADR decided, implemented, tested | **Done:** ADR 0024, `npu.quantize` and `npu.dequantize` with verifiers and lit tests. |
-| `DIALECT_REFERENCE.md` generated, staleness gate can fail | **Shown red twice:** an ODS edit not regenerated, and a hand edit of the committed file, each give `git diff --exit-code` exit 1 after `npu-dialect-doc`. |
-| Reachability checker passes | **Passes:** 22 imported computation ops, no structural ones, 132 (op, layer) exemptions dated 2026-12-23, 42 resolving at P3 and 90 at P4. Shown red by removing one entry, and `--due P4` fails all 132. |
-| Lints | dash lint clean and self test 8 of 8, `reuse lint` compliant, ruff, black and mypy clean, clang-format clean on the 11 new or changed C++ files. |
-| ADRs | 0022 (op set and census), 0023 (ViT-Tiny), 0024 (quantization), 0025 (machinery ported from e1a94d3). |
+| Every suite member imports and verifies, and the reference agrees with onnxruntime within tolerance | **Verified:** 38 of 38 (5 trained, 7 synthetic, 22 microbenchmarks, 4 INT8 QDQ), worst error 0.42 of the tolerance (`experiments/p3/agreement.json`). The 34 mapping cases agree too. |
+| Every refusal has a test | **Verified mechanically:** 67 rules in `npu_frontend.diagnostics.RULES`, one test each; a test reads the package source so no rule escapes the catalogue, and `docs/FRONTEND.md` lists exactly the catalogue. |
+| Licences verified | **Done** from primary sources (ADR 0030): ViT-Tiny Apache-2.0; torchvision states no weight licence and defers to the user (open question 2). |
+| The manifest pins every weight and export by hash | **Done:** 5 weight sha256 (each cross checked against a second source), 38 export sha256 of the canonical form; deterministic in two fresh runs. |
+| `check-reachability.py --due P3` | **Passes:** import and model evidence written by the tools; 88 (op, layer) exemptions left, all P4. Shown red: the P2 exemptions give 44 stale entry errors, and an injected P3 entry fails `--due P3`. |
+| check-npu in `build` and `build-ci` | **91 of 91** in each. |
+| pytest, with the suite tests locally | **265 passed, 4 skipped** in the project venv (the skips need the export stack); **269 passed, 0 skipped** in a venv from `requirements-suite.txt`, including the 40 `suite` tests. |
+| Lints | dash lint clean and self test 8 of 8, `reuse lint` compliant, ruff, black and mypy clean, clang-format 19.1.5 clean on all 31 C++ files, dialect coverage passes. |
+| Each new gate can go red | **Shown:** clang-format, a tampered weight, a changed export pin, a tampered cached export, stale and due exemptions, and the tolerance on injected importer faults (engineering log). |
 
 ## Open questions for the owner
 
-1. Push `phase/v3-p2-npu-dialect` and check that CI is green, especially
-   the new staleness step in build-and-test, which has only been replayed
-   locally against `build`.
-2. **The export opset.** The census used opset 23, where ViT's attention
-   is one `Attention` node. P3 pins the importer's opset; below 23 the
-   census is rerun and the op set revisited (ADR 0022).
-3. **The P4 deadline and quantization.** `npu.quantize` and
-   `npu.dequantize` can only leave the exemption block by P4 if P4 builds
-   an INT8 QDQ microbenchmark, because no FP32 suite model contains them
-   until P7. Their entries name P4 on that basis (ADR 0024,
-   `docs/EXEMPTIONS.md`). Confirm, or accept dated P7 entries as the one
-   exception to the deadline.
-4. The ViT-Tiny pretrained weight licence is verified at P3 (ADR 0023).
-5. `unittests/Registration/RegistrationTest.cpp` has a clang-format
-   violation that predates P2 (it is on `main`); P2 left the lines alone.
-6. Whether WSL2 can reach the NPU (spec Section 3) is still unchecked and
+1. Push `phase/v3-p3-frontend-and-suite` and check CI, especially the new
+   suite job (its first run on a hosted runner also checks the export
+   hashes on a second machine) and the frontend tests in build-and-test.
+2. **The torchvision weights have no licence of their own.** torchvision's
+   documentation leaves it to the user to determine permission; they were
+   trained on ImageNet, whose terms allow non-commercial research. Confirm
+   that this project's use is within that (ADR 0030).
+3. **The evaluation dataset** (ADR 0031, proposed): Imagenette (built), or
+   an ImageNet validation subset you provide.
+4. **f16 accumulation.** The f16 tolerance of a contraction assumes f16
+   accumulation, because the dialect does not fix the accumulator type.
+   Fixing f32 accumulation for f16 ops would tighten it; P4 can decide once
+   the NPU's f16 arithmetic is measured (ADR 0029).
+5. Whether WSL2 can reach the NPU (spec Section 3) is still unchecked and
    still not needed.
 
 ## Next command
 
-Locally, inside `vcvars64.bat`:
+Locally, inside `vcvars64.bat`, with the suite venv for the last two lines:
 
 ```
 cmake --build C:/dev/npu-mlir/build --target check-npu
-cmake --build C:/dev/npu-mlir/build --target npu-dialect-doc
-git diff --exit-code docs/DIALECT_REFERENCE.md
 .venv\Scripts\python -m pytest
-python scripts\check-reachability.py
-python scripts\dialect_coverage.py
+python scripts\check-reachability.py --due P3
+python -I scripts\fetch_suite.py
+python -I scripts\suite_agreement.py --no-write
 ```
