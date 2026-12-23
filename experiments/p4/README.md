@@ -16,7 +16,7 @@ SPDX-License-Identifier: MIT
 python scripts/npu_agreement.py
 ```
 
-at commit 56a8f76 (clean tree), on 2026-12-23, on the development laptop:
+at commit 8eb9414 (clean tree), on 2026-12-23, on the development laptop:
 Intel NPU 5010 ("Intel(R) AI Boost", architecture 5010), NPU driver
 32.0.100.4841, OpenVINO 2026.5.1, the plugin compiler (version 524293),
 Windows 11 build 26300. It holds each member's full npu-compile manifest.
@@ -38,15 +38,12 @@ output hashed) and through OpenVINO's `import_model`; the NPU output
 against onnxruntime (f32, graph optimisation off) and against the
 reference interpreter.
 
-**The tolerance is provisional.** It is `CONFIDENCE * sigma` (8 sigma) with
-sigma from `refexec.execute(precision="f16")`: arguments and float
-constants rounded once to f16, every op rounding in f16, with the f32
-constants of ADR 0029 for the transcendental functions. Part B measures
-the NPU's own f16 kernels and replaces it. As the bounds below show, it is
-loose: the worst ratio is 0.056, and on `cnn` the bound (0.64) is close to
-the output's magnitude (0.70), because its fully connected layer sums 1024
-terms and the bound grows with the square root of the count. It catches a
-wrong model, not a slightly wrong kernel.
+**The tolerance is derived** (ADR 0037), as in part B: this file was
+first written at 56a8f76 under part A's provisional tolerance (8 sigma of
+an evaluation rounding every op in f16, every sum included, which on `cnn`
+gave a bound of 0.64 for outputs up to 0.70), and regenerated after part B
+replaced it. The f32 contraction sums of ADR 0036 are most of the
+difference: `cnn`'s bound is now 0.0045.
 
 ## Results
 
@@ -57,35 +54,35 @@ each compiles.
 
 | Member | Offline cold | Offline warm | Device cold | Blob bytes | npu-run equals OpenVINO bitwise | Max error vs onnxruntime | Max error vs reference | Max bound | Ratio vs onnxruntime | Ratio vs reference | Max output | Device time (us, median) |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `conv` | 120 | 88, 81 | 80 | 45185 | yes | 0.00121 | 0.00121 | 0.161 | 0.0158 | 0.0158 | 3.58 | 44.4 |
-| `matmul` | 102 | 78, 79 | 83 | 61569 | yes | 0.00126 | 0.00126 | 0.149 | 0.0125 | 0.0125 | 3.1 | 54.8 |
-| `eltwise` | 116 | 95, 97 | 96 | 102529 | yes | 0.000406 | 0.000406 | 0.0347 | 0.0563 | 0.0563 | 0.961 | 65.2 |
-| `cnn` | 177 | 94, 96 | 91 | 90241 | yes | 0.00035 | 0.00035 | 0.641 | 0.000788 | 0.000788 | 0.695 | 55.9 |
-| `lenet` | 178 | 112, 111 | 111 | 213121 | yes | 8.95e-05 | 8.95e-05 | 0.0284 | 0.00614 | 0.00614 | 0.196 | 59.6 |
-| `conv_bn_relu_stack` | 178 | 105, 100 | 100 | 69761 | yes | 0.000245 | 0.000245 | 0.0156 | 0.0188 | 0.0188 | 0.184 | 54.7 |
-| `mb_conv_c64_h56_k3_f32` | 132 | 90, 79 | 76 | 118913 | yes | 0.00199 | 0.00199 | 1.82 | 0.00188 | 0.00188 | 6.95 | 178.3 |
+| `conv` | 100 | 75, 72 | 72 | 45185 | yes | 0.00121 | 0.00121 | 0.012 | 0.461 | 0.461 | 3.58 | 44.1 |
+| `matmul` | 118 | 78, 80 | 82 | 61569 | yes | 0.00126 | 0.00126 | 0.0123 | 0.287 | 0.287 | 3.1 | 53.8 |
+| `eltwise` | 118 | 108, 109 | 98 | 102529 | yes | 0.000406 | 0.000406 | 0.0693 | 0.0285 | 0.0285 | 0.961 | 73.6 |
+| `cnn` | 172 | 99, 97 | 99 | 90241 | yes | 0.00035 | 0.00035 | 0.00449 | 0.135 | 0.135 | 0.695 | 55.8 |
+| `lenet` | 135 | 115, 114 | 112 | 213121 | yes | 8.95e-05 | 8.95e-05 | 0.000721 | 0.193 | 0.193 | 0.196 | 59.1 |
+| `conv_bn_relu_stack` | 129 | 101, 98 | 101 | 69761 | yes | 0.000245 | 0.000245 | 0.0137 | 0.0353 | 0.0353 | 0.184 | 54.4 |
+| `mb_conv_c64_h56_k3_f32` | 104 | 77, 74 | 75 | 118913 | yes | 0.00199 | 0.00199 | 0.0349 | 0.614 | 0.615 | 6.95 | 184.5 |
 
 Also for every member: the offline blob is byte identical to the device
 blob; three compiles of one IR give one blob; the 5 timed npu-run runs
-give one set of output hashes; and the IR and blob hashes equal those of
-an earlier run the same day, made before the code was committed.
+give one set of output hashes (20 in the regenerated file).
 
 ## Measurements for the ADRs
 
 **The f32 IR on the NPU (ADR 0033).** The same model lowered with
 `compute-precision=f32` and compiled for the NPU gives a different blob and
-different outputs for all seven members, by at most 5.3e-05 to 0.00195
+different outputs for all seven members, by at most 5.2e-05 to 0.00195
 (`f32_ir_on_npu`). The compiler's own handling of an f32 IR is not the
 lowering's round once to nearest even, so the IR's precision decision is
-not moot. Both pass the provisional tolerance.
+not moot. Both pass the tolerance.
 
 **The DRIVER compiler (ADR 0034).** From the same f16 IR, on the device:
 the DRIVER blob differs from the PLUGIN blob for all seven (same size),
 and its outputs are bitwise equal to the PLUGIN blob's. With the driver's
-cache bypassed (`NPU_BYPASS_UMD_CACHING=YES`) a DRIVER compile takes 100
-to 140 ms; as the driver comes (the cache on), 1.8 to 4.3 ms, cold or
-warm, because each IR had been compiled before: the driver serves it from
-its cache. PLUGIN compiles take 76 to 178 ms and always compile.
+cache bypassed (`NPU_BYPASS_UMD_CACHING=YES`) a DRIVER compile takes 99
+to 142 ms; as the driver comes (the cache on), 2.6 to 8.2 ms, because each
+IR had been compiled before: the driver serves it from its cache. PLUGIN
+compiles take 72 to 172 ms and always compile. (At 56a8f76 the same
+measurements were 100 to 140 ms, 1.8 to 4.3 ms and 76 to 178 ms.)
 
 ## Part B
 

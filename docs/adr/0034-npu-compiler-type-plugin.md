@@ -48,7 +48,9 @@ f16 IR by both compilers on the device (`experiments/p4/part-a.json`,
   the driver comes (`NPU_BYPASS_UMD_CACHING` false by default) it took 1.8
   to 4.3 ms, cold or warm, because each IR had been compiled before and
   the driver served it from its own cache. Every PLUGIN compile compiles:
-  76 to 178 ms, with no `CACHE_DIR` set.
+  76 to 178 ms, with no `CACHE_DIR` set. (These are the numbers at
+  56a8f76; `part-a.json` was regenerated in part B, at 8eb9414, with 99 to
+  142 ms, 2.6 to 8.2 ms and 72 to 172 ms, and the same conclusions.)
 - **Offline.** PLUGIN's offline blob equals its on-device blob for all
   seven members. DRIVER with `NPU_PLATFORM=5010` compiles only because the
   device is present (ADR 0016).
