@@ -152,6 +152,8 @@ ENERGY_KEYS: Final[tuple[str, ...]] = (
 METRIC_KEYS: Final[dict[str, tuple[str, ...]]] = {
     "latency": (
         "warmup",
+        "warmup_ms",
+        "warmup_done",
         "runs",
         "device_us",
         "host_us",

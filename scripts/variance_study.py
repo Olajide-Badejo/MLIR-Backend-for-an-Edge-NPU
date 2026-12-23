@@ -11,7 +11,7 @@ optimisation claim. A session is a fresh process after a cooldown: one
 shuffled by the session's index.
 
     python scripts/variance_study.py run --work DIR --raw DIR
-        [--sessions 6] [--spacing-min 15] [--runs 200] [--warmup 20]
+        [--sessions 6] [--spacing-min 15] [--runs 200] [--warmup 20] [--warmup-ms 0]
         [--profile-runs 30]
     python scripts/variance_study.py summarise --raw DIR
         [--out experiments/p5/variance] [--prediction p5-session-spread]
@@ -94,6 +94,7 @@ def run(args: argparse.Namespace) -> int:
             "spacing_min": args.spacing_min,
             "runs": args.runs,
             "warmup": args.warmup,
+            "warmup_ms": args.warmup_ms,
             "profile_runs": args.profile_runs,
             "cooldown_s": args.cooldown_s,
         },
@@ -113,6 +114,7 @@ def run(args: argparse.Namespace) -> int:
             "--work", str(args.work), "--out", str(args.raw / label),
             "--session", label, "--order-seed", str(index),
             "--runs", str(args.runs), "--warmup", str(args.warmup),
+            "--warmup-ms", str(args.warmup_ms),
             "--profile-runs", str(args.profile_runs),
             "--cooldown-s", str(args.cooldown_s),
         ]  # fmt: skip
@@ -314,6 +316,9 @@ def summarise(args: argparse.Namespace) -> int:
             sessions.append(
                 {
                     "label": c["manifest"]["session"],
+                    "warmup": m["warmup"],
+                    "warmup_ms": m.get("warmup_ms", 0),
+                    "warmup_done": m.get("warmup_done"),
                     "manifest": c["manifest"],
                     "device_us": m["device_us"],
                     "host_us": m["host_us"],
@@ -482,6 +487,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--spacing-min", type=float, default=15.0)
     p.add_argument("--runs", type=int, default=200)
     p.add_argument("--warmup", type=int, default=20)
+    p.add_argument("--warmup-ms", type=int, default=0)
     p.add_argument("--profile-runs", type=int, default=30)
     p.add_argument("--cooldown-s", type=float, default=2.0)
     p = sub.add_parser("summarise")

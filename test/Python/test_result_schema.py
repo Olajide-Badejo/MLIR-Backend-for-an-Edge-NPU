@@ -66,6 +66,8 @@ def a_latency_result() -> dict[str, Any]:
         "manifest": manifest,
         "metrics": {
             "warmup": 2,
+            "warmup_ms": 0,
+            "warmup_done": {"runs": 2, "elapsed_ms": 0.2},
             "runs": 5,
             "device_us": a_summary(device),
             "host_us": a_summary(host),

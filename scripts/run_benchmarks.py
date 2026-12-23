@@ -11,7 +11,7 @@ Nothing of v2's simulator is here; the numbers are the NPU's.
 
     python scripts/run_benchmarks.py prepare --work DIR [--members a,b]
     python scripts/run_benchmarks.py latency --work DIR --out DIR
-        [--runs N] [--warmup N] [--profile-runs N] [--cooldown-s S]
+        [--runs N] [--warmup N] [--warmup-ms MS] [--profile-runs N] [--cooldown-s S]
         [--session LABEL] [--order-seed N] [--members a,b]
     python scripts/run_benchmarks.py throughput --work DIR --out DIR
         [--in-flight 1,2,4] [--window-s S] [--windows N] [--members a,b]
@@ -351,6 +351,7 @@ def latency_cell(
     *,
     runs: int,
     warmup: int,
+    warmup_ms: int,
     profile_runs: int,
     cooldown_s: float,
     session: str | None,
@@ -364,11 +365,16 @@ def latency_cell(
     feeds = {key: base / v["file"] for key, v in entry["inputs"].items()}
     report = npu_run(
         base / entry["blob"]["file"], feeds, scratch / name / "timed",
-        warmup=warmup, runs=runs,
+        warmup=warmup, runs=runs, warmup_ms=warmup_ms,
     )  # fmt: skip
     timing = report["timing"]
     metrics: dict[str, Any] = {
         "warmup": warmup,
+        "warmup_ms": warmup_ms,
+        "warmup_done": {
+            "runs": timing["warmup_runs"],
+            "elapsed_ms": timing["warmup_elapsed_ms"],
+        },
         "runs": runs,
         "host_us": stats.summary(timing["samples_host_ns"], scale=1e-3),
         "samples_host_ns": timing["samples_host_ns"],
@@ -389,7 +395,7 @@ def latency_cell(
     if profile_runs > 0:
         profiled = npu_run(
             base / entry["profiling_blob"]["file"], feeds, scratch / name / "profiled",
-            warmup=warmup, runs=profile_runs, profile=True,
+            warmup=warmup, runs=profile_runs, profile=True, warmup_ms=warmup_ms,
         )  # fmt: skip
         layer_profile = profiled.get("profile") or {}
         metrics["profile"] = {
@@ -398,6 +404,7 @@ def latency_cell(
             "compile_config": entry["profiling_blob"]["config"],
             "runs": profile_runs,
             "warmup": warmup,
+            "warmup_ms": warmup_ms,
             "source": layer_profile.get("source"),
             "device_us_while_profiling": (
                 stats.summary(profiled["timing"]["samples_device_ns"], scale=1e-3)
@@ -453,7 +460,8 @@ def latency(args: argparse.Namespace) -> int:
         for position, name in enumerate(names):
             cell = latency_cell(
                 args.work, name, prepared["members"][name], npu,
-                runs=args.runs, warmup=args.warmup, profile_runs=args.profile_runs,
+                runs=args.runs, warmup=args.warmup, warmup_ms=args.warmup_ms,
+                profile_runs=args.profile_runs,
                 cooldown_s=args.cooldown_s, session=args.session, position=position,
                 scratch=Path(temporary),
             )  # fmt: skip
@@ -762,6 +770,7 @@ def main(argv: list[str] | None = None) -> int:
     common(p)
     p.add_argument("--runs", type=int, default=DEFAULT_RUNS)
     p.add_argument("--warmup", type=int, default=DEFAULT_WARMUP)
+    p.add_argument("--warmup-ms", type=int, default=0)
     p.add_argument("--profile-runs", type=int, default=DEFAULT_PROFILE_RUNS)
     p.add_argument("--cooldown-s", type=float, default=DEFAULT_COOLDOWN_S)
     p.add_argument("--session", help="a label recorded in every manifest")
