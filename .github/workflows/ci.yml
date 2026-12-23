@@ -24,12 +24,17 @@
 #                   mapping and reference interpreter tests against the
 #                   built npu-opt, and npu-compile's tests: read_model on
 #                   every serialized IR, structural comparison, determinism,
-#                   CPU runs of the IR, and offline compiles for NPU 5010
+#                   CPU runs of the IR, and offline compiles for NPU 5010,
+#                   the serializer fuzz test (spec Section 7), and the
+#                   accumulation and tolerance constant checks against the
+#                   committed P4 measurements
 #   suite           the model suite (docs/adr/0030): install the export
 #                   stack from requirements-suite.txt, fetch and export every
 #                   member into a cache keyed on models/suite.json, fail on
 #                   any hash mismatch, and run the suite tests against the
-#                   npu-opt that build-and-test built
+#                   npu-opt and npu-translate that build-and-test built,
+#                   which include compiling every member offline for the
+#                   NPU 5010
 #
 # A step that cannot do its job fails. Nothing here skips quietly: a missing
 # LLVM package is a red build-and-test, not a green one with nothing tested,
@@ -319,15 +324,19 @@ jobs:
           }
           python -m pytest test/Python/test_npu_objdump.py test/Python/test_npu_run.py `
             test/Python/test_frontend_mapping.py test/Python/test_reference_interpreter.py `
-            test/Python/test_npu_compile.py
+            test/Python/test_npu_compile.py test/Python/test_ovir_fuzz.py `
+            test/Python/test_accumulation.py test/Python/test_tolerance_constants.py
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-      # The suite job runs the suite tests against this npu-opt.
-      - name: Keep npu-opt for the suite job
+      # The suite job runs the suite tests against this npu-opt, and
+      # compiles every member offline through this npu-translate.
+      - name: Keep npu-opt and npu-translate for the suite job
         uses: actions/upload-artifact@v7
         with:
-          name: npu-opt
-          path: build/bin/npu-opt.exe
+          name: npu-tools
+          path: |
+            build/bin/npu-opt.exe
+            build/bin/npu-translate.exe
           if-no-files-found: error
 
   # The model suite (docs/adr/0030). Separate from build-and-test so the
@@ -360,10 +369,10 @@ jobs:
           python -m pip install --require-hashes -r requirements-suite.txt
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-      - name: Fetch npu-opt
+      - name: Fetch npu-opt and npu-translate
         uses: actions/download-artifact@v8
         with:
-          name: npu-opt
+          name: npu-tools
           path: build/bin
 
       # Keyed on the manifest: a changed pin is a new cache, so a stale
@@ -383,6 +392,11 @@ jobs:
           python -I scripts/fetch_suite.py
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      # Besides the import and agreement of every member, this compiles every
+      # member offline for the NPU 5010 (test_member_compiles_offline_for_5010):
+      # the whole suite through import, -O0, npu-translate and the Intel
+      # compiler, on a runner with no NPU. Its device half is
+      # scripts/npu_agreement.py --suite, which is local.
       - name: Suite tests
         env:
           NPU_REQUIRE_TOOLS: "1"
