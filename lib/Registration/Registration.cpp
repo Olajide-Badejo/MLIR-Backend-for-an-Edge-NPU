@@ -8,6 +8,7 @@
 
 #include "NPU/Registration.h"
 
+#include "NPU/Conversion/Passes.h"
 #include "NPU/Dialect/NPU/IR/NPUDialect.h"
 #include "NPU/Dialect/OVIR/IR/OVIRDialect.h"
 
@@ -15,6 +16,8 @@
 #include "mlir/InitAllDialects.h"
 #include "mlir/InitAllExtensions.h"
 #include "mlir/InitAllPasses.h"
+#include "mlir/Pass/PassManager.h"
+#include "mlir/Pass/PassRegistry.h"
 
 namespace mlir::npu {
 
@@ -38,6 +41,17 @@ void registerAllPasses() {
   // test, or two tests, can both call it.
   [[maybe_unused]] static const bool registered = [] {
     mlir::registerAllPasses();
+    registerNPUConversionPasses();
+    // The -O0 pipeline of spec Section 13 (ADR 0033): the lowering to ovir
+    // at f16, which is where this project makes its precision decision.
+    // -O1 and -O2 add their passes in front of it in later phases.
+    PassPipelineRegistration<>(
+        "npu-o0", "The -O0 pipeline: lower npu to ovir, computing in f16",
+        [](OpPassManager &pm) {
+          ConvertNPUToOVIROptions options;
+          options.computePrecision = "f16";
+          pm.addPass(createConvertNPUToOVIR(options));
+        });
     return true;
   }();
 }

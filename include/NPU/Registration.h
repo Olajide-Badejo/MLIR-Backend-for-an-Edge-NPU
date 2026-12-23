@@ -12,7 +12,8 @@
 // than of a copy that could drift.
 //
 // It registers this project's npu dialect (from P2) and the upstream MLIR
-// dialects, extensions and passes, and the ovir dialect from P4.
+// dialects, extensions and passes. P4 adds the ovir dialect, the
+// conversion passes and the -O0 pipeline.
 //
 //===----------------------------------------------------------------------===//
 
