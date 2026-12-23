@@ -142,7 +142,9 @@ def f32_array(values: Sequence[float]) -> str:
 def dense_hex(array: np.ndarray, element_type: str) -> str:
     """`dense<"0x...">` holding the array's bytes exactly, little endian."""
     dtype = NUMPY_DTYPE[element_type]
-    contiguous = np.ascontiguousarray(array, dtype=dtype.newbyteorder("<"))
+    # Not np.ascontiguousarray, which returns at least one dimension and so
+    # wrote a rank 0 initializer as tensor<1x...> (D-0078).
+    contiguous = np.asarray(array, dtype=dtype.newbyteorder("<")).copy(order="C")
     return (
         f'dense<"0x{contiguous.tobytes().hex().upper()}"> : '
         f"{tensor_type(contiguous.shape, element_type)}"
