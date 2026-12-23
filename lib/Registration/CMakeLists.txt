@@ -2,7 +2,8 @@
 #
 # SPDX-License-Identifier: MIT
 #
-# NPURegistration: the registry every tool and the unit tests share. The three
+# NPURegistration: the registry every tool and the unit tests share: the npu
+# dialect (MLIRNPU) and the upstream dialects, extensions and passes. The three
 # MLIRRegisterAll* libraries are named here rather than through the
 # MLIR_DIALECT_LIBS global property, because they carry the dialect,
 # conversion and extension libraries as their own PUBLIC link interface, which
@@ -16,6 +17,7 @@ add_mlir_library(NPURegistration
 
   LINK_LIBS PUBLIC
   MLIRIR
+  MLIRNPU
   MLIRRegisterAllDialects
   MLIRRegisterAllExtensions
   MLIRRegisterAllPasses

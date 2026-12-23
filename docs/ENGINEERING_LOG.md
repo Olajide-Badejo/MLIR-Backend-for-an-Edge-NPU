@@ -6989,3 +6989,74 @@ refuses to guess on another platform or an uneven size.
 
 **No hang.** No device wait timed out and the watchdog never fired in P1,
 so `docs/BUILD.md` has no recovery procedure yet.
+
+## 2026-12-23 Phase v3 P2: the `npu` dialect
+
+**What P2 built.** The `npu` dialect: 22 ops, a verifier for each on shared
+shape arithmetic, explicit quantize and dequantize ops, a generated
+reference with a staleness gate, the law 2 reachability checker and a
+mechanical coverage check. The op set came from a census of the suite, run
+before any op was written (ADR 0022).
+
+**The census, and the bias that was not there.** `scripts/op_census.py`
+exports the four torchvision CNNs, ViT-Tiny and v2's seven synthetic models
+at opset 23 in a scratch venv (torch 2.16.0, timm 1.0.32, onnx 1.24.0),
+and records every op type, count and attribute variant. The first run had
+no bias on any Conv and on two Gemms. A freshly initialised BatchNorm folds
+into a zero bias, and the exporter's optimizer drops a zero bias, so random
+weights gave graphs no trained model would. Perturbing every constant
+valued tensor before export fixed it, and the finding is in
+`experiments/p2/README.md`. Every trained export matches PyTorch in
+onnxruntime to 1.2e-5 or better, and every synthetic model has exactly the
+node counts v2's generator expects.
+
+**What the census decided.** 28 ONNX op types, and some answers that were
+not obvious beforehand: BatchNormalization never survives a trained export
+(only v2's `conv_bn_relu_stack` keeps one), every global pool in a trained
+CNN is a `ReduceMean`, every Gemm is a plain fully connected layer, no pool
+uses `ceil_mode` or dilation, and at opset 23 ViT's attention is a single
+`Attention` node. So there is an attention op and no softmax op, which
+holds only while the opset is 23; P3 pins the opset and ADR 0022 says what
+to redo if it pins a lower one.
+
+**Quantization (ADR 0024).** FakeQuantize-1, read from the OpenVINO
+specification, is float in and float out; there is no integer tensor in
+it. Explicit `npu.quantize` and `npu.dequantize` ops map onto it and onto
+the weight Convert and Multiply pattern one to one, where `!quant.uniform`
+element types would have needed every compute op to accept them. The
+exactness of the substitution is derived in the ADR; the rounding of ties
+and whether the 5010 compiler produces INT8 work from it are left to P7 to
+measure.
+
+**One diagnostic per rule, and a convention that makes it checkable.**
+Every verifier diagnostic is written `emitOpError() << "<literal>" ...`
+with a first literal no other shares, so `scripts/dialect_coverage.py` can
+read the rules out of NPUOps.cpp and find each one's expected-error in the
+lit files, without a hand kept table. A diagnostic written any other way is
+refused by the script. The check found four unary ops with no generic form
+test, which were added.
+
+**MSVC prints infinity as `INF`.** The first clamp diagnostic printed its
+bounds as C++ floats, and the test expected `inf`. Diagnostics now print
+float attributes, which MLIR spells the same everywhere (`0x7F800000`).
+
+**CMake writes CRLF on Windows.** The reference came out with CRLF line
+endings although mlir-tblgen wrote LF: `file(WRITE)` writes text mode on
+Windows. Git normalises on commit, so the gate would still have passed, but
+every local regeneration showed a modified file. The copy script now
+writes through `file(CONFIGURE ... NEWLINE_STYLE UNIX)` with every `@`
+escaped, and a regeneration is byte identical to the committed file.
+
+**Reachability with nothing reachable yet.** v2's checker called a layer
+whose phase had not landed "not decidable" and passed it, which at P2
+would have passed every op on every layer. The 3.0.0 checker treats no
+evidence as a gap, and a layer counts as met only through an evidence file
+the producing phase writes. So every op carries dated exemptions now, 42
+resolving at P3 and 90 at P4, and `--due P4` at the P4 gate fails any that
+remain. Quantize and dequantize can meet that deadline only if P4 builds a
+quantized microbenchmark; that is an open question for the owner.
+
+**Gates shown red.** The staleness gate on an ODS edit and on a hand edit
+of the committed reference; reachability with one exemption removed;
+coverage with one expected-error removed. Each exit 1 with the cause
+named.

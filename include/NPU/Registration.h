@@ -11,8 +11,8 @@
 // a test of the registry is a test of exactly what the driver registers rather
 // than of a copy that could drift.
 //
-// At P0 it registers the upstream MLIR dialects, extensions and passes and
-// nothing else. The npu dialect joins it at P2 and the ovir dialect at P4.
+// It registers this project's npu dialect (from P2) and the upstream MLIR
+// dialects, extensions and passes. The ovir dialect joins it at P4.
 //
 //===----------------------------------------------------------------------===//
 

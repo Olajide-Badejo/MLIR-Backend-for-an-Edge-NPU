@@ -211,3 +211,25 @@ if(NPU_ENABLE_UNITTESTS)
   add_subdirectory(unittests)
 endif()
 add_subdirectory(test)
+
+# ---------------------------------------------------------------------------
+# npu-dialect-doc
+#
+# Regenerates docs/DIALECT_REFERENCE.md from the ODS source, so the reference
+# cannot drift from the dialect it documents. The generated file is committed
+# and CI regenerates it and diffs, which is what makes the drift a build
+# failure rather than a thing somebody notices months later.
+#
+# The generation itself is add_mlir_doc in include/NPU/Dialect/NPU/IR. This
+# target is the copy step plus the header that says the file is generated, and
+# it is separate so that the committed file carries that header while the raw
+# mlir-tblgen output does not have to. Ported from 2.0.0 (ADR 0025).
+# ---------------------------------------------------------------------------
+add_custom_target(npu-dialect-doc
+  COMMAND ${CMAKE_COMMAND}
+          -DGENERATED=${CMAKE_BINARY_DIR}/docs/NPU/NPUDialectReference.md
+          -DOUTPUT=${NPU_SOURCE_DIR}/docs/DIALECT_REFERENCE.md
+          -P ${NPU_SOURCE_DIR}/cmake/WriteDialectReference.cmake
+  DEPENDS NPUDialectReferenceDocGen
+  COMMENT "Regenerating docs/DIALECT_REFERENCE.md from the ODS source"
+  VERBATIM)

@@ -8,10 +8,11 @@
 //
 // npu-opt is a thin MlirOptMain over mlir::npu::registerAllDialects and
 // mlir::npu::registerAllPasses, so these tests pin what those two functions
-// promise: the dialects the importer and the lowering will need are present,
-// a func module parses and verifies against the registry, a dialect nobody
-// registered is refused with a diagnostic, and pass registration can be asked
-// for twice without the fatal error a duplicate pipeline registration causes.
+// promise: the npu dialect and the upstream dialects the importer and the
+// lowering will need are present, a func module and an npu module parse and
+// verify against the registry, a dialect nobody registered is refused with a
+// diagnostic, and pass registration can be asked for twice without the fatal
+// error a duplicate pipeline registration causes.
 //
 //===----------------------------------------------------------------------===//
 
@@ -47,11 +48,11 @@ TEST(Registration, CarriesTheDialectsLaterPhasesNeed) {
   mlir::DialectRegistry registry = makeRegistry();
   llvm::SmallVector<llvm::StringRef> names =
       registry.getRegisteredDialectNames();
-  // func, arith and tensor are what an imported ONNX graph is written in
-  // before it reaches the npu dialect; linalg and quant are where the
-  // importer's convolutions and the INT8 parameters can be expressed.
+  // npu is this project's own dialect. func, arith and tensor appear around it
+  // in an imported graph; linalg and quant stay available to tests and to
+  // later phases, although no npu op takes a quant type (ADR 0024).
   for (llvm::StringRef expected :
-       {"func", "arith", "tensor", "linalg", "quant"}) {
+       {"npu", "func", "arith", "tensor", "linalg", "quant"}) {
     EXPECT_TRUE(llvm::is_contained(names, expected))
         << "dialect '" << expected.str() << "' is not registered";
   }
@@ -77,6 +78,21 @@ TEST(Registration, ParsesAndVerifiesAFuncModule) {
   EXPECT_NE(printed.find("arith.addf"), std::string::npos) << printed;
 }
 
+TEST(Registration, ParsesAndVerifiesAnNpuModule) {
+  mlir::MLIRContext context(makeRegistry());
+  constexpr llvm::StringLiteral source = R"mlir(
+    func.func @weights() -> tensor<2xf32> {
+      %0 = npu.constant dense<[1.0, 2.0]> : tensor<2xf32>
+      return %0 : tensor<2xf32>
+    }
+  )mlir";
+
+  mlir::OwningOpRef<mlir::ModuleOp> module =
+      mlir::parseSourceString<mlir::ModuleOp>(source, &context);
+  ASSERT_TRUE(module) << "the registry could not parse an npu module";
+  EXPECT_TRUE(mlir::succeeded(mlir::verify(*module)));
+}
+
 TEST(Registration, RefusesAnUnregisteredDialect) {
   mlir::MLIRContext context(makeRegistry());
   ASSERT_FALSE(context.allowsUnregisteredDialects());
@@ -88,19 +104,19 @@ TEST(Registration, RefusesAnUnregisteredDialect) {
         return mlir::success();
       });
 
+  // A namespace no dialect claims. Until P2 this test used `npu`, and the
+  // npu dialect's arrival is what moved it.
   constexpr llvm::StringLiteral source = R"mlir(
     func.func @f(%a: f32) -> f32 {
-      %0 = npu.conv2d %a : f32
+      %0 = nosuchdialect.op %a : f32
       return %0 : f32
     }
   )mlir";
   mlir::OwningOpRef<mlir::ModuleOp> module =
       mlir::parseSourceString<mlir::ModuleOp>(source, &context);
   EXPECT_FALSE(module);
-  // The npu dialect does not exist until P2. When it does, this test must
-  // switch to a namespace nobody registers, and the failure here is what says
-  // so.
-  EXPECT_NE(diagnostics.find("Dialect `npu' not found"), std::string::npos)
+  EXPECT_NE(diagnostics.find("Dialect `nosuchdialect' not found"),
+            std::string::npos)
       << diagnostics;
 }
 

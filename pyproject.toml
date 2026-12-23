@@ -85,6 +85,13 @@ exclude = ["scripts/testdata/"]
 module = ["openvino"]
 ignore_missing_imports = true
 
+# The op census (scripts/op_census.py) runs in a separate venv with torch,
+# torchvision, timm, onnx and onnxruntime, none of which is in the lock until
+# P3. In the project venv they are absent, so their imports are typed Any.
+[[tool.mypy.overrides]]
+module = ["torch", "torchvision", "timm", "onnx", "onnxruntime"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["test/Python"]
 # -ra prints a line for every test that did not pass, skips included, with the

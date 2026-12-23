@@ -26,3 +26,7 @@ on `main`, 0011 to 0014 on `phase/p14-int8`) and stay readable at tag
 | 0019 | [npu-run: one blob, one graph, timeouts everywhere, numbers as distributions](adr/0019-npu-run-runtime-design.md) | Accepted | 2026-12-23 |
 | 0020 | [npu-objdump parses blobs with llvm::object; npu_compiler_elf is not used](adr/0020-npu-objdump-parser.md) | Accepted | 2026-12-23 |
 | 0021 | [The correctness baseline on the NPU is bitwise equality, per blob and driver](adr/0021-bitwise-oracle-and-determinism.md) | Accepted | 2026-12-23 |
+| 0022 | [The `npu` op set is the suite census: value semantics, static shapes, no encoding](adr/0022-npu-op-set-from-the-suite-census.md) | Accepted | 2026-12-23 |
+| 0023 | [ViT-Tiny is the suite's transformer, not a small BERT](adr/0023-vit-tiny-is-the-suite-transformer.md) | Accepted | 2026-12-23 |
+| 0024 | [Quantization is explicit `npu.quantize` and `npu.dequantize` ops, not `!quant.uniform` types](adr/0024-quantization-as-explicit-quantize-dequantize-ops.md) | Accepted | 2026-12-23 |
+| 0025 | [Dialect machinery ported from v2 at e1a94d3: the reference, reachability and shape arithmetic](adr/0025-dialect-machinery-ported-from-v2.md) | Accepted | 2026-12-23 |

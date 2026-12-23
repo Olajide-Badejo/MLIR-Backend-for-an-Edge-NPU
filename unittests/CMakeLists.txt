@@ -32,6 +32,7 @@ function(npu_add_unittest test_name)
   add_dependencies(NPUUnitTests ${test_name})
 endfunction()
 
+add_subdirectory(Dialect)
 add_subdirectory(ObjDump)
 add_subdirectory(Registration)
 add_subdirectory(Runtime)
