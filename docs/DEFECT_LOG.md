@@ -4518,3 +4518,38 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
   `\xNN`, so text and JSON output are both safe. The GoogleTest
   `ElfInventory.UnprintableNamesAreEscaped` pins it, and the 5000 case
   campaign passes on both blobs.
+
+### D-0078 the importer wrote a rank 0 initializer as a rank 1 constant, and npu-opt refused it
+
+- **Found:** 2026-12-23, P4, by the first end to end run of the P1
+  `eltwise` reference shape (`scripts/npu_agreement.py`), whose ONNX model
+  has a scalar initializer, `minus_c`. No suite model has one, which is why
+  P3 did not meet it.
+- **Reproduce:** at abcee19, import any model with a rank 0 float
+  initializer (`test_frontend_mapping.py::test_a_rank_0_initializer_imports_as_rank_0`
+  builds one). `npu-opt` says: `'npu.constant' op expects the value's type to
+  be the result type, but the value is 'tensor<1xf32>' and the result is
+  'tensor<f32>'`.
+- **What was wrong:** `emitter.dense_hex` made the array contiguous with
+  `np.ascontiguousarray`, which returns at least one dimension, and took the
+  attribute's type from that array's shape. The constant's result type came
+  from the original rank 0 shape, so the two disagreed, and the verifier
+  caught it, as ADR 0028 intends.
+- **Resolved:** 2026-12-23. `dense_hex` copies with `np.asarray(...)
+  .copy(order="C")`, which keeps the rank. The regression test fails with
+  the old line and passes with the new one.
+
+### D-0079 the serializer wrote constants as type Constant, which OpenVINO reads as a layer with no data
+
+- **Found:** 2026-12-23, P4, by the first `read_model` and CPU compile of
+  the serializer's output, before the serializer was committed.
+- **Reproduce:** a layer `type="Constant" version="opset1"` with
+  `element_type`, `shape`, `offset` and `size`: `read_model` succeeds, and
+  `compile_model` fails with `Check 'size == 0 || data != nullptr' failed`.
+- **What was wrong:** the operation is specified as Constant-1, and the
+  serializer used that name. OpenVINO's reader loads weights only for the
+  layer type `Const`, which is what its own serializer writes; the
+  specification does not say so.
+- **Resolved:** 2026-12-23. `ovir.Constant` is serialized as `Const`
+  (its class argument and its `OpenVINO: Const-1.` line), recorded in ADR
+  0035 as something the IR needs that the specification does not describe.
