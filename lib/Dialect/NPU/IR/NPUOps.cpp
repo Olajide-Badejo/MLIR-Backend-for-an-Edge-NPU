@@ -29,6 +29,7 @@
 #include "mlir/IR/OpImplementation.h"
 #include "llvm/ADT/STLExtras.h"
 
+#include <cassert>
 #include <cmath>
 #include <string>
 
@@ -614,4 +615,94 @@ LogicalResult SliceOp::verify() {
                          << " and the size " << sizes[*axis]
                          << " against an extent of " << input.getDimSize(*axis);
   return verifyResultShape(*this, sizes);
+}
+
+//===----------------------------------------------------------------------===//
+// Quantization.
+//===----------------------------------------------------------------------===//
+
+namespace {
+
+/// The rules npu.quantize and npu.dequantize share. `storage` is the integer
+/// side's element type, whichever operand it is.
+LogicalResult verifyQuantization(Operation *op, Value input, Type storage,
+                                 ArrayRef<float> scales,
+                                 ArrayRef<int64_t> zeroPoints,
+                                 std::optional<int64_t> axis) {
+  RankedTensorType inputType = tensorType(input);
+  if (failed(verifyResultShape(op, inputType.getShape())))
+    return failure();
+
+  if (!axis) {
+    if (scales.size() != 1 || zeroPoints.size() != 1)
+      return op->emitOpError()
+             << "per tensor quantization, with no axis, expects exactly one "
+                "scale and one zero point, but got "
+             << scales.size() << " scales and " << zeroPoints.size()
+             << " zero points";
+  } else {
+    const int64_t rank = inputType.getRank();
+    if (*axis < 0 || *axis >= rank)
+      return op->emitOpError() << "expects a quantization axis in the range 0 "
+                                  "to rank - 1, for rank "
+                               << rank << ", but the axis is " << *axis;
+    const int64_t channels = inputType.getDimSize(*axis);
+    if (static_cast<int64_t>(scales.size()) != channels ||
+        static_cast<int64_t>(zeroPoints.size()) != channels)
+      return op->emitOpError()
+             << "per channel quantization expects one scale and one zero "
+                "point per element along the axis, "
+             << channels << " on axis " << *axis << ", but got "
+             << scales.size() << " scales and " << zeroPoints.size()
+             << " zero points";
+  }
+
+  for (auto [index, scale] : llvm::enumerate(scales)) {
+    if (std::isfinite(scale) && scale > 0.0f)
+      continue;
+    // Quoted as an attribute, so a NaN or an infinity prints the same on
+    // every platform.
+    return op->emitOpError()
+           << "expects every scale to be finite and greater than 0, but scale "
+           << index << " is "
+           << FloatAttr::get(Float32Type::get(op->getContext()), scale);
+  }
+
+  // An i32 storage type is a bias, and ONNX requires its zero point to be 0;
+  // checked before the range, which any small nonzero value would pass.
+  if (storage.isSignlessInteger(32)) {
+    for (auto [index, zeroPoint] : llvm::enumerate(zeroPoints))
+      if (zeroPoint != 0)
+        return op->emitOpError()
+               << "expects every zero point of an i32 bias to be 0, as ONNX "
+                  "requires, but zero point "
+               << index << " is " << zeroPoint;
+  }
+
+  std::optional<std::pair<int64_t, int64_t>> range = storageRange(storage);
+  assert(range && "the ODS constraints admit only storage types with a range");
+  for (auto [index, zeroPoint] : llvm::enumerate(zeroPoints)) {
+    if (zeroPoint >= range->first && zeroPoint <= range->second)
+      continue;
+    return op->emitOpError()
+           << "expects every zero point to lie in the range of the storage "
+              "type "
+           << storage << ", [" << range->first << ", " << range->second
+           << "], but zero point " << index << " is " << zeroPoint;
+  }
+  return success();
+}
+
+} // namespace
+
+LogicalResult QuantizeOp::verify() {
+  return verifyQuantization(*this, getInput(),
+                            tensorType(getResult()).getElementType(),
+                            getScales(), getZeroPoints(), getAxis());
+}
+
+LogicalResult DequantizeOp::verify() {
+  return verifyQuantization(*this, getInput(),
+                            tensorType(getInput()).getElementType(),
+                            getScales(), getZeroPoints(), getAxis());
 }

@@ -620,4 +620,73 @@ def NPU_SliceOp : NPU_Op<"slice", [Pure]> {
   let hasVerifier = 1;
 }
 
+//===----------------------------------------------------------------------===//
+// Quantization (ADR 0024).
+//===----------------------------------------------------------------------===//
+
+// The parameters both quantization ops carry. Per tensor: no `axis`, one
+// scale, one zero point. Per channel: `axis`, and one scale and one zero
+// point per element along it.
+class NPU_QuantizationOp<string mnemonic, TypeConstraint inputType,
+                         TypeConstraint resultType>
+    : NPU_Op<mnemonic, [Pure]> {
+  let arguments = (ins
+      inputType:$input,
+      DenseF32ArrayAttr:$scales,
+      DenseI64ArrayAttr:$zero_points,
+      OptionalAttr<I64Attr>:$axis
+  );
+  let results = (outs resultType:$result);
+  let assemblyFormat = "$input attr-dict `:` type($input) `to` type($result)";
+  let hasVerifier = 1;
+}
+
+def NPU_QuantizeOp
+    : NPU_QuantizationOp<"quantize", NPU_FloatTensor, NPU_QuantizedTensor> {
+  let summary = "Float to 8 bit: `saturate(round(x / scale) + zero_point)`.";
+  let description = [{
+    Census: QuantizeLinear.
+    Reachability: imported computation.
+
+    ```mlir
+    %q = npu.quantize %x {scales = array<f32: 0.0235>, zero_points = array<i64: -3>}
+        : tensor<1x64x56x56xf32> to tensor<1x64x56x56xi8>
+    ```
+
+    ONNX `QuantizeLinear` semantics: `q = saturate(round_half_to_even(x /
+    s) + z)`, to `i8` (signed, -128 to 127) or `ui8` (0 to 255). No FP32
+    suite model contains one; spec Section 14 requires INT8, P7's
+    quantization pass creates them, and ONNX `QuantizeLinear` is their
+    importable form. The census records that need under `quantization`.
+
+    The representation is ADR 0024's: explicit ops on the edges of a float
+    graph, which lower one to one to OpenVINO's `FakeQuantize` (a quantize
+    followed by a dequantize with the same parameters). The verifier
+    requires the shape to be unchanged, one scale and one zero point per
+    tensor, or per element along `axis`, scales finite and positive, and
+    zero points inside the storage type's range.
+  }];
+}
+
+def NPU_DequantizeOp
+    : NPU_QuantizationOp<"dequantize", NPU_DequantizableTensor, NPU_FloatTensor> {
+  let summary = "8 bit or i32 to float: `(q - zero_point) * scale`.";
+  let description = [{
+    Census: DequantizeLinear.
+    Reachability: imported computation.
+
+    ```mlir
+    %w = npu.dequantize %wq {axis = 0 : i64, scales = array<f32: 0.01, 0.02>,
+                             zero_points = array<i64: 0, 0>}
+        : tensor<2x3x3x3xi8> to tensor<2x3x3x3xf32>
+    ```
+
+    ONNX `DequantizeLinear` semantics, from `i8`, `ui8`, or `i32` for a
+    quantized bias, whose zero points must all be 0. A dequantized
+    activation, weight or bias feeds the float op that uses it: a quantized
+    convolution is `npu.conv2d` over dequantized operands (ADR 0024). Same
+    parameter rules as `npu.quantize`.
+  }];
+}
+
 #endif // NPU_OPS
