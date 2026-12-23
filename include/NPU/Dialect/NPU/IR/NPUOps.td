@@ -237,4 +237,126 @@ def NPU_GeluOp : NPU_UnaryOp<"gelu"> {
   }];
 }
 
+//===----------------------------------------------------------------------===//
+// Windowed ops: convolution and pooling.
+//===----------------------------------------------------------------------===//
+
+def NPU_Conv2DOp : NPU_Op<"conv2d", [Pure]> {
+  let summary = "Two dimensional grouped convolution with an optional bias.";
+  let description = [{
+    Census: Conv.
+    Reachability: imported computation.
+
+    ```mlir
+    %y = npu.conv2d %x, %w, %b {dilations = array<i64: 1, 1>, group = 1 : i64,
+                                pads = array<i64: 3, 3, 3, 3>,
+                                strides = array<i64: 2, 2>}
+        : (tensor<1x3x224x224xf32>, tensor<64x3x7x7xf32>, tensor<64xf32>)
+        -> tensor<1x64x112x112xf32>
+    ```
+
+    `Conv` is in every suite model and in the conv and depthwise
+    microbenchmarks: 20 in `resnet18`, 52 in each MobileNet, 81 in
+    `efficientnet_b0`, ViT-Tiny's patch embedding (kernel 16, stride 16).
+    What the census needs, and so what this op holds: NCHW input, a filter
+    `(outputChannels, inputChannels / group, kernelHeight, kernelWidth)`,
+    a `group` that is 1 or equal to the channel count (depthwise, 3 by 3 and
+    5 by 5), dilations of 1, 2 and 3, asymmetric pads (`dilated_stack`), and
+    a bias on every trained convolution (the exporter folds BatchNorm into
+    it).
+
+    `pads` is ONNX order, `top, left, bottom, right`; `strides` and
+    `dilations` are height then width. The output extent is the shared
+    window formula (`NPUShapeUtils.h`, floor rounding; ONNX `Conv` has no
+    ceil mode). The verifier checks the ranks, one float element type, the
+    attribute arities and values, the group's divisibility, the filter's
+    second dimension, the bias length and the result shape
+    `[N, outputChannels, outH, outW]`.
+  }];
+
+  let arguments = (ins
+      NPU_FloatTensor:$input,
+      NPU_FloatTensor:$filter,
+      Optional<NPU_FloatTensor>:$bias,
+      DenseI64ArrayAttr:$strides,
+      DenseI64ArrayAttr:$pads,
+      DenseI64ArrayAttr:$dilations,
+      DefaultValuedAttr<I64Attr, "1">:$group
+  );
+  let results = (outs NPU_FloatTensor:$result);
+  let assemblyFormat = [{
+    $input `,` $filter (`,` $bias^)? attr-dict `:`
+        functional-type(operands, results)
+  }];
+  let hasVerifier = 1;
+}
+
+// The two pools share their operands and their shape rule. Neither has
+// dilation or ceil_mode: every pool in the census has unit dilation and
+// ceil_mode = 0 (law 2).
+class NPU_Pool2DOp<string mnemonic> : NPU_Op<mnemonic, [Pure]> {
+  let arguments = (ins
+      NPU_FloatTensor:$input,
+      DenseI64ArrayAttr:$kernel,
+      DenseI64ArrayAttr:$strides,
+      DenseI64ArrayAttr:$pads
+  );
+  let results = (outs NPU_FloatTensor:$result);
+  let assemblyFormat = [{
+    $input attr-dict `:` functional-type(operands, results)
+  }];
+  let hasVerifier = 1;
+}
+
+def NPU_MaxPool2DOp : NPU_Pool2DOp<"max_pool2d"> {
+  let summary = "Two dimensional max pooling.";
+  let description = [{
+    Census: MaxPool.
+    Reachability: imported computation.
+
+    ```mlir
+    %y = npu.max_pool2d %x {kernel = array<i64: 3, 3>,
+                            pads = array<i64: 1, 1, 1, 1>,
+                            strides = array<i64: 2, 2>}
+        : (tensor<1x64x112x112xf32>) -> tensor<1x64x56x56xf32>
+    ```
+
+    `MaxPool` is in `resnet18` (kernel 3, stride 2, pads 1), `lenet` and
+    `lenet_batched` (kernel 2, stride 2), and the pooling microbenchmark.
+    The maximum over each window; padding never wins. The verifier checks
+    the rank, the element type, the attributes and the result shape
+    `[N, C, outH, outW]` from the shared window formula.
+  }];
+}
+
+def NPU_AvgPool2DOp : NPU_Pool2DOp<"avg_pool2d"> {
+  let summary = "Two dimensional average pooling, padding excluded.";
+  let description = [{
+    Census: AveragePool, GlobalAveragePool, ReduceMean.
+    Reachability: imported computation.
+
+    ```mlir
+    %y = npu.avg_pool2d %x {kernel = array<i64: 7, 7>,
+                            pads = array<i64: 0, 0, 0, 0>,
+                            strides = array<i64: 1, 1>}
+        : (tensor<1x512x7x7xf32>) -> tensor<1x512x1x1xf32>
+    ```
+
+    The mean over each window, dividing by the number of input elements in
+    the window, not counting padding (ONNX `count_include_pad = 0`).
+
+    One op for three census entries, because they are one computation:
+    `ReduceMean` over axes `[-1, -2]` with `keepdims = 1` is the global
+    average pool of every trained CNN (1 in `resnet18` and `mobilenet_v2`,
+    10 in `mobilenet_v3_small`, 17 in `efficientnet_b0`, most of them
+    squeeze and excitation); `GlobalAveragePool` (`conv_bn_relu_stack`)
+    is the same; and `AveragePool` with a whole extent kernel
+    (`depthwise_separable`) is too. All import as this op with the kernel
+    equal to the spatial extent. The pooling microbenchmark sweeps it with
+    smaller windows. No census pool has padding, so the two padding
+    conventions never differ in the suite; the importer refuses
+    `count_include_pad = 1` with nonzero pads rather than ignore it.
+  }];
+}
+
 #endif // NPU_OPS

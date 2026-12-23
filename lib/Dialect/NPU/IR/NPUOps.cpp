@@ -111,6 +111,92 @@ LogicalResult verifyBroadcastBinary(Operation *op, Value lhs, Value rhs) {
   return verifyResultShape(op, *shape);
 }
 
+/// A rank requirement on one named operand.
+LogicalResult verifyRank(Operation *op, StringRef name, Value value,
+                         int64_t rank) {
+  RankedTensorType type = tensorType(value);
+  if (type.getRank() == rank)
+    return success();
+  return op->emitOpError() << "has an operand of the wrong rank: expects the "
+                           << name << " to have rank " << rank << ", but it is "
+                           << type;
+}
+
+/// The attribute arities of a two dimensional window: one kernel extent,
+/// stride and dilation per spatial axis, two pads per axis.
+LogicalResult verifyWindowArity(Operation *op, ArrayRef<int64_t> kernel,
+                                ArrayRef<int64_t> strides,
+                                ArrayRef<int64_t> dilations,
+                                ArrayRef<int64_t> pads) {
+  if (kernel.size() == 2 && strides.size() == 2 && dilations.size() == 2 &&
+      pads.size() == 4)
+    return success();
+  return op->emitOpError()
+         << "expects a two dimensional window: 2 kernel extents, 2 strides, "
+            "2 dilations and 4 pads (top, left, bottom, right), but got "
+         << kernel.size() << ", " << strides.size() << ", " << dilations.size()
+         << " and " << pads.size();
+}
+
+/// Turns a window arithmetic failure into a diagnostic that names the axis and
+/// quotes the numbers. One rule per kind of failure.
+LogicalResult emitWindowError(Operation *op, const WindowedShapeResult &shape) {
+  const StringRef axis = shape.failedAxis == 0 ? "height" : "width";
+  const WindowParams &p = shape.failedParams;
+  switch (shape.error) {
+  case WindowError::None:
+    return success();
+  case WindowError::NonPositiveStride:
+    return op->emitOpError() << "expects strides of at least 1, but the "
+                                "stride on the "
+                             << axis << " axis is " << p.stride;
+  case WindowError::NonPositiveDilation:
+    return op->emitOpError() << "expects dilations of at least 1, but the "
+                                "dilation on the "
+                             << axis << " axis is " << p.dilation;
+  case WindowError::NonPositiveKernel:
+    return op->emitOpError() << "expects kernel extents of at least 1, but "
+                                "the kernel on the "
+                             << axis << " axis is " << p.kernelExtent;
+  case WindowError::NegativePad:
+    return op->emitOpError()
+           << "expects pads of at least 0, but the pads on "
+              "the "
+           << axis << " axis are " << p.padBegin << " and " << p.padEnd;
+  case WindowError::PadNotSmallerThanKernel:
+    return op->emitOpError()
+           << "expects each pad to be smaller than the kernel extent, so that "
+              "no window lies wholly in the padding, but on the "
+           << axis << " axis the kernel is " << p.kernelExtent
+           << " and the pads are " << p.padBegin << " and " << p.padEnd;
+  case WindowError::ImpossibleExtent:
+    return op->emitOpError()
+           << "expects the window to fit the padded input at least once, but "
+              "on the "
+           << axis << " axis input " << p.inputExtent << " with pads "
+           << p.padBegin << " and " << p.padEnd << ", kernel " << p.kernelExtent
+           << ", dilation " << p.dilation << " and stride " << p.stride
+           << " gives an output extent of " << shape.failedExtent;
+  }
+  llvm_unreachable("unhandled WindowError");
+}
+
+/// The window part of a windowed op: arities, per axis values, and the
+/// spatial output extents, which go into `extents`.
+LogicalResult verifyWindow(Operation *op, RankedTensorType input,
+                           ArrayRef<int64_t> kernel, ArrayRef<int64_t> strides,
+                           ArrayRef<int64_t> dilations, ArrayRef<int64_t> pads,
+                           SmallVectorImpl<int64_t> &extents) {
+  if (failed(verifyWindowArity(op, kernel, strides, dilations, pads)))
+    return failure();
+  WindowedShapeResult shape = computeWindowedShape(
+      input.getShape().drop_front(2), kernel, strides, dilations, pads);
+  if (!shape.ok())
+    return emitWindowError(op, shape);
+  extents.assign(shape.extents.begin(), shape.extents.end());
+  return success();
+}
+
 } // namespace
 
 //===----------------------------------------------------------------------===//
@@ -191,3 +277,85 @@ LogicalResult HardSigmoidOp::verify() {
                          << getAlphaAttr() << " and beta is " << getBetaAttr();
   return verifyUnaryElementwise(*this);
 }
+
+//===----------------------------------------------------------------------===//
+// Windowed ops.
+//===----------------------------------------------------------------------===//
+
+LogicalResult Conv2DOp::verify() {
+  SmallVector<std::pair<StringRef, Value>> named = {{"input", getInput()},
+                                                    {"filter", getFilter()}};
+  if (getBias())
+    named.push_back({"bias", getBias()});
+  named.push_back({"result", getResult()});
+  if (failed(verifySameElementType(*this, named)) ||
+      failed(verifyRank(*this, "input", getInput(), 4)) ||
+      failed(verifyRank(*this, "filter", getFilter(), 4)))
+    return failure();
+
+  RankedTensorType input = tensorType(getInput());
+  RankedTensorType filter = tensorType(getFilter());
+  const int64_t group = getGroup();
+  const int64_t inputChannels = input.getDimSize(1);
+  const int64_t outputChannels = filter.getDimSize(0);
+
+  if (group < 1)
+    return emitOpError() << "expects a group count of at least 1, but group "
+                            "is "
+                         << group;
+  if (inputChannels % group != 0)
+    return emitOpError() << "expects the group count to divide the input "
+                            "channels, but group is "
+                         << group << " and the input has " << inputChannels
+                         << " channels";
+  if (outputChannels % group != 0)
+    return emitOpError() << "expects the group count to divide the output "
+                            "channels, but group is "
+                         << group << " and the filter has " << outputChannels
+                         << " output channels";
+  if (filter.getDimSize(1) != inputChannels / group)
+    return emitOpError() << "expects the filter's second dimension to be the "
+                            "input channels divided by group, "
+                         << inputChannels << " / " << group << " = "
+                         << inputChannels / group << ", but it is "
+                         << filter.getDimSize(1);
+
+  if (getBias()) {
+    RankedTensorType bias = tensorType(getBias());
+    if (bias.getRank() != 1 || bias.getDimSize(0) != outputChannels)
+      return emitOpError() << "expects the bias to be rank 1 with one element "
+                              "per output channel, "
+                           << outputChannels << ", but it is " << bias;
+  }
+
+  SmallVector<int64_t> extents;
+  if (failed(verifyWindow(*this, input, filter.getShape().drop_front(2),
+                          getStrides(), getDilations(), getPads(), extents)))
+    return failure();
+  return verifyResultShape(
+      *this, {input.getDimSize(0), outputChannels, extents[0], extents[1]});
+}
+
+namespace {
+
+template <typename PoolOp> LogicalResult verifyPool(PoolOp op) {
+  if (failed(verifySameElementType(
+          op, {{"input", op.getInput()}, {"result", op.getResult()}})) ||
+      failed(verifyRank(op, "input", op.getInput(), 4)))
+    return failure();
+  RankedTensorType input = tensorType(op.getInput());
+  SmallVector<int64_t> extents;
+  // Pools have no dilation attribute: unit dilation on both axes.
+  const int64_t unitDilations[] = {1, 1};
+  if (failed(verifyWindow(op, input, op.getKernel(), op.getStrides(),
+                          unitDilations, op.getPads(), extents)))
+    return failure();
+  return verifyResultShape(
+      op, {input.getDimSize(0), input.getDimSize(1), extents[0], extents[1]});
+}
+
+} // namespace
+
+LogicalResult MaxPool2DOp::verify() { return verifyPool(*this); }
+
+LogicalResult AvgPool2DOp::verify() { return verifyPool(*this); }
