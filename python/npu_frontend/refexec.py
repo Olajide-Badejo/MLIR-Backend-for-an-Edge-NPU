@@ -80,6 +80,9 @@ class _Op:
     input_type: str
     """The element type of the first operand (the float side of a quantize)."""
     rng: np.random.Generator
+    precision: str | None = None
+    """The element type every float op computes in, when it is not the
+    module's own: a compiler that lowers an f32 module to f16 (ADR 0033)."""
 
     @property
     def attributes(self) -> dict[str, Any]:
@@ -89,14 +92,24 @@ class _Op:
     def result_type(self) -> TensorType:
         return self.operation.result_type
 
+    def computed(self, element_type: str) -> str:
+        """The type a value of `element_type` is computed in."""
+        if self.precision and element_type in tolerances.UNIT_ROUNDOFF:
+            return self.precision
+        return element_type
+
     def u(self, element_type: str | None = None) -> float:
-        return tolerances.unit_roundoff(element_type or self.result_type.element_type)
+        return tolerances.unit_roundoff(
+            self.computed(element_type or self.result_type.element_type)
+        )
 
     def eta(self) -> float:
-        return tolerances.UNDERFLOW[self.result_type.element_type]
+        return tolerances.UNDERFLOW[self.computed(self.result_type.element_type)]
 
     def accumulation(self, terms: int) -> float:
-        return tolerances.accumulation(terms, self.result_type.element_type)
+        return tolerances.accumulation(
+            terms, self.computed(self.result_type.element_type)
+        )
 
     def rounding(self, value: Array) -> Array:
         """The scale of one rounding of `value` to the result type."""
@@ -182,6 +195,10 @@ Result = tuple[Array, Array | float]
 
 def _constant(op: _Op) -> Result:
     value = np.asarray(op.attributes["value"]).astype(np.float64)
+    element_type = op.result_type.element_type
+    if op.computed(element_type) != element_type:
+        # A weight rounded once to the compute type, as the lowering does.
+        return value[None], op.rounding(value)
     return value[None], 0.0
 
 
@@ -331,6 +348,12 @@ def _batch_norm(op: _Op) -> Result:
 
 def _layer_norm(op: _Op) -> Result:
     x, scale, bias = op.inputs
+    # The scale and the bias have a sample axis too, of 1 or of every sample
+    # (a weight rounded to f16 is perturbed per sample); behind it they line
+    # up with the last axis of x.
+    ones = [1] * (x.ndim - 2)
+    scale = scale.reshape(scale.shape[0], *ones, scale.shape[-1])
+    bias = bias.reshape(bias.shape[0], *ones, bias.shape[-1])
     epsilon = op.attributes["epsilon"]
     u = op.u()
     mean = x.mean(axis=-1, keepdims=True)
@@ -501,13 +524,21 @@ def execute(
     *,
     samples: int = SAMPLES,
     seed: int = DEFAULT_SEED,
+    precision: str | None = None,
 ) -> list[Bounded]:
     """Run the function on `inputs` (one array per argument, in order).
 
     Returns, per result, the exact value and the root mean square distance
     of the perturbed samples from it, the error scale the tolerance is a
     multiple of. With `samples = 0` only the exact value is computed.
+
+    `precision` (`"f16"`) computes the error scales as if every float value
+    were held in that type: each float argument and constant is rounded to
+    it once and every op rounds in it, which is what the -O0 lowering does
+    to an f32 module (ADR 0033). The exact value is unchanged.
     """
+    if precision is not None and precision not in tolerances.UNIT_ROUNDOFF:
+        raise ExecutionError(f"precision {precision!r} is not one of f32, f16")
     if len(inputs) != len(function.arguments):
         raise ExecutionError(
             f"the function takes {len(function.arguments)} arguments and "
@@ -528,6 +559,20 @@ def execute(
         exact = np.asarray(array, dtype=tensor_type.dtype).astype(np.float64)
         values[name] = np.repeat(exact[None], samples + 1, axis=0)
         types[name] = tensor_type
+        element_type = tensor_type.element_type
+        if (
+            precision
+            and samples
+            and element_type in tolerances.UNIT_ROUNDOFF
+            and element_type != precision
+        ):
+            # The Convert at the entry rounds the argument once.
+            entry = (
+                tolerances.unit_roundoff(precision) * np.abs(exact)
+                + tolerances.UNDERFLOW[precision]
+            )
+            noise = rng.uniform(-1.0, 1.0, size=(samples, *exact.shape))
+            values[name][1:] += noise * entry
     for operation in function.operations:
         implementation = OPS.get(operation.name)
         if implementation is None:
@@ -540,6 +585,7 @@ def execute(
             [values[name] for name in operation.operands],
             types[operation.operands[0]].element_type if operation.operands else "",
             rng,
+            precision,
         )
         value, scale = implementation(op)
         if value.shape[1:] != operation.result_type.shape:
