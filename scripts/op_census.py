@@ -525,7 +525,9 @@ def main() -> int:
 
     args.json.parent.mkdir(parents=True, exist_ok=True)
     args.json.write_text(
-        json.dumps(result, indent=2, sort_keys=False) + "\n", encoding="utf-8"
+        json.dumps(result, indent=2, sort_keys=False) + "\n",
+        encoding="utf-8",
+        newline="\n",
     )
     for group in ("trained", "synthetic"):
         for name, entry in result[group].items():
