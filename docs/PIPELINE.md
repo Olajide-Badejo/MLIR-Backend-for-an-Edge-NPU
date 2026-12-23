@@ -100,20 +100,47 @@ The output is deterministic: the same module gives the same two files.
 
 ## Running a model on the NPU and checking it
 
-`scripts/npu_agreement.py` is P4 part A's end to end run. Per member it
-calls npu-compile (`--mode both`, in a fresh process so the first compile
-is cold), runs the blob through `npu-run` and through OpenVINO's
+`scripts/npu_agreement.py` runs models end to end. Per member it calls
+npu-compile (`--mode both`, in a fresh process so the first compile is
+cold), runs the blob through `npu-run` and through OpenVINO's
 `import_model` and requires them to agree bitwise, and compares the NPU's
-output with onnxruntime (f32) and with the reference interpreter. The
-tolerance is the reference interpreter's error scale for an f16
-evaluation (`refexec.execute(precision="f16")`) times
-`tolerances.CONFIDENCE`, and is **provisional** until part B measures the
-NPU's own kernels. Every device wait has a timeout; a timeout stops the
-run (exit 3) and nothing is done to the device.
+output with the reference interpreter and with onnxruntime (f32) under the
+derived FP16 tolerance (ADR 0037): `CONFIDENCE` times the interpreter's
+error scale for the NPU's arithmetic (`tolerances.NPU_O0`), plus the
+deterministic bound of any INT8 quantizer; against onnxruntime the two
+evaluations' scales combine. For a trained model it also reports top-1
+agreement with onnxruntime over 16 seeded inputs, a sanity signal only.
+Every device wait has a timeout; a timeout stops the run (exit 3) and
+nothing is done to the device.
 
 ```
-python scripts/npu_agreement.py [--members conv,lenet] [--json PATH] [--work DIR]
+python scripts/npu_agreement.py [--suite] [--members conv,lenet] [--json PATH] [--work DIR] [--inject flip|offset]
 ```
 
-The committed result is `experiments/p4/part-a.json`, summarised in
-`experiments/p4/README.md`.
+`--suite` runs all 38 members of `models/suite.json` and writes
+`experiments/p4/suite_o0.json` and the law 2 evidence of the lowering,
+serialization, compiler and execution layers; without it the part A
+members run and `experiments/p4/part-a.json` is written. `--inject`
+proves the checks can fail (nothing is written). The results are
+summarised in `experiments/p4/README.md`.
+
+## The measurements behind the tolerance
+
+| Script | Writes | What it settles |
+|---|---|---|
+| `scripts/accumulation_study.py` | `experiments/p4/accumulation.json` | f16 contractions sum in f32 (ADR 0036) |
+| `scripts/npu_kernel_error.py` | `experiments/p4/kernel_error.json` | the NPU kernels' error constants, its flushes below f16's normal range, the FakeQuantize grid (ADR 0037, ADR 0038) |
+| `scripts/qdq_profile.py` | `experiments/p4/qdq_profile.json` | the QDQ members' per layer profile (ADR 0038) |
+
+Each needs the NPU. `test_accumulation.py` and `test_tolerance_constants.py`
+check the committed results everywhere (CI included) and re-measure on a
+machine with the NPU (`-m npu`).
+
+## The serializer fuzz test
+
+`test/Python/test_ovir_fuzz.py` (spec Section 7) generates random `ovir`
+modules (`npu_compile.ovir_fuzz`) under fixed seeds and requires each to
+serialize to IR that `read_model` reads with the declared ports, or to be
+refused with a diagnostic, exit 1 and no files written. CI runs 300 seeds;
+`NPU_OVIR_FUZZ_CASES=10000` runs a longer campaign, and
+`NPU_OVIR_FUZZ_FIRST` moves the window.

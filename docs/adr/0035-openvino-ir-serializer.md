@@ -90,6 +90,13 @@ Recorded with evidence, as the brief asks (OpenVINO 2026.5.1):
    required inputs; the reader adds a fifth, a Constant `0 .. rank - 1`, to
    the model it builds. The structural comparison in
    `test_npu_compile.py` allows exactly that Constant.
+4. **An empty weights file is no buffer** (found in part B by the
+   serializer fuzz test, D-0085). A model whose only constants have no
+   elements (a Transpose's empty order) has a weights file of 0 bytes, and
+   `read_model` then refuses its Const with "ptr is Null", although the
+   same layer reads beside any non-empty constant. When constants were
+   written and the weights are empty, the serializer writes one zero byte,
+   which no Const's offset and size cover.
 
 ## Consequences
 
@@ -99,3 +106,8 @@ Recorded with evidence, as the brief asks (OpenVINO 2026.5.1):
 - The serializer writes only what the dialect can hold, so it has no
   validation of its own beyond the port types: the verifiers of ADR 0032
   have already checked every op.
+- The fuzz test (`test/Python/test_ovir_fuzz.py`, spec Section 7) holds
+  the verifiers and the serializer to that: a random module either
+  serializes to IR that `read_model` reads with the declared ports or is
+  refused with a diagnostic. Its first runs found D-0081 to D-0085, four
+  verifier rules that fell short of OpenVINO's and the empty weights file.

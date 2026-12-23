@@ -106,3 +106,13 @@ semantics at f32 tolerance. `npu-compile` and `--npu-o0` always use f16.
   (`refexec.execute(precision="f16")`): arguments and float constants
   rounded once, every op rounding in f16. It is labelled provisional
   until part B measures the NPU's kernels.
+
+## Part B (2026-12-23)
+
+- The FakeQuantize question is decided: the NPU quantizes on the f16
+  limit grid exactly, so the form stands, and the difference from ONNX is
+  bounded by the reference interpreter instead (ADR 0038).
+- The provisional tolerance is replaced by the FP16 model of ADR 0037,
+  which models the NPU's own kernels, its f32 contraction sums (ADR 0036),
+  its flush of f16 subnormal arguments at the entry Convert, and the INT8
+  quantizers' discrete error.

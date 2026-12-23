@@ -239,6 +239,25 @@ writes `experiments/p4/part-a.json`; it needs the NPU and the fetched
 suite (`lenet` and `conv_bn_relu_stack` are exported with the suite venv,
 `python -I scripts/fetch_suite.py --group synthetic`).
 
+Part B's runs, each on the NPU, each writing under `experiments/p4`:
+
+```
+.venv\Scripts\python scripts\accumulation_study.py
+.venv\Scripts\python scripts\npu_kernel_error.py
+.venv\Scripts\python scripts\npu_agreement.py --suite
+.venv\Scripts\python scripts\qdq_profile.py
+```
+
+The suite run needs the whole fetched suite and takes about 10 minutes;
+it also writes the law 2 evidence under `experiments/reachability`. Run
+each from a clean tree: the files record the commit and whether the tree
+was dirty, and the tests that read them refuse a dirty one. The serializer
+fuzz test runs 300 seeds; `NPU_OVIR_FUZZ_CASES=10000` runs a longer
+campaign. The suite tests (`pytest -m suite test/Python/test_suite.py`, in a
+venv with `requirements-suite.txt`) also
+compile every member offline for the NPU 5010 and need `npu-translate`
+beside `npu-opt` in `NPU_TOOLS_DIR`.
+
 ## 8. Publishing the LLVM package for CI
 
 CI does not build LLVM. It downloads the release asset

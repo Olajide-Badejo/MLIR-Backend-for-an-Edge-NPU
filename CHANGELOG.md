@@ -12,6 +12,41 @@ place of the simulated edge NPU. The repository is renamed
 v2 line's entries, which shipped as `v2.0.0` (tag at e1a94d3); they are left as
 written.
 
+### Phase P4, part B: the whole suite on the NPU, the FP16 tolerance, law 2 closed
+
+- **The accumulation study** (`scripts/accumulation_study.py`,
+  `experiments/p4/accumulation.json`, ADR 0036): on the NPU, f16
+  convolutions, matmuls and attention form products exactly and sum in
+  f32; the dialect now says so, and the reference interpreter models it.
+- **The FP16 tolerance model** (`tolerances.NPU_O0`, ADR 0037): the
+  reference interpreter models the NPU at -O0, with its measured kernel
+  error (`scripts/npu_kernel_error.py`, `experiments/p4/kernel_error.json`),
+  its flushes of f16 subnormals (the softmax's weights and the entry
+  Convert's arguments), and an INT8 aware deterministic bound for
+  quantizers. It replaces part A's provisional tolerance.
+- **The whole suite on the NPU** (`scripts/npu_agreement.py --suite`,
+  `experiments/p4/suite_o0.json`): all 38 members compile offline and on the
+  device to the same blob, run bitwise alike through npu-run and OpenVINO,
+  and fall within the derived tolerance of the reference interpreter and of
+  onnxruntime; top-1 agreement reported for the five trained models.
+- **INT8 on the NPU** (ADR 0038): the four QDQ members pass; the
+  FakeQuantize grid is measured to be the f16 limit grid, so the lowering
+  stands; their per layer profile is in `experiments/p4/qdq_profile.json`.
+- **Law 2 closed:** the lowering, serialization, compiler and execution
+  evidence, written by the suite run, covers all 22 ops; the exemption block
+  is empty and `check-reachability.py --due P4` passes.
+- **The serializer fuzz test** (`test/Python/test_ovir_fuzz.py`, spec
+  Section 7): random ovir modules serialize to IR OpenVINO reads with the
+  declared ports, or are refused with a diagnostic.
+- **CI:** the suite job compiles every member offline for the NPU 5010;
+  build-and-test runs the fuzz test and the accumulation and tolerance
+  constant checks.
+- **Fixed:** D-0081 to D-0084, ovir verifier rules short of OpenVINO's
+  (AvgPool exclude_pad padding, MVN repeated axes, Slice's negative step
+  clamp, a negative FakeQuantize levels); D-0085, an empty weights file.
+- **Recorded upstream:** D-0080, the Intel NPU compiler drops a standalone
+  per tensor FakeQuantize (no suite member affected).
+
 ### Phase P4, part A: the ovir dialect, the serializer, npu-compile and the first NPU runs
 
 - **The `ovir` dialect** (`include/NPU/Dialect/OVIR`, ADR 0032): 24 ops,
