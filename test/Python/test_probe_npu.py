@@ -156,8 +156,67 @@ def test_error_bound_scales_with_precision() -> None:
 # ---------------------------------------------------------------------------
 
 
+# The message OpenVINO 2026.5.1 raised on ubuntu-latest in CI run 51205942782,
+# where the wheel ships no NPU compiler (D-0075). Paths shortened.
+LINUX_MISSING_COMPILER = (
+    "Exception from src/plugins/intel_npu/src/compiler_adapter/src/"
+    "compiler_adapter_factory.cpp:62:\nVCL compiler loading failed, aborting. "
+    "Error: Exception from src/plugins/intel_npu/src/utils/src/vcl/vcl_api.cpp:24:"
+    '\nCannot load library "/opt/site-packages/openvino/libs/'
+    'libopenvino_intel_npu_compiler_loader.so": /opt/site-packages/openvino/libs/'
+    "libopenvino_intel_npu_compiler_loader.so: cannot open shared object file: "
+    "No such file or directory"
+)
+
+
+class _RaisingCore:
+    def __init__(self, message: str) -> None:
+        self.message = message
+
+    def compile_model(self, *args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError(self.message)
+
+
+def _offline_args(tmp_path: Path) -> Any:
+    import argparse
+
+    return argparse.Namespace(platform="5010", blob=str(tmp_path / "x.blob"))
+
+
+def test_missing_compiler_library_is_named_not_reported_as_a_failed_compile(
+    tmp_path: Path,
+) -> None:
+    report: dict[str, Any] = {}
+    with pytest.raises(probe.CompilerUnavailableError) as info:
+        probe.run_offline(
+            _RaisingCore(LINUX_MISSING_COMPILER), _offline_args(tmp_path), report
+        )
+    assert info.value.missing == (
+        "/opt/site-packages/openvino/libs/libopenvino_intel_npu_compiler_loader.so"
+    )
+
+
+def test_a_compiler_that_loaded_and_failed_is_still_a_failure(tmp_path: Path) -> None:
+    report: dict[str, Any] = {}
+    message = "Compilation failed. vclAllocatedExecutableCreate result 0x7800000a"
+    with pytest.raises(RuntimeError) as info:
+        probe.run_offline(_RaisingCore(message), _offline_args(tmp_path), report)
+    assert not isinstance(info.value, probe.CompilerUnavailableError)
+
+
 def test_offline_compile_for_platform_5010(tmp_path: Path) -> None:
     code, report, output = _run_probe(tmp_path, "--offline")
+    # Windows is the supported target and its openvino wheel ships the NPU
+    # compiler, so there any result but "pass" fails this test, the missing
+    # compiler included. Elsewhere the wheel may not ship it (D-0075); that one
+    # case is skipped, with the missing library quoted, and only when the probe
+    # proved the library absent rather than the compile wrong.
+    if report["result"] == "compiler-unavailable" and sys.platform != "win32":
+        pytest.skip(
+            "the OpenVINO NPU compiler is not in this install, so offline "
+            f"compilation cannot run here: {report['missing_library']} "
+            f"(NPU libraries present: {report.get('npu_libraries_present')})"
+        )
     assert code == 0, output
     assert report["mode"] == "offline"
     assert report["result"] == "pass", output

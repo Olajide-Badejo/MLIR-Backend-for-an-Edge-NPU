@@ -29,7 +29,11 @@ Usage::
     python scripts/probe_npu.py --offline [--platform 5010] [--json PATH]
 
 Exit status: 0 when every check passed, 1 when a check failed, 2 when the
-environment cannot run the probe at all (no NPU in device mode, no OpenVINO).
+environment cannot run the probe at all (no NPU in device mode, no OpenVINO),
+3 when offline compilation is impossible because the OpenVINO install has no
+NPU compiler library (result "compiler-unavailable", with the library named).
+The openvino 2026.5.1 wheel ships that library on Windows and not on Linux
+(D-0075), so CI's offline proof is the Windows job.
 """
 
 from __future__ import annotations
@@ -40,6 +44,7 @@ import hashlib
 import io
 import json
 import platform
+import re
 import struct
 import subprocess
 import sys
@@ -84,10 +89,35 @@ WEIGHT_SHAPE = (16, 8, 3, 3)
 EXIT_OK = 0
 EXIT_CHECK_FAILED = 1
 EXIT_ENVIRONMENT = 2
+EXIT_COMPILER_UNAVAILABLE = 3
+
+# How OpenVINO 2026.5.1 reports the missing compiler on a hosted Linux runner
+# (CI run 51205942782), from vcl_api.cpp:
+#   Cannot load library "/opt/.../openvino/libs/libopenvino_intel_npu_compiler_loader.so":
+#   ... cannot open shared object file: No such file or directory
+# Single quotes or no quotes are accepted too, in case another version words it
+# differently; the path must name an npu_compiler library either way.
+_CANNOT_LOAD = re.compile(
+    r"Cannot load library [\"']?(?P<path>[^\"'\n]*?npu_compiler[^\"'\s:]*?"
+    r"\.(?:so(?:\.\d+)*|dll|dylib))"
+)
 
 
 class ProbeEnvironmentError(RuntimeError):
     """The probe cannot run here; not a failed check."""
+
+
+class CompilerUnavailableError(RuntimeError):
+    """The OpenVINO install has no NPU compiler library to compile with.
+
+    Distinct from a failed compile: the openvino 2026.5.1 Linux x86_64 wheel
+    ships the NPU plugin but not the compiler or its loader, while the Windows
+    wheel ships both (D-0075). The missing library is named, never guessed.
+    """
+
+    def __init__(self, missing: str, message: str) -> None:
+        super().__init__(message)
+        self.missing = missing
 
 
 # ---------------------------------------------------------------------------
@@ -354,6 +384,18 @@ def read_npu_properties(core: Any) -> dict[str, Any]:
     return props
 
 
+def npu_libraries() -> list[str]:
+    """The NPU related shared libraries in the installed openvino package."""
+    try:
+        import openvino
+    except ImportError:
+        return []
+    libs = Path(openvino.__file__).resolve().parent / "libs"
+    if not libs.is_dir():
+        return []
+    return sorted(p.name for p in libs.iterdir() if "npu" in p.name.lower())
+
+
 def export_blob(compiled: Any) -> bytes:
     stream = io.BytesIO()
     compiled.export_model(stream)
@@ -388,17 +430,22 @@ def run_offline(core: Any, args: argparse.Namespace, report: dict[str, Any]) -> 
         OFFLINE_PLATFORM_PROPERTY: args.platform,
         "NPU_COMPILER_TYPE": OFFLINE_COMPILER_TYPE,
     }
+    report["compile"] = {"device": "NPU", "config": config, "used_npu_device": False}
+    report["npu_libraries_present"] = npu_libraries()
     start = time.perf_counter()
-    compiled = core.compile_model(model, "NPU", config)
-    compile_ms = (time.perf_counter() - start) * 1e3
+    try:
+        compiled = core.compile_model(model, "NPU", config)
+    except Exception as exc:
+        # Only a load failure of the compiler library itself is classified as
+        # "unavailable". Every other exception, including one raised by a
+        # compiler that loaded, stays a failed compile.
+        match = _CANNOT_LOAD.search(str(exc))
+        if match:
+            raise CompilerUnavailableError(match.group("path"), str(exc)) from exc
+        raise
+    report["compile"]["compile_ms"] = round((time.perf_counter() - start) * 1e3, 1)
     data = export_blob(compiled)
     blob = blob_record(data, Path(args.blob))
-    report["compile"] = {
-        "device": "NPU",
-        "config": config,
-        "compile_ms": round(compile_ms, 1),
-        "used_npu_device": False,
-    }
     report["blob"] = blob
     ok = bool(blob["elf_magic_ok"]) and "error" not in blob["elf"]
     report["checks"] = {"elf_magic": blob["elf_magic_ok"], "elf_parses": ok}
@@ -596,6 +643,15 @@ def main(argv: list[str]) -> int:
             ok = run_on_device(core, args, report)
         status = EXIT_OK if ok else EXIT_CHECK_FAILED
         report["result"] = "pass" if ok else "fail"
+    except CompilerUnavailableError as exc:
+        report["result"] = "compiler-unavailable"
+        report["missing_library"] = exc.missing
+        report["error_detail"] = str(exc)
+        report["error"] = (
+            "the NPU compiler library is absent from this OpenVINO install: "
+            f"{exc.missing}"
+        )
+        status = EXIT_COMPILER_UNAVAILABLE
     except ProbeEnvironmentError as exc:
         report["result"] = "environment"
         report["error"] = str(exc)
