@@ -263,6 +263,7 @@ def npu_run(
     runs: int,
     profile: bool = False,
     idle_us: int = 0,
+    warmup_ms: int = 0,
 ) -> dict[str, Any]:
     """One npu-run process; its JSON report. Every wait has a timeout."""
     out.mkdir(parents=True, exist_ok=True)
@@ -280,6 +281,8 @@ def npu_run(
         command.append("--profile")
     if idle_us:
         command += ["--idle-us", str(idle_us)]
+    if warmup_ms:
+        command += ["--warmup-ms", str(warmup_ms)]
     try:
         completed = subprocess.run(
             command,

@@ -45,7 +45,7 @@ overhead is host latency minus device time, per run.
 ```
 npu-run <blob> [--input KEY=PATH]... [--zero-inputs]
                [--output KEY=PATH]... [--output-dir DIR]
-               [--warmup N] [--iterations N] [--idle-us US]
+               [--warmup N] [--warmup-ms MS] [--iterations N] [--idle-us US]
                [--timeout-ms MS] [--setup-timeout-ms MS]
                [--profile] [--hash-outputs] [--json PATH] [--quiet]
 npu-run --info [--json PATH]
@@ -58,6 +58,7 @@ npu-run --info [--json PATH]
 | `--output KEY=PATH` | Write output KEY (same key rules) after the last run, as `.npy` if PATH ends in `.npy`, else raw. |
 | `--output-dir DIR` | Write every output into DIR as `output<i>_<name>.npy`, or `.bin` where NumPy has no type for it. |
 | `--warmup N` | Untimed runs first (default 1). |
+| `--warmup-ms MS` | After the `--warmup` runs, keep running back to back, untimed, until MS milliseconds have passed since the first warmup (default 0). The NPU's device time falls by up to half over the first few hundred milliseconds of sustained load (ADR 0041), so a count of warmup runs leaves a long graph and a short one at different points of that ramp. The runs it took and the time are recorded in `timing.warmup_runs` and `timing.warmup_elapsed_ms`. |
 | `--iterations N` | Timed runs (default 10, at least 1). |
 | `--idle-us US` | Idle time before each timed run, counted from the return of the previous run, outside the timed region (default 0, back to back). The sleep may overshoot; the idle time each run got is recorded. For the P5 study of what decides the SHAVE mode. |
 | `--timeout-ms MS` | Timeout of every device wait (default 10000). |

@@ -79,6 +79,13 @@ cl::opt<std::string>
               cl::value_desc("DIR"), cl::cat(category));
 cl::opt<unsigned> warmup("warmup", cl::desc("Untimed runs first (default 1)"),
                          cl::init(1), cl::cat(category));
+cl::opt<unsigned>
+    warmupMs("warmup-ms",
+             cl::desc("Keep warming up, after --warmup runs, until this many "
+                      "milliseconds of back to back runs have passed "
+                      "(default 0). The NPU's clock rises under sustained "
+                      "load for a few hundred milliseconds (ADR 0041)"),
+             cl::init(0), cl::cat(category));
 cl::opt<unsigned> iterations("iterations", cl::desc("Timed runs (default 10)"),
                              cl::init(10), cl::cat(category));
 cl::opt<unsigned>
@@ -452,6 +459,7 @@ int run(Report &report) {
   };
   report.root["config"] = json::Object{
       {"warmup", static_cast<int64_t>(warmup)},
+      {"warmup_ms", static_cast<int64_t>(warmupMs)},
       {"iterations", static_cast<int64_t>(iterations)},
       {"idle_us", static_cast<int64_t>(idleUs)},
       {"timeout_ms", static_cast<int64_t>(timeoutMs)},
@@ -538,11 +546,19 @@ int run(Report &report) {
 
   // Runs.
   using Clock = std::chrono::steady_clock;
-  for (unsigned i = 0; i < warmup; ++i) {
+  // At least --warmup runs, and back to back until --warmup-ms has passed.
+  const Clock::time_point warmupStart = Clock::now();
+  const auto warmupFor = std::chrono::milliseconds(warmupMs);
+  uint64_t warmupRuns = 0;
+  while (warmupRuns < warmup || Clock::now() - warmupStart < warmupFor) {
     auto t = g.execute();
     if (!t)
       return deviceFailure(report, t.takeError());
+    ++warmupRuns;
   }
+  const double warmupElapsedMs =
+      std::chrono::duration<double, std::milli>(Clock::now() - warmupStart)
+          .count();
   std::vector<double> hostNs, deviceNs, overheadNs, idleNs;
   bool deviceComplete = true;
   std::vector<std::vector<LayerProfile>> profiles;
@@ -628,6 +644,8 @@ int run(Report &report) {
   json::Array idleSamples;
   for (double v : idleNs)
     idleSamples.push_back(v);
+  timing["warmup_runs"] = static_cast<int64_t>(warmupRuns);
+  timing["warmup_elapsed_ms"] = warmupElapsedMs;
   timing["samples_idle_ns"] = std::move(idleSamples);
   timing["idle_what"] =
       "from the return of the previous run (or the last warmup) to this "
@@ -765,7 +783,7 @@ int run(Report &report) {
   if (!quiet) {
     llvm::outs() << "npu-run: " << llvm::sys::path::filename(blobPath) << ", "
                  << gi.numArgs << " arguments, " << iterations
-                 << " timed runs after " << warmup << " warmup\n";
+                 << " timed runs after " << warmupRuns << " warmup\n";
     llvm::outs() << llvm::formatv(
         "  host latency  median {0:F1} us (p5 {1:F1}, p95 {2:F1})\n",
         host->median * 1e-3, host->p5 * 1e-3, host->p95 * 1e-3);

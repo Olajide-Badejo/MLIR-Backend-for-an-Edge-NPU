@@ -162,6 +162,27 @@ def test_idle_time_before_each_timed_run(npu_run: Path, tmp_path: Path) -> None:
 
 
 @pytest.mark.npu
+def test_warmup_by_time(npu_run: Path, tmp_path: Path) -> None:
+    # --warmup-ms keeps warming up past the --warmup count until that much
+    # time has passed, and the report says how many runs that took.
+    report_path = tmp_path / "warm.json"
+    proc = subprocess.run(
+        [
+            str(npu_run), str(FIXTURE), "--zero-inputs", "--warmup", "1",
+            "--warmup-ms", "200", "--iterations", "2", "--json", str(report_path),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )  # fmt: skip
+    assert proc.returncode == 0, proc.stderr
+    report: dict[str, Any] = json.loads(report_path.read_text("utf-8"))
+    assert report["config"]["warmup_ms"] == 200
+    assert report["timing"]["warmup_elapsed_ms"] >= 200
+    assert report["timing"]["warmup_runs"] > 1
+
+
+@pytest.mark.npu
 def test_oracle_agrees_bitwise_and_deterministically(tmp_path: Path) -> None:
     npu_run = find_tool("npu-run")
     report_path = tmp_path / "oracle.json"
