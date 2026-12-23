@@ -6884,3 +6884,34 @@ README; P5 measures properly.
 step 3846 of 5976, killing the compiler mid file; it was not a compiler error.
 It was restarted from the same build directory and resumed where Ninja left
 off.
+
+## 2026-12-23 Phase v3 P0: the C++ side of the gate, and a path CI would have broken on
+
+**The first build was green.** Against the finished LLVM 23.1.8 build tree,
+the project configured, built in seven steps and passed `check-npu`, 7 of 7:
+two smoke tests, the bindings test and the four GoogleTest cases. The only
+noise was CMake scanning the MSVC `std` module interfaces, with a D9025
+warning each, for a project that uses no C++20 modules;
+`CMAKE_CXX_SCAN_FOR_MODULES` is now off.
+
+**The packaged LLVM.** `scripts/package-llvm.ps1` installed the build tree into
+`C:\dev\llvm-install` (3.7 GB) and zipped it to 1,029,893,053 bytes, under
+GitHub's 2 GiB asset limit. Its first manifest serialised the embedded build
+script as an object carrying `PSPath`, `PSDrive` and the current directory,
+because `Get-Content -Raw` in Windows PowerShell returns a decorated string;
+it now reads the file with `ReadAllText` and writes UTF-8 without a byte
+order mark.
+
+**Replaying CI found D-0074.** Running the `build-and-test` steps of
+`ci.yml` against the extracted package passed, but printed a `SyntaxWarning:
+invalid escape sequence '\d'` from `lit.site.cfg.py`. The interpreter path had
+been given with backslashes, as `actions/setup-python` reports it, and CMake
+wrote it verbatim into a Python string literal. On a hosted runner that path
+contains `\x64`, which Python reads as the letter `d`. The Python path and the
+bindings directory are now normalised to forward slashes in `CMakeLists.txt`,
+and the replay is clean, 7 of 7.
+
+**The FindPython two prefix trap** that the LLVM build hit (only
+`Python3_EXECUTABLE` given, so the `Python_` lookup found a 3.15 and nanobind
+built `cp315` modules) is recorded in `docs/BUILD.md`. This project now stops
+at configure if the two names point at different interpreters.

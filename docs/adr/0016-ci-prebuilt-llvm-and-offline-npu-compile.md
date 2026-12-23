@@ -99,7 +99,9 @@ decision (spec Section 17).
 - CI needs the release asset to exist before `build-and-test` can be green.
   Until the owner publishes it, that job is red by design.
 - The asset must stay under GitHub's 2 GiB limit per release asset. The
-  packaging script fails if it is over. If a future LLVM outgrows it, the
+  packaging script fails if it is over. The first package, built on
+  2026-12-23, is 1,029,893,053 bytes from a 3.7 GB prefix, so there is
+  headroom but not a lot of it. If a future LLVM outgrows it, the
   options are splitting the archive or a smaller prefix, and either is a new
   ADR.
 - The plugin and driver compilers give different blobs for the same model.

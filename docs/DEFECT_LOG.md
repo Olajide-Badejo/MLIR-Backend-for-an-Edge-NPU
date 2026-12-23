@@ -4429,3 +4429,20 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
   bytes; every other section is still bounds checked.
   `test_elf_summary_reads_sections_and_allocations` and
   `test_elf_summary_refuses_a_section_past_the_end` pin both halves.
+
+### D-0074 a backslashed Python path was written into lit's site config as a Python string
+
+- **Found:** 2026-12-23, P0, by replaying the CI `build-and-test` steps locally
+  against the packaged LLVM.
+- **Reproduce:** at cfbe423, configure with
+  `-DPython3_EXECUTABLE=C:\dev\npu-mlir\.venv\Scripts\python.exe` and run
+  `check-npu`; lit prints `SyntaxWarning: invalid escape sequence '\d'` from
+  `build/test/lit.site.cfg.py`.
+- **What was wrong:** `test/lit.site.cfg.py.in` substituted
+  `@Python3_EXECUTABLE@` and `@MLIR_PYTHON_PACKAGES_DIR@` as given into Python
+  string literals. A backslashed path is read with escape sequences, and the
+  path `actions/setup-python` reports on a hosted runner contains `\x64`, which
+  becomes `d`: CI's lit would have run a nonexistent interpreter.
+- **Resolved:** 2026-12-23, cab316a. Both paths are converted to CMake form
+  (forward slashes) before substitution. The replay with backslashed input
+  writes forward slashes and passes 7 of 7.
