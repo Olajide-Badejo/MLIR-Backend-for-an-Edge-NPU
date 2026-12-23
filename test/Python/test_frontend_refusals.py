@@ -706,3 +706,9 @@ def test_refusal(rule: str) -> None:
 def test_f16_signature_is_accepted_by_the_signature_rule() -> None:
     built = model([node("Tanh", ["x"], ["y"])], [("x", F16, (2,))], [("y", F16, (2,))])
     assert refused(built).rule == "op.unsupported"
+
+
+def test_frontend_md_lists_every_rule() -> None:
+    text = (PACKAGE.parents[1] / "docs" / "FRONTEND.md").read_text(encoding="utf-8")
+    listed = set(re.findall(r"^\| `([a-z_]+\.[a-z_]+)` \|", text, re.M))
+    assert listed == set(RULES)

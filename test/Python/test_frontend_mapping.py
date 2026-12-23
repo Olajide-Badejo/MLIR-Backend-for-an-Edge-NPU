@@ -85,3 +85,9 @@ def test_mapping(case: MappingCase) -> None:
     inputs = seeded_inputs(model)
     for result in agreement.compare(model, imported, inputs):
         assert result.passed, result
+
+
+def test_frontend_md_lists_every_converter() -> None:
+    text = (REPO / "docs" / "FRONTEND.md").read_text(encoding="utf-8")
+    listed = set(re.findall(r"^\| `([A-Za-z]+)` \| ", text, re.M))
+    assert listed == set(op_mapping.CONVERTERS)
