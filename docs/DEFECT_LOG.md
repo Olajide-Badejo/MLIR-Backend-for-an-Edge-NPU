@@ -59,6 +59,11 @@ five of the seven models stop placing at their ADR 0008 tight budgets.
 legal spill, because its view rule was wider than its reason. Tiling is in the
 suite now and the trade it makes is a table rather than an argument.
 
+**D-0080 is upstream and open.** The Intel NPU compiler (OpenVINO 2026.5.1,
+PLUGIN and DRIVER) drops a standalone per tensor FakeQuantize, and passes
+values outside the range unclamped through one that feeds an identity int8
+convolution. No suite member is affected; the entry has the reproducer.
+
 ## Resolved
 
 ### D-0001 lit exits nonzero on a genuinely empty test suite
@@ -4518,3 +4523,154 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
   `\xNN`, so text and JSON output are both safe. The GoogleTest
   `ElfInventory.UnprintableNamesAreEscaped` pins it, and the 5000 case
   campaign passes on both blobs.
+
+### D-0078 the importer wrote a rank 0 initializer as a rank 1 constant, and npu-opt refused it
+
+- **Found:** 2026-12-23, P4, by the first end to end run of the P1
+  `eltwise` reference shape (`scripts/npu_agreement.py`), whose ONNX model
+  has a scalar initializer, `minus_c`. No suite model has one, which is why
+  P3 did not meet it.
+- **Reproduce:** at abcee19, import any model with a rank 0 float
+  initializer (`test_frontend_mapping.py::test_a_rank_0_initializer_imports_as_rank_0`
+  builds one). `npu-opt` says: `'npu.constant' op expects the value's type to
+  be the result type, but the value is 'tensor<1xf32>' and the result is
+  'tensor<f32>'`.
+- **What was wrong:** `emitter.dense_hex` made the array contiguous with
+  `np.ascontiguousarray`, which returns at least one dimension, and took the
+  attribute's type from that array's shape. The constant's result type came
+  from the original rank 0 shape, so the two disagreed, and the verifier
+  caught it, as ADR 0028 intends.
+- **Resolved:** 2026-12-23. `dense_hex` copies with `np.asarray(...)
+  .copy(order="C")`, which keeps the rank. The regression test fails with
+  the old line and passes with the new one.
+
+### D-0079 the serializer wrote constants as type Constant, which OpenVINO reads as a layer with no data
+
+- **Found:** 2026-12-23, P4, by the first `read_model` and CPU compile of
+  the serializer's output, before the serializer was committed.
+- **Reproduce:** a layer `type="Constant" version="opset1"` with
+  `element_type`, `shape`, `offset` and `size`: `read_model` succeeds, and
+  `compile_model` fails with `Check 'size == 0 || data != nullptr' failed`.
+- **What was wrong:** the operation is specified as Constant-1, and the
+  serializer used that name. OpenVINO's reader loads weights only for the
+  layer type `Const`, which is what its own serializer writes; the
+  specification does not say so.
+- **Resolved:** 2026-12-23. `ovir.Constant` is serialized as `Const`
+  (its class argument and its `OpenVINO: Const-1.` line), recorded in ADR
+  0035 as something the IR needs that the specification does not describe.
+
+### D-0080 the NPU compiler drops a per tensor FakeQuantize that nothing quantized follows
+
+- **Found:** 2026-12-23, P4, by the FakeQuantize grid probe of
+  `scripts/npu_kernel_error.py`, while deciding the f16 grid question part A
+  left open.
+- **Reproduce:** at 6617170, `python scripts/npu_kernel_error.py --check` on
+  the NPU 5010 (driver of `experiments/p4/kernel_error.json`). Its
+  `fake_quantize_alone` probe is `kernel_error.standalone_quantizer_model()`:
+  QuantizeLinear then DequantizeLinear at scale 4/127, zero point 0, on 13
+  values from -10 to 10, through import, -O0 (an `ovir.FakeQuantize` with f16
+  limits -4.03125 and 4.0), serialization and an offline compile. npu-run and
+  OpenVINO agree bitwise, and both return the input exactly, -10 and 10
+  included: the FakeQuantize, and even the Converts to and from f16, are
+  gone. The OpenVINO CPU plugin applies it to the same IR. The second probe,
+  `quantizer_probe(per_tensor_suite)`, puts the same quantizer before a 1x1
+  convolution whose int8 weights are the identity at scale 1: inside the
+  range the levels are exactly the f16 limit grid's, but the 248 inputs
+  beyond it come back unchanged (`clamped_out_of_range` false, error up to
+  0.5 against ONNX). Per channel quantizers are applied and clamped.
+- **What was wrong:** not this project's code; recorded as the stop and
+  report rule asks, because it is the Intel compiler's treatment of IR this
+  project emits. The IR is what the specification describes, and the CPU
+  plugin reads it so. A search of the OpenVINO issue tracker and the Intel
+  community forum found no matching report; nothing has been filed
+  upstream, which is the owner's call.
+- **Effect:** none on the suite. The four QDQ members quantize a
+  convolution's or a matmul's input with int8 weights, and on the NPU their
+  out of range inputs are clamped (checked with inputs to plus and minus
+  12 while deciding this); all four pass under the INT8 aware bound in
+  `experiments/p4/suite_o0.json`. The tolerance does not cover a dropped
+  quantizer, so a model in which one is dropped fails its check rather than
+  passing silently.
+- **Status:** open, upstream. `test_tolerance_constants.py` re-measures the
+  probe on a machine with the NPU, so a compiler that starts applying the
+  quantizer shows up as a changed measurement.
+
+### D-0081 the ovir verifier accepted an AvgPool with exclude_pad and a pad as large as the kernel
+
+- **Found:** 2026-12-23, P4, by the serializer fuzz test
+  (`test/Python/test_ovir_fuzz.py`) at its first 100 seeds; seed 61, and 30
+  of the first 2000.
+- **Reproduce:** at c6d2860, `ovir.AvgPool` with `exclude_pad = true`,
+  `kernel = array<i64: 2, 2>` and `pads_end = array<i64: 0, 2>` verifies and
+  serializes, and `read_model` refuses the IR: "Kernel after dilation is
+  sometimes entirely in the padding area for axis 1".
+- **What was wrong:** OpenVINO's AvgPool shape inference requires every pad
+  to be smaller than the kernel when padding is excluded, and the verifier,
+  which claims to check what that shape inference checks, did not. The
+  `npu.avg_pool2d` verifier already had the rule, so the lowering never
+  produced such an op.
+- **Resolved:** 2026-12-23. `AvgPoolOp::verify` refuses it, with a case in
+  `test/Dialect/OVIR/invalid-windowed.mlir`.
+
+### D-0082 the ovir verifier accepted an MVN axis named twice, which its description refuses
+
+- **Found:** 2026-12-23, P4, by the serializer fuzz test; seeds 308 and 1143
+  of the first 2000.
+- **Reproduce:** at c6d2860, `ovir.MVN` on a rank 4 input with axes
+  `[1, 2, 3, 1, 2, 3]` verifies and serializes, and `read_model` refuses it:
+  "Expected rank for the 'data' input to be higher than axes shape".
+- **What was wrong:** the op's description says no axis is repeated, and
+  the verifier checked only the range. With repeats there can be more axes
+  than the rank, which OpenVINO refuses.
+- **Resolved:** 2026-12-23. The verifier refuses an axis named twice,
+  counting `-1` and `rank - 1` as one axis, which also bounds the count by
+  the rank; a case in `test/Dialect/OVIR/invalid-contraction.mlir`.
+
+### D-0083 the ovir Slice verifier derived Python's slice, and OpenVINO's differs for a negative step
+
+- **Found:** 2026-12-23, P4, by the serializer fuzz test; seeds 339 and
+  1767 of the first 2000, where OpenVINO read a port the function did not
+  declare.
+- **Reproduce:** at c6d2860, `ovir.Slice` of a `tensor<10x5xf16>` with start
+  -12, stop -13 and step -1 on axis 0 verifies with a `0x5` result (Python's
+  `range(10)[-12:-13:-1]` is empty), and OpenVINO infers `1x5`.
+- **What was wrong:** the verifier and the op's description followed
+  Python's `slice.indices`. Slice-8 follows ONNX Slice: after adding the
+  extent to a negative bound, a negative step clamps the start to
+  `[0, n - 1]`, where Python makes it -1. The two agree everywhere else, and
+  in particular on everything the lowering emits (unit steps inside the
+  input). Checked on 3000 random bounds against OpenVINO's own shape
+  inference: the ONNX rule matched all of them, Python's missed 233.
+- **Resolved:** 2026-12-23. `sliceLength` is the ONNX rule, the description
+  says so, and `test/Dialect/OVIR/ops.mlir` has the case where the two
+  differ.
+
+### D-0084 the ovir verifier read a negative FakeQuantize levels as a huge count
+
+- **Found:** 2026-12-23, P4, by the serializer fuzz test at 3000 seeds;
+  seed 2650.
+- **Reproduce:** at c6d2860, `ovir.FakeQuantize` with `levels = -7 : i64`
+  verifies, the serializer writes `levels="18446744073709551609"`, and
+  `read_model` refuses to parse it.
+- **What was wrong:** `I64Attr` is signless and its getter returns the
+  value unsigned, so the `levels < 2` rule never saw a negative number.
+  Concat's axis already had the cast; this attribute did not.
+- **Resolved:** 2026-12-23. The verifier reads levels as signed, with a
+  case in `test/Dialect/OVIR/invalid-quantization.mlir`.
+
+### D-0085 a model whose only constant is empty serialized to IR that OpenVINO refuses
+
+- **Found:** 2026-12-23, P4, by the serializer fuzz test; 8 of the first
+  2000 seeds, first 203.
+- **Reproduce:** at c6d2860, a function whose one constant is a Transpose's
+  empty order, `ovir.Constant dense<> : tensor<0xi64>`. The Const layer has
+  offset 0 and size 0, the weights file has no bytes, and `read_model`
+  fails with "ptr is Null". With any other constant beside it the same
+  layer reads.
+- **What was wrong:** OpenVINO reads an empty weights file as no buffer,
+  and then refuses a Const that points into it even for zero bytes. The
+  serializer wrote what the format describes; the reader needs one more
+  thing.
+- **Resolved:** 2026-12-23. When constants were written and the weights are
+  empty, the serializer writes one zero byte, which no Const covers;
+  `test/Target/OpenVINOIR/empty-weights.mlir` checks the layer and the byte.

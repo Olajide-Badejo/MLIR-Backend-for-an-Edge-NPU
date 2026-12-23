@@ -7126,3 +7126,160 @@ changed in the manifest (exit 1); a tampered cached export (the suite test
 fails on the hash); the P2 exemptions against the P3 evidence (44 stale
 entries); a P3 entry under `--due P3`; the reference tolerance on three
 injected importer faults and an f16 answer.
+
+## 2026-12-23 Phase v3 P4, part A: the ovir dialect, the serializer, npu-compile and the first NPU runs
+
+**What part A built.** The `ovir` dialect (24 ops, 55 verifier rules), the
+-O0 lowering from `npu` with the f16 precision policy, the OpenVINO IR
+serializer in `npu-translate`, the `npu-compile` driver with a manifest per
+compile, a coverage check for all three layers, and the first models this
+project compiled running on the NPU. ADRs 0032 to 0035.
+
+**OpenVINO reads a `Constant` layer as an empty one.** The serializer
+first wrote constants with the specification's name, `Constant`.
+`read_model` accepted the file, and `compile_model` on the CPU then failed
+with `size == 0 || data != nullptr`: the reader loads weights only for
+`type="Const"`, the spelling its own serializer writes (D-0079, ADR 0035).
+Every probe of OpenVINO's behaviour (Clamp with min above max, Concat's
+negative axis, broadcasting, Slice-8 with negative steps, FakeQuantize
+levels) was run before the matching verifier rule was written; one rule is
+stricter than OpenVINO (levels of at least 2, as the specification says).
+
+**The first end to end run found a P3 defect.** The P1 `eltwise` shape has
+a scalar initializer, and the importer wrote it as `tensor<1xf32>` on a
+rank 0 constant, because `np.ascontiguousarray` returns at least one
+dimension. `npu-opt` refused it, as ADR 0028 intends; no suite model has a
+scalar initializer, so P3 never met one (D-0078).
+
+**The reference interpreter's samples reached layer norm's parameters.**
+Computing the error scales for an f16 evaluation perturbs every float
+constant once, so a constant gets a sample axis it never had in P3, and
+layer norm's scale and bias then broadcast against the wrong axis. They are
+reshaped behind the sample axis now; the P3 tests are unchanged.
+
+**FakeQuantize is not QuantizeLinear followed by DequantizeLinear, bit for
+bit.** On the CPU, at f32, the lowered pair differs from the exact
+quantize and dequantize by float noise only where the exact result is 0
+(OpenVINO computes the grid from the limits); at f16, where the limits are
+rounded, a per channel grid moves and values near a tie land one step
+away. The CPU test holds FakeQuantize outputs to one quantization step, and
+the question goes to part B, which runs the QDQ members on the NPU.
+
+**The IR's precision decision is not moot, measured.** The NPU computes in
+f16 and the plugin refuses `INFERENCE_PRECISION_HINT=f32`, so it could
+seem that the IR's types do not matter. The f32 IR of each part A member
+compiled for the NPU gives another blob and outputs that differ by up to
+0.00195 from the f16 IR's (ADR 0033).
+
+**The driver's compiler caches what it compiled.** A DRIVER compile of an
+IR compiled before took 2 to 4 ms, against 100 to 140 ms with
+`NPU_BYPASS_UMD_CACHING=YES`; PLUGIN compiles always compile. That, with
+offline compilation and the wheel pinning the compiler, is why npu-compile
+pins PLUGIN and every manifest records both cache settings (ADR 0034).
+
+**The provisional tolerance is loose.** All seven members pass at a worst
+ratio of 0.056; on the P1 `cnn` shape the bound is 0.64 for outputs up to
+0.70, because the f16 sum of 1024 terms sets it. It is labelled
+provisional, and part B derives the real one from measurements of the
+NPU's kernels.
+
+**The local gate at the end of part A.** check-npu 107 of 107 in both
+builds; pytest 441 passed and 4 skipped (the export stack and Pillow are
+not in the development venv), with the NPU test run on the device; reuse,
+dash-lint, black, ruff, mypy, clang-format 19.1.5, the dialect coverage and
+the ovir coverage clean. Each new gate was shown red: nine broken copies
+for the ovir coverage, a hand edit for the OVIR reference, `--inject flip`
+and `--inject offset` for the NPU agreement, the old line for D-0078, and a
+changed IR for the structural comparison.
+
+## 2026-12-23 Phase v3 P4, part B: the whole suite on the NPU, the FP16 tolerance, law 2 closed
+
+**What part B built.** The accumulation study, a tolerance model of the
+NPU's own arithmetic with its constants measured on the device, the whole
+suite run on the NPU under it, the QDQ members' profile, the serializer
+fuzz test, the four P4 law 2 evidence files, and CI's offline compile of
+every suite member. ADRs 0036 to 0038.
+
+**The accumulation question has a clean answer.** Six probes with
+patterns whose rounding under ten summation hypotheses differs, compared
+as f32 bits: f16 accumulation is refuted for every contraction, products
+are exact, and `4096^2 + 1 - 4096^2` comes back 0, so the accumulator is
+f32 and no wider. The first comparison cast every hypothesis to f16 before
+comparing, which made the convolutions look f16 consistent; they write
+their f32 total (the output Convert is fused), and comparing f32 bits with
+`_f32` variants of each hypothesis showed it. The average pool does stage
+its sums in f16 (ADR 0036).
+
+**The NPU's kernels are tighter than onnxruntime's constants assumed.**
+Gelu is the worst elementary kernel at 2.20 f16 units (constant 8), the
+softmax 11.35 (constant 32). Below f16's normal range the softmax returns 0,
+a flush, so its floor is 2^-14 and not the gradual underflow `UNDERFLOW`
+assumes (ADR 0037).
+
+**The first full suite run failed one member at ratio 159.**
+`mb_elementwise_mul_c112_h14_channel_f32` came back as exactly
+`f32(ftz(f16(x)) * ftz(f16(s)))` on all 21952 elements: two inputs below
+2^-14 had become 0 and the model assumed gradual underflow at the entry
+Convert. A probe of every f16 subnormal through a Mul, from f32 and from
+f16 inputs, placed the flush in the f32 to f16 conversion: as f16 inputs
+the same values survive, and products in the subnormal range round with
+gradual underflow. The model gained the flush at the entry, measured and
+tested, and is the one widening of part B, recorded as a finding (ADR
+0037). The rerun passes all 38.
+
+**The FakeQuantize question was decided on the device, and found an
+Intel compiler defect on the way.** Through a 1x1 convolution with int8
+identity weights at scale 1, the NPU's levels inside the range are exactly
+the f16 limit grid's, ties rounded up, so the -O0 form stands and the
+reference interpreter bounds the difference from ONNX's grid
+deterministically (ADR 0038). The same probe showed a per tensor quantizer
+there passing its out of range inputs through unclamped, and a standalone
+per tensor QuantizeLinear and DequantizeLinear pair is dropped entirely,
+Converts included (D-0080, upstream, open). The suite's QDQ members are not
+affected: their quantizer clamps, and their profile shows it as a DPU layer.
+The first attempt to read the grid inferred levels from the outputs of
+the standalone pair, which was circular; the identity convolution fixed
+that.
+
+**A stochastic model cannot bound a quantizer.** P3's tolerance moves the
+quantizer's input and lets samples round either way; with the device's
+grid differing from ONNX's by a known amount, an element near a level
+boundary can be one step away in a way no spread estimates. The discrete
+model finds every level the device may choose and carries the step through
+the following ops as a deterministic bound; an op with no rule raises by
+name. Two small terms came from tests that failed: the grid value's own
+f16 rounding (a value at 0 was off by the grid offset), and an f32
+implementation's arithmetic (1.2e-7 on the CPU check).
+
+**The serializer fuzz test found five defects in its first runs.**
+D-0081 to D-0085: AvgPool with exclude_pad and a pad as large as the
+kernel, an MVN axis named twice (which the op's description already
+forbade), Slice derived with Python's rule where Slice-8 clamps a negative
+step's start to 0, a negative FakeQuantize levels read back unsigned, and
+a model whose only constant is empty, whose 0 byte weights file OpenVINO
+reads as no buffer. Part A had probed Slice with negative steps before
+writing the rule; the probe missed the start before the first element.
+After the fixes, 10000 seeds give 5888 serialized, 299 deliberately broken
+and still valid, 3813 refused under 212 distinct diagnostics, and no
+failure.
+
+**Law 2 is closed by what the suite did.** `npu_agreement.py --suite`
+writes the lowering, serialization, compiler and execution evidence from
+the stages each member passed; all 22 ops are covered, the exemption block
+is empty, and `check-reachability.py --due P4` passes.
+
+**The bound is weak where the model compounds most.** On
+`mobilenet_v3_small` and `efficientnet_b0` the median bound is about one
+logit, against errors of 0.065 and 0.008. Eight standard deviations of
+many compounded f16 roundings is what the model says; top-1 agreement (15
+and 14 of 16) is reported beside it as a sanity signal; onnxruntime's
+smallest top two margin over those inputs is 0.016 and 0.002 logits.
+
+The gate at the end of part B: `check.cmd` passes 108 of 108 lit tests in both builds; pytest
+passes 501 and skips 4, the tests that need the suite's export stack; the suite venv passes 77
+(38 offline compiles for the 5010, 38 agreements on the NPU, 1 export). ruff, black, mypy,
+clang-format 19.1.5, reuse and the dash lint are clean; check-reachability passes, also with
+`--due P4`, and both coverage checks pass. Each new gate was seen red: the agreement script
+with an injected flip or offset, the constants test with a smaller constant, the offline
+compile with platform 9999, `check-reachability.py --due P4` while exemptions remained, and the fuzz test
+at seed 61 before the serializer fixes.

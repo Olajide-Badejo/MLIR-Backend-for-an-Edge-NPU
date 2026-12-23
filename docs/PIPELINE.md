@@ -1,0 +1,146 @@
+<!--
+SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+
+SPDX-License-Identifier: MIT
+-->
+
+# The compile pipeline: npu-compile, the -O0 lowering and npu-translate
+
+*Diataxis type: reference.*
+
+`npu-compile` turns an ONNX model into an Intel NPU blob. The first three
+stages are this project's; the last is OpenVINO's NPU plugin, whose
+compiler does all the optimisation a blob contains (law 4).
+
+| Stage | Tool | Output | Decided by |
+|---|---|---|---|
+| Import | `npu_frontend.import_model` | `NAME.npu.mlir`, verified by `npu-opt` | [FRONTEND.md](FRONTEND.md), ADR 0028 |
+| Name | `npu_compile.name_signature` | `ovir.name` on arguments and results | the ONNX input and output names |
+| Lower (-O0) | `npu-opt --npu-o0` | `NAME.ovir.mlir` | ADR 0033 (precision policy) |
+| Serialize | `npu-translate --ovir-to-ir` | `NAME.xml`, `NAME.bin` | ADR 0035 |
+| Compile | OpenVINO `compile_model(..., "NPU")`, `export_model` | `NAME.blob` | ADR 0034 (pins) |
+
+A manifest, `NAME.manifest.json`, records what made the blob.
+
+## npu-compile
+
+```
+python -m npu_compile MODEL.onnx --out-dir DIR [--name NAME]
+    [--mode offline|device|both] [--compiler-type PLUGIN|DRIVER]
+    [--repeats N]
+```
+
+Run from `python/` (or with `python/` on `PYTHONPATH`); the C++ tools are
+found as the frontend finds `npu-opt`: `$NPU_OPT` and `$NPU_TRANSLATE`,
+then `$NPU_TOOLS_DIR`, then `build/bin`, then `PATH`.
+
+| Option | Meaning |
+|---|---|
+| `--mode offline` | Compile with `NPU_PLATFORM=5010`; no NPU needed. The default. |
+| `--mode device` | Compile on the NPU present; fails if there is none. |
+| `--mode both` | Both; keeps the offline blob and records whether the device blob is byte identical (writing `NAME.device.blob` when it is not). |
+| `--compiler-type` | `PLUGIN` (the pin) or `DRIVER` (for comparison). |
+| `--repeats N` | Compiles after the first, in the same process (default 2): their times are the warm times, and their blobs must equal the first. |
+
+Exit status: 0 compiled; 1 a stage failed, and the message names the
+stage (`name`, `lower`, `serialize`, `compile`); 3 the OpenVINO install has
+no NPU compiler that loads (the Linux wheel, D-0075).
+
+### What OpenVINO is told
+
+| Property | Value | Why |
+|---|---|---|
+| `NPU_COMPILER_TYPE` | `PLUGIN` | ADR 0034 |
+| `NPU_PLATFORM` | `5010` (offline only) | the target; on the device, the device decides |
+| `INFERENCE_PRECISION_HINT` | `f16` | the only float value the plugin accepts; the IR is already f16 (ADR 0033) |
+| `PERFORMANCE_HINT` | `LATENCY` | the plugin's default, pinned; `THROUGHPUT` gives another blob |
+
+No `CACHE_DIR` is set, so OpenVINO's model cache is off and every compile
+compiles.
+
+### The manifest
+
+| Field | Content |
+|---|---|
+| `git_sha`, `git_dirty` | The commit of this repository, and whether tracked files differ from it. |
+| `model` | File name and sha256 of the ONNX bytes. |
+| `interface` | The ONNX input and output names, which are the IR's tensor names. |
+| `ir` | sha256 of `NAME.npu.mlir`, `NAME.ovir.mlir`, `NAME.xml` and `NAME.bin`, and the weights size. |
+| `tools` | Name and sha256 of the `npu-opt` and `npu-translate` that ran. |
+| `pins` | Compiler type, platform, inference precision, performance hint. |
+| `environment` | OpenVINO and ONNX versions, OS, whether an NPU is present, compiler type and version, driver version, device architecture and name (or why each could not be read), and the cache settings: `CACHE_DIR` and `NPU_BYPASS_UMD_CACHING`. |
+| `compiles` | Per mode: the configuration, blob sha256 and size, cold and warm compile times in ms, and whether the repeats gave the same blob. |
+| `offline_equals_device` | With `--mode both`. |
+| `blob` | The kept blob's file, sha256 and size. |
+
+No manifest holds an absolute path.
+
+## The -O0 lowering
+
+`npu-opt --npu-o0` runs one pass, `--convert-npu-to-ovir`
+(compute precision f16). The precision policy is ADR 0033: f32 arguments
+and results get a Convert at the function boundary, f32 weights are
+rounded once to f16 constants, integer values are untouched, quantize and
+dequantize pairs become FakeQuantize, quantized weights become Convert,
+Subtract and Multiply, and an i32 bias folds into one float constant.
+What it cannot lower it refuses by name. `--convert-npu-to-ovir=
+compute-precision=f32` keeps f32 for CPU semantic checks only.
+
+The op by op mapping is in each `ovir` op's `Serves:` line in
+[OVIR_REFERENCE.md](OVIR_REFERENCE.md).
+
+## npu-translate
+
+```
+npu-translate --ovir-to-ir --ir-weights=NAME.bin NAME.ovir.mlir -o NAME.xml
+```
+
+Writes OpenVINO IR version 11 (ADR 0035). `--ir-weights` is required.
+The output is deterministic: the same module gives the same two files.
+
+## Running a model on the NPU and checking it
+
+`scripts/npu_agreement.py` runs models end to end. Per member it calls
+npu-compile (`--mode both`, in a fresh process so the first compile is
+cold), runs the blob through `npu-run` and through OpenVINO's
+`import_model` and requires them to agree bitwise, and compares the NPU's
+output with the reference interpreter and with onnxruntime (f32) under the
+derived FP16 tolerance (ADR 0037): `CONFIDENCE` times the interpreter's
+error scale for the NPU's arithmetic (`tolerances.NPU_O0`), plus the
+deterministic bound of any INT8 quantizer; against onnxruntime the two
+evaluations' scales combine. For a trained model it also reports top-1
+agreement with onnxruntime over 16 seeded inputs, a sanity signal only.
+Every device wait has a timeout; a timeout stops the run (exit 3) and
+nothing is done to the device.
+
+```
+python scripts/npu_agreement.py [--suite] [--members conv,lenet] [--json PATH] [--work DIR] [--inject flip|offset]
+```
+
+`--suite` runs all 38 members of `models/suite.json` and writes
+`experiments/p4/suite_o0.json` and the law 2 evidence of the lowering,
+serialization, compiler and execution layers; without it the part A
+members run and `experiments/p4/part-a.json` is written. `--inject`
+proves the checks can fail (nothing is written). The results are
+summarised in `experiments/p4/README.md`.
+
+## The measurements behind the tolerance
+
+| Script | Writes | What it settles |
+|---|---|---|
+| `scripts/accumulation_study.py` | `experiments/p4/accumulation.json` | f16 contractions sum in f32 (ADR 0036) |
+| `scripts/npu_kernel_error.py` | `experiments/p4/kernel_error.json` | the NPU kernels' error constants, its flushes below f16's normal range, the FakeQuantize grid (ADR 0037, ADR 0038) |
+| `scripts/qdq_profile.py` | `experiments/p4/qdq_profile.json` | the QDQ members' per layer profile (ADR 0038) |
+
+Each needs the NPU. `test_accumulation.py` and `test_tolerance_constants.py`
+check the committed results everywhere (CI included) and re-measure on a
+machine with the NPU (`-m npu`).
+
+## The serializer fuzz test
+
+`test/Python/test_ovir_fuzz.py` (spec Section 7) generates random `ovir`
+modules (`npu_compile.ovir_fuzz`) under fixed seeds and requires each to
+serialize to IR that `read_model` reads with the declared ports, or to be
+refused with a diagnostic, exit 1 and no files written. CI runs 300 seeds;
+`NPU_OVIR_FUZZ_CASES=10000` runs a longer campaign, and
+`NPU_OVIR_FUZZ_FIRST` moves the window.

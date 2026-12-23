@@ -5,27 +5,36 @@
 # The CI skeleton of release 3.0.0 (spec Section 17, docs/adr/0016).
 #
 #   lint            dash lint and its self test, reuse lint, ruff, black, mypy,
-#                   clang-format, the law 2 reachability check and the
-#                   dialect coverage check (docs/EXEMPTIONS.md, docs/adr/0025)
+#                   clang-format, the law 2 reachability check, the dialect
+#                   coverage check (docs/EXEMPTIONS.md, docs/adr/0025) and the
+#                   ovir, lowering and serializer coverage check (adr/0032)
 #   python          pytest on Windows and Linux, which includes compiling a
 #                   blob for NPU platform 5010 on a runner with no NPU; the
 #                   Windows job is the offline proof, because the Linux
 #                   OpenVINO wheel ships no NPU compiler (D-0075)
 #   build-and-test  configure against the prebuilt LLVM 23.1.8 release asset,
-#                   build (npu-opt, npu-run, npu-objdump), run check-npu (lit
-#                   plus the GoogleTest suite), regenerate the dialect
-#                   reference and fail if it differs from the committed
-#                   docs/DIALECT_REFERENCE.md, then the pytest suite again
+#                   build (npu-opt, npu-translate, npu-run, npu-objdump), run
+#                   check-npu (lit plus the GoogleTest suite), regenerate the
+#                   npu and ovir dialect references and fail if either
+#                   differs from the committed docs/DIALECT_REFERENCE.md or
+#                   docs/OVIR_REFERENCE.md, then the pytest suite again
 #                   with the built tools required, which runs npu-objdump and
 #                   its fuzz test on the committed fixture and on a blob
 #                   compiled offline on the runner, and the ONNX frontend's
 #                   mapping and reference interpreter tests against the
-#                   built npu-opt
+#                   built npu-opt, and npu-compile's tests: read_model on
+#                   every serialized IR, structural comparison, determinism,
+#                   CPU runs of the IR, and offline compiles for NPU 5010,
+#                   the serializer fuzz test (spec Section 7), and the
+#                   accumulation and tolerance constant checks against the
+#                   committed P4 measurements
 #   suite           the model suite (docs/adr/0030): install the export
 #                   stack from requirements-suite.txt, fetch and export every
 #                   member into a cache keyed on models/suite.json, fail on
 #                   any hash mismatch, and run the suite tests against the
-#                   npu-opt that build-and-test built
+#                   npu-opt and npu-translate that build-and-test built,
+#                   which include compiling every member offline for the
+#                   NPU 5010
 #
 # A step that cannot do its job fails. Nothing here skips quietly: a missing
 # LLVM package is a red build-and-test, not a green one with nothing tested,
@@ -121,6 +130,12 @@ jobs:
       # and the op set matches the committed census in both directions.
       - name: dialect coverage
         run: python scripts/dialect_coverage.py
+
+      # The same for P4's three layers: every ovir op, every lowering, every
+      # diagnostic of the dialect, the lowering and the serializer, and the
+      # OpenVINO and Serves lines of every op (docs/adr/0032).
+      - name: ovir coverage
+        run: python scripts/ovir_coverage.py
 
   python:
     strategy:
@@ -280,13 +295,13 @@ jobs:
       # change to an op's description or constraints that is not regenerated
       # shows up here as a diff. mlir-tblgen is in the LLVM package, which is
       # why this runs in this job and not in lint.
-      - name: dialect reference is current
+      - name: dialect references are current
         run: |
           cmake --build build --target npu-dialect-doc
           if ($LASTEXITCODE -ne 0) { exit 1 }
-          git diff --exit-code -- docs/DIALECT_REFERENCE.md
+          git diff --exit-code -- docs/DIALECT_REFERENCE.md docs/OVIR_REFERENCE.md
           if ($LASTEXITCODE -ne 0) {
-            Write-Output "::error::docs/DIALECT_REFERENCE.md is stale. Run cmake --build build --target npu-dialect-doc and commit the result."
+            Write-Output "::error::docs/DIALECT_REFERENCE.md or docs/OVIR_REFERENCE.md is stale. Run cmake --build build --target npu-dialect-doc and commit the result."
             exit 1
           }
 
@@ -301,22 +316,27 @@ jobs:
           NPU_REQUIRE_TOOLS: "1"
           NPU_TOOLS_DIR: ${{ github.workspace }}/build/bin
         run: |
-          foreach ($tool in "npu-run", "npu-objdump", "npu-opt") {
+          foreach ($tool in "npu-run", "npu-objdump", "npu-opt", "npu-translate") {
             if (-not (Test-Path "build/bin/$tool.exe")) {
               Write-Output "::error::build/bin/$tool.exe was not built."
               exit 1
             }
           }
           python -m pytest test/Python/test_npu_objdump.py test/Python/test_npu_run.py `
-            test/Python/test_frontend_mapping.py test/Python/test_reference_interpreter.py
+            test/Python/test_frontend_mapping.py test/Python/test_reference_interpreter.py `
+            test/Python/test_npu_compile.py test/Python/test_ovir_fuzz.py `
+            test/Python/test_accumulation.py test/Python/test_tolerance_constants.py
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-      # The suite job runs the suite tests against this npu-opt.
-      - name: Keep npu-opt for the suite job
+      # The suite job runs the suite tests against this npu-opt, and
+      # compiles every member offline through this npu-translate.
+      - name: Keep npu-opt and npu-translate for the suite job
         uses: actions/upload-artifact@v7
         with:
-          name: npu-opt
-          path: build/bin/npu-opt.exe
+          name: npu-tools
+          path: |
+            build/bin/npu-opt.exe
+            build/bin/npu-translate.exe
           if-no-files-found: error
 
   # The model suite (docs/adr/0030). Separate from build-and-test so the
@@ -349,10 +369,10 @@ jobs:
           python -m pip install --require-hashes -r requirements-suite.txt
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
-      - name: Fetch npu-opt
+      - name: Fetch npu-opt and npu-translate
         uses: actions/download-artifact@v8
         with:
-          name: npu-opt
+          name: npu-tools
           path: build/bin
 
       # Keyed on the manifest: a changed pin is a new cache, so a stale
@@ -372,6 +392,11 @@ jobs:
           python -I scripts/fetch_suite.py
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
+      # Besides the import and agreement of every member, this compiles every
+      # member offline for the NPU 5010 (test_member_compiles_offline_for_5010):
+      # the whole suite through import, -O0, npu-translate and the Intel
+      # compiler, on a runner with no NPU. Its device half is
+      # scripts/npu_agreement.py --suite, which is local.
       - name: Suite tests
         env:
           NPU_REQUIRE_TOOLS: "1"

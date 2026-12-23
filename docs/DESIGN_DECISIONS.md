@@ -36,3 +36,10 @@ on `main`, 0011 to 0014 on `phase/p14-int8`) and stay readable at tag
 | 0029 | [The reference interpreter runs the verified module, and its tolerance is Monte Carlo arithmetic](adr/0029-reference-interpreter-with-monte-carlo-tolerances.md) | Accepted | 2026-12-23 |
 | 0030 | [The model suite is a manifest that pins every weight and every export by hash](adr/0030-suite-manifest-and-provenance.md) | Accepted | 2026-12-23 |
 | 0031 | [The accuracy evaluation dataset: Imagenette, or an owner provided ImageNet validation subset](adr/0031-evaluation-dataset.md) | Proposed | 2026-12-23 |
+| 0032 | [The `ovir` dialect: one op per OpenVINO operation emitted, each pinned to an opset version](adr/0032-ovir-dialect-and-opset-pin.md) | Accepted | 2026-12-23 |
+| 0033 | [The -O0 lowering computes in f16, with the precision decisions explicit in the IR](adr/0033-o0-lowering-and-precision-policy.md) | Accepted | 2026-12-23 |
+| 0034 | [npu-compile pins NPU_COMPILER_TYPE=PLUGIN and platform 5010](adr/0034-npu-compiler-type-plugin.md) | Accepted | 2026-12-23 |
+| 0035 | [The OpenVINO IR serializer: npu-translate --ovir-to-ir, IR version 11, deterministic](adr/0035-openvino-ir-serializer.md) | Accepted | 2026-12-23 |
+| 0036 | [An f16 contraction forms its products exactly and sums them in f32](adr/0036-f16-contractions-accumulate-in-f32.md) | Accepted | 2026-12-23 |
+| 0037 | [The FP16 tolerance model: the NPU's arithmetic in the reference interpreter](adr/0037-fp16-tolerance-model.md) | Accepted | 2026-12-23 |
+| 0038 | [INT8 on the NPU as built: FakeQuantize with f16 limits, weights as Convert, Subtract and Multiply](adr/0038-int8-lowering-as-built.md) | Accepted | 2026-12-23 |

@@ -91,3 +91,23 @@ def test_frontend_md_lists_every_converter() -> None:
     text = (REPO / "docs" / "FRONTEND.md").read_text(encoding="utf-8")
     listed = set(re.findall(r"^\| `([A-Za-z]+)` \| ", text, re.M))
     assert listed == set(op_mapping.CONVERTERS)
+
+
+def test_a_rank_0_initializer_imports_as_rank_0() -> None:
+    """D-0078: a scalar initializer was written as tensor<1x...> and refused."""
+    import numpy as np
+    from onnx import TensorProto, helper, numpy_helper
+
+    graph = helper.make_graph(
+        [helper.make_node("Add", ["x", "c"], ["y"], name="add")],
+        "scalar",
+        [helper.make_tensor_value_info("x", TensorProto.FLOAT, [2, 3])],
+        [helper.make_tensor_value_info("y", TensorProto.FLOAT, [2, 3])],
+        initializer=[numpy_helper.from_array(np.array(-0.25, np.float32), "c")],
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 23)])
+    model.ir_version = 10
+    imported = import_model(model)
+    assert "dense<-2.500000e-01> : tensor<f32>" in imported.text
+    for result in agreement.compare(model, imported, seeded_inputs(model)):
+        assert result.passed, result

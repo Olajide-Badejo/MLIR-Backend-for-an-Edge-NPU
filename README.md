@@ -12,8 +12,12 @@ frontend, its own MLIR dialects and passes, a Level Zero runtime and the
 measurement; Intel's NPU compiler generates the native code from OpenVINO IR. Nothing in this tree is finished yet, and no performance number
 is claimed until it is measured and committed.
 
-**Current phase: P0, foundations.** The build system, the `npu-opt` driver, lit
-and GoogleTest on Windows, the Python tooling, the NPU probe and the CI skeleton.
+**Current phase: P4 is done, at its stop point: it works end to end on real
+hardware.** All 38 models of the suite are imported from ONNX, lowered
+through this project's `npu` and `ovir` dialects, serialized to OpenVINO IR,
+compiled by Intel's compiler for the NPU 5010 and run on it, bitwise alike
+through this project's Level Zero runtime and OpenVINO, within a tolerance
+derived from the NPU's measured arithmetic (`experiments/p4/README.md`).
 See [`docs/PHASE_STATE.md`](docs/PHASE_STATE.md) for where the work stands.
 
 The repository was renamed from `MLIR-Backend-for-a-Simulated-Edge-NPU` to

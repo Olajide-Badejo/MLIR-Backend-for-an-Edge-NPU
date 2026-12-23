@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: MIT
 #
 # The copy step of the npu-dialect-doc target. Run in script mode with
-# -DGENERATED= and -DOUTPUT=. Ported from the 2.0.0 tree (e1a94d3, ADR 0025).
+# -DGENERATED= and -DOUTPUT=, and optionally -DDIALECT=. Ported from the
+# 2.0.0 tree (e1a94d3, ADR 0025).
 #
 # It exists as its own script rather than as a chain of COMMANDs because the
 # committed file needs three things the raw mlir-tblgen output does not have: an
@@ -40,6 +41,15 @@ if(body MATCHES "#cmakedefine")
     "NEWLINE_STYLE write below would rewrite. Reword the ODS description.")
 endif()
 
+# DIALECT selects which dialect's files the header names: NPU (the default,
+# docs/DIALECT_REFERENCE.md) or OVIR (docs/OVIR_REFERENCE.md, from P4).
+if(NOT DEFINED DIALECT)
+  set(DIALECT "NPU")
+endif()
+if(NOT DIALECT MATCHES "^(NPU|OVIR)$")
+  message(FATAL_ERROR "DIALECT must be NPU or OVIR, not ${DIALECT}.")
+endif()
+
 set(header "<!--
 SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
 
@@ -49,14 +59,14 @@ SPDX-License-Identifier: MIT
 <!--
 THIS FILE IS GENERATED. Do not edit it.
 
-It is produced from the ODS source in include/NPU/Dialect/NPU/IR by
+It is produced from the ODS source in include/NPU/Dialect/${DIALECT}/IR by
 
     cmake --build build --target npu-dialect-doc
 
 and CI regenerates it and diffs, so an edit here is reverted by the next build
 and reported as staleness by the next run. The place to change any of the prose
-below is the dialect or operation description in NPUDialect.td, NPUOps.td or
-NPUTypes.td.
+below is the dialect or operation description in ${DIALECT}Dialect.td, ${DIALECT}Ops.td or
+${DIALECT}Types.td.
 -->
 
 ")
