@@ -54,7 +54,11 @@ SCHEMA = "npu-profile-crosscheck/1"
 NOTES = [
     "The verdict is on layer names and order, layer types and execution "
     "units. Times are reported, not gated.",
-    "DPU and DMA layer times agree to about 1 us between the two tools.",
+    "DPU and DMA layer times agree to about 1 us between the two tools, "
+    "except for a layer that runs after a SHAVE layer (eltwise's "
+    "Subtract_66): it shows the same two modes as the SHAVE layer before "
+    "it, which suggests a layer's duration includes waiting for its "
+    "predecessor.",
     "SHAVE layer times are bimodal on this driver: about 5 to 6 us on most "
     "runs and about 28 to 40 us on others. Which mode a run lands in "
     "depends on the run history, not on the tool: in one 15 run npu-run "
