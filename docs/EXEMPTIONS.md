@@ -34,8 +34,11 @@ layer writes from what it did (the format is in the checker's
 `load_evidence`). P3 wrote the first two, `import.json` (from the mapping
 cases of `npu_frontend.mapping_cases`, by `scripts/write_import_evidence.py`)
 and `model.json` (from the model suite, by `scripts/suite_agreement.py`),
-which closed every `import` and `model` gap; the four P4 layers have no
-evidence yet, so every op is listed below for them. The checker fails on an op that neither meets nor
+which closed every `import` and `model` gap. P4 wrote the other four,
+`lowering.json`, `serialization.json`, `compiler.json` and `execution.json`,
+from the whole suite run on the NPU (`scripts/npu_agreement.py --suite`,
+which records each op with the members that reached that stage), and that
+closed every remaining gap: the block below is empty. The checker fails on an op that neither meets nor
 is exempted from a layer, on an entry whose op no longer exists, on an entry
 whose gap the evidence has closed, and on any malformed line.
 
@@ -47,7 +50,8 @@ description. P2 has no structural operation.
 
 ## The P4 deadline
 
-**The block must be empty by the P4 gate.** The P4 gate runs
+**The block was emptied at P4**, by the commit that added the four P4
+evidence files. The P4 gate runs
 
     python scripts/check-reachability.py --due P4
 
@@ -60,8 +64,8 @@ P7 quantizes the CNNs because P3 built the INT8 QDQ microbenchmarks (a
 convolution and a matmul with int8 weights behind DequantizeLinear, per
 tensor and per channel, `models/suite.json`). Their `model` gap therefore
 closed at P3 rather than at P4 as ADR 0024 planned; running those
-microbenchmarks on the NPU is P4's, and their four P4 layers keep the P4
-deadline.
+microbenchmarks on the NPU was P4's, and all four of them pass there
+(`experiments/p4/suite_o0.json`).
 
 ## Entry form
 
@@ -80,26 +84,4 @@ not an audit trail; the history is in git.
 
 ```
 # op                              layers                                     date        phase  reason
-npu.constant                      lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.add                           lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.mul                           lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.relu                          lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.clamp                         lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.sigmoid                       lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.hard_sigmoid                  lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.hard_swish                    lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.gelu                          lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.conv2d                        lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.max_pool2d                    lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.avg_pool2d                    lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.matmul                        lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.batch_norm                    lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.layer_norm                    lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.scaled_dot_product_attention  lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.reshape                       lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.transpose                     lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.concat                        lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.slice                         lowering,serialization,compiler,execution  2026-12-23  P4     P4's ovir lowering, IR writer, npu-compile and npu-run
-npu.quantize                      lowering,serialization,compiler,execution  2026-12-23  P4     P4 lowers QDQ to FakeQuantize and Convert, ADR 0024
-npu.dequantize                    lowering,serialization,compiler,execution  2026-12-23  P4     P4 lowers QDQ to FakeQuantize and Convert, ADR 0024
 ```

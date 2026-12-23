@@ -1,0 +1,6154 @@
+{
+ "schema": "npu-agreement/2",
+ "timestamp_utc": "2026-12-23T20:24:50+00:00",
+ "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+ "git_dirty": false,
+ "tolerance": {
+  "status": "derived (ADRs 0036 and 0037)",
+  "vs_reference_interpreter": "CONFIDENCE * sigma_npu + discrete",
+  "vs_onnxruntime": "CONFIDENCE * sqrt(sigma_npu^2 + sigma_onnxruntime^2) + discrete",
+  "sigma_npu": "refexec.execute(arithmetic=tolerances.NPU_O0)",
+  "sigma_onnxruntime": "refexec.execute() (tolerances.ONNXRUNTIME)",
+  "confidence": 8.0,
+  "contraction_accumulator": "f32",
+  "npu_elementary_error": 8.0,
+  "npu_softmax_error": 32.0,
+  "npu_softmax_floor": 6.103515625e-05
+ },
+ "pins": {
+  "compiler_type": "PLUGIN",
+  "platform": "5010",
+  "inference_precision_hint": "f16",
+  "performance_hint": "LATENCY"
+ },
+ "npu_run": {
+  "warmup": 1,
+  "timed_runs": 20
+ },
+ "members": [
+  {
+   "name": "resnet18",
+   "group": "trained",
+   "model_sha256": "d494df113e02569580558e68395f68a4ab65f2e845a91d863b22080772e83213",
+   "npu_ops": {
+    "npu.add": 9,
+    "npu.avg_pool2d": 1,
+    "npu.constant": 42,
+    "npu.conv2d": 20,
+    "npu.matmul": 1,
+    "npu.max_pool2d": 1,
+    "npu.relu": 17,
+    "npu.reshape": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "resnet18",
+    "timestamp_utc": "2026-12-23T20:19:33+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "resnet18.onnx",
+     "sha256": "d494df113e02569580558e68395f68a4ab65f2e845a91d863b22080772e83213"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "7669e6adef46c4cc04709a9c8a3d6c6f8ce4aa8a26065f7914ec13f2736186f4",
+     "ovir_mlir_sha256": "1ae512ada898bf6d5cc1d739a68eb6309c5b3e350649b54429d0793f7641dbfe",
+     "xml_sha256": "8805823921213ab4c48b563366c8f01d2e6f13e2391f5554ce27ed3461226e8e",
+     "bin_sha256": "bea56f18446ecddb0628b8997e0f7805ccc7e5f26fd38778eb7e9d755f8b4ec6",
+     "bin_bytes": 23369440
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "1907e6c5b79964848561e115403ed7022d28cb64ab6e5ae376ee9efe23e6ed98",
+      "blob_bytes": 23847041,
+      "cold_ms": 521.4,
+      "warm_ms": [
+       490.9,
+       491.1
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "1907e6c5b79964848561e115403ed7022d28cb64ab6e5ae376ee9efe23e6ed98",
+      "blob_bytes": 23847041,
+      "cold_ms": 490.4,
+      "warm_ms": [
+       577.2,
+       489.9
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "resnet18.blob",
+     "sha256": "1907e6c5b79964848561e115403ed7022d28cb64ab6e5ae376ee9efe23e6ed98",
+     "bytes": 23847041
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 808.046875,
+    "host_latency_us_median": 983.4,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      1000
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.00934024229873387,
+      "max_bound": 0.0852994696118569,
+      "max_discrete": 0.0,
+      "median_bound": 0.03470131511209974,
+      "max_abs_reference": 7.018335353701679,
+      "ratio": 0.27983604543229523,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.009340763092041016,
+      "max_bound": 0.08529987718923195,
+      "max_discrete": 0.0,
+      "median_bound": 0.03470194907086577,
+      "max_abs_reference": 7.018336772918701,
+      "ratio": 0.27985114474630607,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.01602169026929723
+    }
+   ],
+   "reference_interpreter_s": 7.9,
+   "top1": {
+    "inputs": 16,
+    "seeds": "20261223 to 20261238 (npu_frontend.mapping_cases.seeded_inputs)",
+    "agree": 16,
+    "rate": 1.0,
+    "onnxruntime_top1_margin_min": 0.35004663467407227,
+    "onnxruntime_top1_margin_median": 1.121936321258545
+   },
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 28.2
+  },
+  {
+   "name": "mobilenet_v2",
+   "group": "trained",
+   "model_sha256": "a3813840f0583758b69017d28bc848124c42d32f57a6b797b164528472018bda",
+   "npu_ops": {
+    "npu.add": 11,
+    "npu.avg_pool2d": 1,
+    "npu.clamp": 35,
+    "npu.constant": 106,
+    "npu.conv2d": 52,
+    "npu.matmul": 1,
+    "npu.reshape": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mobilenet_v2",
+    "timestamp_utc": "2026-12-23T20:19:57+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mobilenet_v2.onnx",
+     "sha256": "a3813840f0583758b69017d28bc848124c42d32f57a6b797b164528472018bda"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "cb256fe85ea24549c399f73ccb4dd38b8039d4a098fcf259dd186c112d928eea",
+     "ovir_mlir_sha256": "c6a8a41f360773a1b02fd4aba18a690a6cec739563b34dc38c308b27cc3bc4ae",
+     "xml_sha256": "d1db9919ae0224d5d32b0f1525e2e5a69d4a58afe4d7c8901e67e8ea8eb65aca",
+     "bin_sha256": "f0c1755ed6a1d1b938ef976c168df8e7ac382f7578629ef4eb9847152d25a0fc",
+     "bin_bytes": 6975648
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "627841e4c9fb6c7655e1eb435110d546ca95a5e038c71c880aec13d5b6555115",
+      "blob_bytes": 7667841,
+      "cold_ms": 504.4,
+      "warm_ms": [
+       467.8,
+       465.7
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "627841e4c9fb6c7655e1eb435110d546ca95a5e038c71c880aec13d5b6555115",
+      "blob_bytes": 7667841,
+      "cold_ms": 480.7,
+      "warm_ms": [
+       460.5,
+       521.2
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mobilenet_v2.blob",
+     "sha256": "627841e4c9fb6c7655e1eb435110d546ca95a5e038c71c880aec13d5b6555115",
+     "bytes": 7667841
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 364.53125,
+    "host_latency_us_median": 474.15000000000003,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      1000
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.017435914331516478,
+      "max_bound": 0.22906649450059452,
+      "max_discrete": 0.0,
+      "median_bound": 0.05589056742158634,
+      "max_abs_reference": 3.2094382607986067,
+      "ratio": 0.16164982298708946,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.01743859052658081,
+      "max_bound": 0.2290665321939969,
+      "max_discrete": 0.0,
+      "median_bound": 0.055890678483171086,
+      "max_abs_reference": 3.2094364166259766,
+      "ratio": 0.16169829594033103,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.03099806608302583
+    }
+   ],
+   "reference_interpreter_s": 10.6,
+   "top1": {
+    "inputs": 16,
+    "seeds": "20261223 to 20261238 (npu_frontend.mapping_cases.seeded_inputs)",
+    "agree": 16,
+    "rate": 1.0,
+    "onnxruntime_top1_margin_min": 0.04646468162536621,
+    "onnxruntime_top1_margin_median": 0.17373669147491455
+   },
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 23.4
+  },
+  {
+   "name": "mobilenet_v3_small",
+   "group": "trained",
+   "model_sha256": "bb03c41e4d6a4e4cf114f321312b25dc399e2f551390c16c407dd316102c8bf0",
+   "npu_ops": {
+    "npu.add": 8,
+    "npu.avg_pool2d": 10,
+    "npu.constant": 108,
+    "npu.conv2d": 52,
+    "npu.hard_sigmoid": 9,
+    "npu.hard_swish": 19,
+    "npu.matmul": 2,
+    "npu.mul": 9,
+    "npu.relu": 14,
+    "npu.reshape": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mobilenet_v3_small",
+    "timestamp_utc": "2026-12-23T20:20:20+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mobilenet_v3_small.onnx",
+     "sha256": "bb03c41e4d6a4e4cf114f321312b25dc399e2f551390c16c407dd316102c8bf0"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "cf0c50ce24365c616c7d5f97c74117c7133ee4842eeb50016c5eb393f87b30a2",
+     "ovir_mlir_sha256": "34104ae0a4b51dafa59cd79bacd7cd08f160a5d5bceb664b769a07dd6519f7cf",
+     "xml_sha256": "665481a1a5abfb4d5e1d7e3456dd484594e75763645173a8beb1ce445d77ff7d",
+     "bin_sha256": "a927ec4acbb3e4b0461c59fd1f42235a6c476d26c8d912b868ed669690e3ab41",
+     "bin_bytes": 5073616
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "c8c3be9972a305b1655ec1723727437083fd4d8e729e02c0bb20eb8ce7984d9a",
+      "blob_bytes": 5763201,
+      "cold_ms": 594.3,
+      "warm_ms": [
+       600.0,
+       598.9
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "c8c3be9972a305b1655ec1723727437083fd4d8e729e02c0bb20eb8ce7984d9a",
+      "blob_bytes": 5763201,
+      "cold_ms": 587.0,
+      "warm_ms": [
+       586.2,
+       560.2
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mobilenet_v3_small.blob",
+     "sha256": "c8c3be9972a305b1655ec1723727437083fd4d8e729e02c0bb20eb8ce7984d9a",
+     "bytes": 5763201
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 347.96875,
+    "host_latency_us_median": 610.25,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      1000
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.06464446110643562,
+      "max_bound": 2.876496347248844,
+      "max_discrete": 0.0,
+      "median_bound": 1.0665034034336316,
+      "max_abs_reference": 5.833062856051393,
+      "ratio": 0.051940186983706296,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.06464385986328125,
+      "max_bound": 2.8764963656538445,
+      "max_discrete": 0.0,
+      "median_bound": 1.0665034562813809,
+      "max_abs_reference": 5.833064079284668,
+      "ratio": 0.05193822458285202,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.015091503646963135
+    }
+   ],
+   "reference_interpreter_s": 3.6,
+   "top1": {
+    "inputs": 16,
+    "seeds": "20261223 to 20261238 (npu_frontend.mapping_cases.seeded_inputs)",
+    "agree": 15,
+    "rate": 0.9375,
+    "onnxruntime_top1_margin_min": 0.01647329330444336,
+    "onnxruntime_top1_margin_median": 0.14110350608825684
+   },
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 16.2
+  },
+  {
+   "name": "efficientnet_b0",
+   "group": "trained",
+   "model_sha256": "d1fe41ac8cac3a88e591ac734384f164a6721958af7ca878b2e0d54f346a42b9",
+   "npu_ops": {
+    "npu.add": 10,
+    "npu.avg_pool2d": 17,
+    "npu.constant": 164,
+    "npu.conv2d": 81,
+    "npu.matmul": 1,
+    "npu.mul": 65,
+    "npu.reshape": 1,
+    "npu.sigmoid": 65
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "efficientnet_b0",
+    "timestamp_utc": "2026-12-23T20:20:40+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "efficientnet_b0.onnx",
+     "sha256": "d1fe41ac8cac3a88e591ac734384f164a6721958af7ca878b2e0d54f346a42b9"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "a36d1b14a5a9a8ea4a8dd1de3de20fad53a8cf85b36d0e43026e826c20717776",
+     "ovir_mlir_sha256": "d555a020ded00b50e176de4ae81f0a3a68344ae84939c57d245c131e6328134d",
+     "xml_sha256": "a1b648b6eb3d1cb1619f1bf639e4eaf57577720408f71754557c2ba9d5a8092a",
+     "bin_sha256": "c5690f9ffc12e34edc00dcfaa5bfc4e7f854e0291272a12805907e6b6071f8bb",
+     "bin_bytes": 10535096
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "b87977522602d5c3a0e3886d448a8488a89d398dd90bbb3315721faa2f632da6",
+      "blob_bytes": 12071041,
+      "cold_ms": 1058.0,
+      "warm_ms": [
+       1030.0,
+       1015.8
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "b87977522602d5c3a0e3886d448a8488a89d398dd90bbb3315721faa2f632da6",
+      "blob_bytes": 12071041,
+      "cold_ms": 1034.7,
+      "warm_ms": [
+       1029.7,
+       1011.9
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "efficientnet_b0.blob",
+     "sha256": "b87977522602d5c3a0e3886d448a8488a89d398dd90bbb3315721faa2f632da6",
+     "bytes": 12071041
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 1009.375,
+    "host_latency_us_median": 1174.45,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      1000
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.007878010475106473,
+      "max_bound": 4.225858172835274,
+      "max_discrete": 0.0,
+      "median_bound": 0.9138766557616569,
+      "max_abs_reference": 1.4000491288074044,
+      "ratio": 0.015688750901444684,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.00787806510925293,
+      "max_bound": 4.225858176609614,
+      "max_discrete": 0.0,
+      "median_bound": 0.9138766677955354,
+      "max_abs_reference": 1.400048851966858,
+      "ratio": 0.015688401817725194,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.007816029827695796
+    }
+   ],
+   "reference_interpreter_s": 20.1,
+   "top1": {
+    "inputs": 16,
+    "seeds": "20261223 to 20261238 (npu_frontend.mapping_cases.seeded_inputs)",
+    "agree": 14,
+    "rate": 0.875,
+    "onnxruntime_top1_margin_min": 0.0019828081130981445,
+    "onnxruntime_top1_margin_median": 0.017917275428771973
+   },
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 37.3
+  },
+  {
+   "name": "vit_tiny_patch16_224",
+   "group": "trained",
+   "model_sha256": "d0e894418659bfd5df9e75f9de450b2f77687f6ccb73d98d0f97821b5b8724a5",
+   "npu_ops": {
+    "npu.add": 74,
+    "npu.concat": 1,
+    "npu.constant": 152,
+    "npu.conv2d": 1,
+    "npu.gelu": 12,
+    "npu.layer_norm": 25,
+    "npu.matmul": 49,
+    "npu.reshape": 62,
+    "npu.scaled_dot_product_attention": 12,
+    "npu.slice": 37,
+    "npu.transpose": 25
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "vit_tiny_patch16_224",
+    "timestamp_utc": "2026-12-23T20:21:22+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "vit_tiny_patch16_224.onnx",
+     "sha256": "d0e894418659bfd5df9e75f9de450b2f77687f6ccb73d98d0f97821b5b8724a5"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "32094b51016f15fad0ed21bea793338cb9c162c3b612fd0e9b0fe455a5d4fce1",
+     "ovir_mlir_sha256": "24ac48320d56e889673fcd88342801c954edbf324096379da52b37cd39994e44",
+     "xml_sha256": "e88bcf6f9aa34746ecc41542b063222e9ecab38b524dd90503c3d8dd0d740a65",
+     "bin_sha256": "62d65f6051507e2af1cc053378013e01e6b8017c862347813ab6babde2c8e1fb",
+     "bin_bytes": 11442272
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "72fa428ef92c1da994933a41df2e17d32528bca0119a129ba7bea8067f66ca74",
+      "blob_bytes": 13123713,
+      "cold_ms": 1901.4,
+      "warm_ms": [
+       1541.5,
+       1574.5
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "72fa428ef92c1da994933a41df2e17d32528bca0119a129ba7bea8067f66ca74",
+      "blob_bytes": 13123713,
+      "cold_ms": 1568.3,
+      "warm_ms": [
+       1542.5,
+       1532.3
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "vit_tiny_patch16_224.blob",
+     "sha256": "72fa428ef92c1da994933a41df2e17d32528bca0119a129ba7bea8067f66ca74",
+     "bytes": 13123713
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 1941.8229166666665,
+    "host_latency_us_median": 2169.85,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      1000
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.03455996045737253,
+      "max_bound": 1.103457125037747,
+      "max_discrete": 0.0,
+      "median_bound": 0.608876701866499,
+      "max_abs_reference": 7.587235695836429,
+      "ratio": 0.055195740081226005,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.03455924987792969,
+      "max_bound": 1.1034571932993495,
+      "max_discrete": 0.0,
+      "median_bound": 0.6088767867289442,
+      "max_abs_reference": 7.587237358093262,
+      "ratio": 0.05520416621924275,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.024233959810591846
+    }
+   ],
+   "reference_interpreter_s": 19.9,
+   "top1": {
+    "inputs": 16,
+    "seeds": "20261223 to 20261238 (npu_frontend.mapping_cases.seeded_inputs)",
+    "agree": 16,
+    "rate": 1.0,
+    "onnxruntime_top1_margin_min": 0.06151723861694336,
+    "onnxruntime_top1_margin_median": 0.44957590103149414
+   },
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 42.5
+  },
+  {
+   "name": "lenet",
+   "group": "synthetic",
+   "model_sha256": "35802cb75ccc2034b03f7239970818a840e4fd93873f4ad8ff7ad6d9be3814df",
+   "npu_ops": {
+    "npu.add": 3,
+    "npu.constant": 10,
+    "npu.conv2d": 2,
+    "npu.matmul": 3,
+    "npu.max_pool2d": 2,
+    "npu.relu": 4,
+    "npu.reshape": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "lenet",
+    "timestamp_utc": "2026-12-23T20:21:52+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "lenet.onnx",
+     "sha256": "35802cb75ccc2034b03f7239970818a840e4fd93873f4ad8ff7ad6d9be3814df"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "dd5ea189c2b6b166e9b22e9148707cfd8a445eb2f79e68ac8d75232603ca2059",
+     "ovir_mlir_sha256": "ad6bf0afc74558d14bdd940200db6be429699d00e219cf8a471a99855a3ba83c",
+     "xml_sha256": "120459b047980e456bb0e48f658790e2d4cf37ff9941e2693a2ac40aa53ebc9e",
+     "bin_sha256": "ab045499e635941b62018f64dd0a48ad9f4851bd4512c1c1439af2643e81b03c",
+     "bin_bytes": 123428
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "32ea2db6eebe71c699ad07cc3cc417f60002315c24b2deda69e353f10270ed9c",
+      "blob_bytes": 213121,
+      "cold_ms": 138.7,
+      "warm_ms": [
+       111.2,
+       106.4
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "32ea2db6eebe71c699ad07cc3cc417f60002315c24b2deda69e353f10270ed9c",
+      "blob_bytes": 213121,
+      "cold_ms": 111.2,
+      "warm_ms": [
+       112.1,
+       120.9
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "lenet.blob",
+     "sha256": "32ea2db6eebe71c699ad07cc3cc417f60002315c24b2deda69e353f10270ed9c",
+     "bytes": 213121
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 58.776041666666664,
+    "host_latency_us_median": 123.5,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      10
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 8.946724948161178e-05,
+      "max_bound": 0.0007214281313481039,
+      "max_discrete": 0.0,
+      "median_bound": 0.00035099368523167746,
+      "max_abs_reference": 0.19614728987021068,
+      "ratio": 0.19297783965878562,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 8.945167064666748e-05,
+      "max_bound": 0.0007214354622793114,
+      "max_discrete": 0.0,
+      "median_bound": 0.0003509989617437574,
+      "max_abs_reference": 0.19614730775356293,
+      "ratio": 0.1929416266462035,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.010430815964217887
+    }
+   ],
+   "reference_interpreter_s": 0.0,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 6.6
+  },
+  {
+   "name": "depthwise_separable",
+   "group": "synthetic",
+   "model_sha256": "cf4be772190fc0026959bf0e96a1f27dd7df880f31e2f60292438bc32f49aaa7",
+   "npu_ops": {
+    "npu.avg_pool2d": 1,
+    "npu.constant": 4,
+    "npu.conv2d": 2,
+    "npu.relu": 2
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "depthwise_separable",
+    "timestamp_utc": "2026-12-23T20:21:56+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "depthwise_separable.onnx",
+     "sha256": "cf4be772190fc0026959bf0e96a1f27dd7df880f31e2f60292438bc32f49aaa7"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "e46cf4ae9a7b6885c9256d941e4a6f7cfff50a4cf788cd286c6a9859befdd285",
+     "ovir_mlir_sha256": "5a1c751bcdbce9d784fdc9bac399f39685c5c37eadfa47c88b24d78979e5a279",
+     "xml_sha256": "1e8fbb78940923487167856b5557fa58e6fc277961a9658059360f9105764ce0",
+     "bin_sha256": "e91885c557befb3679cb7544fd5803295575acd505382d82f8344d1026c877db",
+     "bin_bytes": 448
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "9a39ab0f01f5d59f942ea59e618cb6d246afdde36edf2697187e49019ea67f2b",
+      "blob_bytes": 53377,
+      "cold_ms": 122.0,
+      "warm_ms": [
+       85.9,
+       84.2
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "9a39ab0f01f5d59f942ea59e618cb6d246afdde36edf2697187e49019ea67f2b",
+      "blob_bytes": 53377,
+      "cold_ms": 87.7,
+      "warm_ms": [
+       96.4,
+       86.1
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "depthwise_separable.blob",
+     "sha256": "9a39ab0f01f5d59f942ea59e618cb6d246afdde36edf2697187e49019ea67f2b",
+     "bytes": 53377
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 44.16666666666667,
+    "host_latency_us_median": 102.85000000000001,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      16,
+      1,
+      1
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 3.909831674771269e-05,
+      "max_bound": 0.00701801380967944,
+      "max_discrete": 0.0,
+      "median_bound": 0.0018157792849814764,
+      "max_abs_reference": 0.3267053510040928,
+      "ratio": 0.07822220626807977,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 3.91155481338501e-05,
+      "max_bound": 0.007018013847575578,
+      "max_discrete": 0.0,
+      "median_bound": 0.0018157792999458217,
+      "max_abs_reference": 0.3267053961753845,
+      "ratio": 0.07821984466733403,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.09681976915948702
+    }
+   ],
+   "reference_interpreter_s": 0.0,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 4.9
+  },
+  {
+   "name": "resnet_block",
+   "group": "synthetic",
+   "model_sha256": "cc04deb7fefd67088e44e5c74021d2b9943641ca8f67268bfe78fb186eebb96e",
+   "npu_ops": {
+    "npu.add": 1,
+    "npu.constant": 5,
+    "npu.conv2d": 2,
+    "npu.mul": 1,
+    "npu.relu": 2
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "resnet_block",
+    "timestamp_utc": "2026-12-23T20:22:02+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "resnet_block.onnx",
+     "sha256": "cc04deb7fefd67088e44e5c74021d2b9943641ca8f67268bfe78fb186eebb96e"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "6ba72dd00bcd1bd8d44375bad6fdcb8cdcccb19d7c7b33f311d756296d2ac956",
+     "ovir_mlir_sha256": "6e8ae44efe7b3f02dd55d4df0ee54571c7742d81fd705318a67ad1cb257697c8",
+     "xml_sha256": "ccedbb9dc4f1de29d86bc5c4ecff02b68b3bf6daa1da69e1c9d00eaf0d60ea62",
+     "bin_sha256": "7c6ed3b7d3c149e1714eb859a808340789ab957b3caf953371dcb4153d6d9669",
+     "bin_bytes": 2352
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "909b8b4355e7f108f7f10571b8c69a1e5975d8dfcdd631b15693163af586e37c",
+      "blob_bytes": 53377,
+      "cold_ms": 122.6,
+      "warm_ms": [
+       88.5,
+       91.9
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "909b8b4355e7f108f7f10571b8c69a1e5975d8dfcdd631b15693163af586e37c",
+      "blob_bytes": 53377,
+      "cold_ms": 90.6,
+      "warm_ms": [
+       91.4,
+       96.2
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "resnet_block.blob",
+     "sha256": "909b8b4355e7f108f7f10571b8c69a1e5975d8dfcdd631b15693163af586e37c",
+     "bytes": 53377
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 44.21875,
+    "host_latency_us_median": 292.90000000000003,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      8,
+      8,
+      8
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.0008167498664204409,
+      "max_bound": 0.011580598262774253,
+      "max_discrete": 0.0,
+      "median_bound": 0.000925154051072615,
+      "max_abs_reference": 3.33083370655817,
+      "ratio": 0.3594781660511191,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.0008168220520019531,
+      "max_bound": 0.011580598489496137,
+      "max_discrete": 0.0,
+      "median_bound": 0.0009251587266283494,
+      "max_abs_reference": 3.330833673477173,
+      "ratio": 0.35949696727791713,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.04573419995564283
+    }
+   ],
+   "reference_interpreter_s": 0.0,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.6
+  },
+  {
+   "name": "inception_block",
+   "group": "synthetic",
+   "model_sha256": "514293f2c4e738839421d19faae0cc9a691da5b5165c7577c66e1a578ee49ba7",
+   "npu_ops": {
+    "npu.concat": 1,
+    "npu.constant": 6,
+    "npu.conv2d": 3,
+    "npu.relu": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "inception_block",
+    "timestamp_utc": "2026-12-23T20:22:07+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "inception_block.onnx",
+     "sha256": "514293f2c4e738839421d19faae0cc9a691da5b5165c7577c66e1a578ee49ba7"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "1559d334274b63f1f2d73aacdc8c06c7b6d7c4c702ab61afdf7031c1683011c5",
+     "ovir_mlir_sha256": "be6d0e6a1d14a6684df55c62650733b06f6a59bdd48b7700b5693c1f8427cbbb",
+     "xml_sha256": "d7bf0e293f6a0dad2a0657c5405ca9bea0e2e3445e5c951a33940f0801e94a07",
+     "bin_sha256": "72e685dd6c3d3a9b13d75ecd8fa290b4fffbf6eacbc51e7e1a3564131aa22d34",
+     "bin_bytes": 1752
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "f8b5af92583bf7eec18876389abddbbfdb1530f6863ebacf7fa1a730f23c70fe",
+      "blob_bytes": 73857,
+      "cold_ms": 134.8,
+      "warm_ms": [
+       110.1,
+       108.0
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "f8b5af92583bf7eec18876389abddbbfdb1530f6863ebacf7fa1a730f23c70fe",
+      "blob_bytes": 73857,
+      "cold_ms": 107.4,
+      "warm_ms": [
+       110.8,
+       111.4
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "inception_block.blob",
+     "sha256": "f8b5af92583bf7eec18876389abddbbfdb1530f6863ebacf7fa1a730f23c70fe",
+     "bytes": 73857
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 56.97916666666667,
+    "host_latency_us_median": 112.8,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      12,
+      8,
+      8
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.0007789264107196381,
+      "max_bound": 0.008199423448873198,
+      "max_discrete": 0.0,
+      "median_bound": 0.0,
+      "max_abs_reference": 1.8022293811153225,
+      "ratio": 0.3219610312738335,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.0007789134979248047,
+      "max_bound": 0.008199427802948422,
+      "max_discrete": 0.0,
+      "median_bound": 0.0,
+      "max_abs_reference": 1.802229404449463,
+      "ratio": 0.32194174781763196,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.08315854574701075
+    }
+   ],
+   "reference_interpreter_s": 0.0,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.4
+  },
+  {
+   "name": "conv_bn_relu_stack",
+   "group": "synthetic",
+   "model_sha256": "ec2a4deef1882493d33631d7b33548142fb1a722f538fe57fc735ad26a504745",
+   "npu_ops": {
+    "npu.avg_pool2d": 1,
+    "npu.batch_norm": 2,
+    "npu.constant": 13,
+    "npu.conv2d": 2,
+    "npu.matmul": 1,
+    "npu.relu": 2,
+    "npu.reshape": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "conv_bn_relu_stack",
+    "timestamp_utc": "2026-12-23T20:22:12+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "conv_bn_relu_stack.onnx",
+     "sha256": "ec2a4deef1882493d33631d7b33548142fb1a722f538fe57fc735ad26a504745"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "debf39106bcd823e9ff76623d9bc5109505bb5e18633ed8ca6e95dc9b87826e9",
+     "ovir_mlir_sha256": "06f0ed4d6f4aeea3c057ec28b98c2352e79fb61ee9f3999f5dc9d40527fbb515",
+     "xml_sha256": "397347f6f4b6827a29f04abe9469c5ba70a725b9520f91e608726a7a6dc7dfdb",
+     "bin_sha256": "20a04bc2e7a1a67fd2219c590d3e0a6f249f7ef5cecd67cb6e6e7585f15de45b",
+     "bin_bytes": 1824
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "2a1cdd6240c8ee80af4f9e82f8937e4bf15b27d6c5c26f39761358d5e46ad007",
+      "blob_bytes": 69761,
+      "cold_ms": 131.2,
+      "warm_ms": [
+       108.4,
+       97.8
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "2a1cdd6240c8ee80af4f9e82f8937e4bf15b27d6c5c26f39761358d5e46ad007",
+      "blob_bytes": 69761,
+      "cold_ms": 104.1,
+      "warm_ms": [
+       104.5,
+       97.1
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "conv_bn_relu_stack.blob",
+     "sha256": "2a1cdd6240c8ee80af4f9e82f8937e4bf15b27d6c5c26f39761358d5e46ad007",
+     "bytes": 69761
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 53.72395833333333,
+    "host_latency_us_median": 111.4,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      4
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.00024456047613277687,
+      "max_bound": 0.013675415612390822,
+      "max_discrete": 0.0,
+      "median_bound": 0.00925075870885683,
+      "max_abs_reference": 0.184141885927461,
+      "ratio": 0.035348314896240525,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.00024455785751342773,
+      "max_bound": 0.0136754157152467,
+      "max_discrete": 0.0,
+      "median_bound": 0.009250758848814046,
+      "max_abs_reference": 0.1841418743133545,
+      "ratio": 0.03534793557312264,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.059112040214525464
+    }
+   ],
+   "reference_interpreter_s": 0.0,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.1
+  },
+  {
+   "name": "dilated_stack",
+   "group": "synthetic",
+   "model_sha256": "b9bd324e86dba3dacfc197dda658b09fbf3e0bc51a7ff7724ad7453bcec9c9d9",
+   "npu_ops": {
+    "npu.add": 1,
+    "npu.constant": 4,
+    "npu.conv2d": 2,
+    "npu.relu": 2,
+    "npu.transpose": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "dilated_stack",
+    "timestamp_utc": "2026-12-23T20:22:18+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "dilated_stack.onnx",
+     "sha256": "b9bd324e86dba3dacfc197dda658b09fbf3e0bc51a7ff7724ad7453bcec9c9d9"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "7761ce7b9c78ad13985ce00766592b1877527fe26d405e2056175eafa0c07048",
+     "ovir_mlir_sha256": "68ca80d50acab914cbde9cf71efbad6ec597e17c56a0d7c2bad6afb19c99d54b",
+     "xml_sha256": "3bacb4aa8f800b4a0179156a50318340aeb39954821ba8c5a0a9900df50b8acc",
+     "bin_sha256": "05d7c7889f321539f2d409d6842f4b67d073bb68e03a506a857d88503dba20ef",
+     "bin_bytes": 1190
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "17560e112e894752a40647f51f40ceafedd6c095926b8690fcb8809b1d6785f4",
+      "blob_bytes": 73857,
+      "cold_ms": 119.4,
+      "warm_ms": [
+       93.8,
+       88.6
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "17560e112e894752a40647f51f40ceafedd6c095926b8690fcb8809b1d6785f4",
+      "blob_bytes": 73857,
+      "cold_ms": 88.6,
+      "warm_ms": [
+       98.7,
+       91.0
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "dilated_stack.blob",
+     "sha256": "17560e112e894752a40647f51f40ceafedd6c095926b8690fcb8809b1d6785f4",
+     "bytes": 73857
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 60.26041666666667,
+    "host_latency_us_median": 134.45,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      3,
+      6,
+      5
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.0013370780530745918,
+      "max_bound": 0.01300475569692708,
+      "max_discrete": 0.0,
+      "median_bound": 0.0,
+      "max_abs_reference": 2.5830299188686747,
+      "ratio": 0.1687819353250259,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.0013374090194702148,
+      "max_bound": 0.013004766561275598,
+      "max_discrete": 0.0,
+      "median_bound": 0.0,
+      "max_abs_reference": 2.5830299854278564,
+      "ratio": 0.16877491800005748,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.02824710602857728
+    }
+   ],
+   "reference_interpreter_s": 0.0,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.0
+  },
+  {
+   "name": "lenet_batched",
+   "group": "synthetic",
+   "model_sha256": "5c64705b269f02806a35391d9f7d8d983dbfb0c8e178cd04d8991553f59d8209",
+   "npu_ops": {
+    "npu.add": 3,
+    "npu.constant": 10,
+    "npu.conv2d": 2,
+    "npu.matmul": 3,
+    "npu.max_pool2d": 2,
+    "npu.relu": 4,
+    "npu.reshape": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "lenet_batched",
+    "timestamp_utc": "2026-12-23T20:22:23+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "lenet_batched.onnx",
+     "sha256": "5c64705b269f02806a35391d9f7d8d983dbfb0c8e178cd04d8991553f59d8209"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "972759025c3bdbd57dd69b8c1428d5020cbce9099ce67fee9824119481a20552",
+     "ovir_mlir_sha256": "f0c721a6689af3845b4fee8380c59387e12013a8635cdc366c7249f32f913d70",
+     "xml_sha256": "98cdf5e846d958b6f33a0a2045bacac842c948aa6b3e22e7d7338e86b4a4f829",
+     "bin_sha256": "b5820e06a14a9f337fa78a365777a5b5e893110292bf38a3d5f94a35e06ab28c",
+     "bin_bytes": 123428
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "d66a65397c0e8fecff6aebcabf5ebf7f8e52bde33cdc5289765ea5708ab43328",
+      "blob_bytes": 344193,
+      "cold_ms": 216.1,
+      "warm_ms": [
+       153.1,
+       163.2
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "d66a65397c0e8fecff6aebcabf5ebf7f8e52bde33cdc5289765ea5708ab43328",
+      "blob_bytes": 344193,
+      "cold_ms": 160.2,
+      "warm_ms": [
+       148.7,
+       154.8
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "lenet_batched.blob",
+     "sha256": "d66a65397c0e8fecff6aebcabf5ebf7f8e52bde33cdc5289765ea5708ab43328",
+     "bytes": 344193
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 92.13541666666666,
+    "host_latency_us_median": 188.15,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      4,
+      10
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 8.946724948155627e-05,
+      "max_bound": 0.0007569026143850775,
+      "max_discrete": 0.0,
+      "median_bound": 0.0003961063355240528,
+      "max_abs_reference": 0.2162318087988494,
+      "ratio": 0.2240678280968775,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 8.943676948547363e-05,
+      "max_bound": 0.0007569065686037706,
+      "max_discrete": 0.0,
+      "median_bound": 0.0003961108396194295,
+      "max_abs_reference": 0.2162317931652069,
+      "ratio": 0.22398867428529598,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.015218910518469929
+    }
+   ],
+   "reference_interpreter_s": 0.1,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.1
+  },
+  {
+   "name": "mb_conv_c64_h56_k3_f32",
+   "group": "microbenchmarks",
+   "model_sha256": "af5a27a0574cef38788f06e8d90f3f1e875bd4e0ee8161c6186aef2be5b0f365",
+   "npu_ops": {
+    "npu.constant": 2,
+    "npu.conv2d": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_conv_c64_h56_k3_f32",
+    "timestamp_utc": "2026-12-23T20:22:28+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_conv_c64_h56_k3_f32.onnx",
+     "sha256": "af5a27a0574cef38788f06e8d90f3f1e875bd4e0ee8161c6186aef2be5b0f365"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "6b4ad38cce0d8562ceefa87779bf831cbf2fc7e853c44a59029a86540b1bb2c1",
+     "ovir_mlir_sha256": "4c5a0775382baf42b59e75e347f526d8f84f8d260402ebca41f44119f37f1a32",
+     "xml_sha256": "f3a0e65b2452e73b66b1462e3ff3f278be94f1931beccf30299f7eb4136aaf7b",
+     "bin_sha256": "3a8b16aab2e21838c09f6c465ba39a5f7f8338130192f84f14dd227887969967",
+     "bin_bytes": 73856
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "7636533a61bd2504cf58e954a56d1370d403d4176f83f8d0f44765c064bf4b1b",
+      "blob_bytes": 118913,
+      "cold_ms": 169.8,
+      "warm_ms": [
+       78.8,
+       77.3
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "7636533a61bd2504cf58e954a56d1370d403d4176f83f8d0f44765c064bf4b1b",
+      "blob_bytes": 118913,
+      "cold_ms": 78.6,
+      "warm_ms": [
+       76.1,
+       76.4
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_conv_c64_h56_k3_f32.blob",
+     "sha256": "7636533a61bd2504cf58e954a56d1370d403d4176f83f8d0f44765c064bf4b1b",
+     "bytes": 118913
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 187.21354166666669,
+    "host_latency_us_median": 524,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      64,
+      56,
+      56
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.0019934163255388437,
+      "max_bound": 0.03489104666366046,
+      "max_discrete": 0.0,
+      "median_bound": 0.006262150607546731,
+      "max_abs_reference": 6.948020828184436,
+      "ratio": 0.6153289545066226,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.0019931793212890625,
+      "max_bound": 0.034891513275979176,
+      "max_discrete": 0.0,
+      "median_bound": 0.006263626096001777,
+      "max_abs_reference": 6.94802188873291,
+      "ratio": 0.6138605708093583,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.025582548477414414
+    }
+   ],
+   "reference_interpreter_s": 0.4,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.5
+  },
+  {
+   "name": "mb_conv_c256_h14_k3_f32",
+   "group": "microbenchmarks",
+   "model_sha256": "04c2ff815a372d4ff5809e8c9517d783580ef03efebf663e4d161f477e5758d1",
+   "npu_ops": {
+    "npu.constant": 2,
+    "npu.conv2d": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_conv_c256_h14_k3_f32",
+    "timestamp_utc": "2026-12-23T20:22:33+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_conv_c256_h14_k3_f32.onnx",
+     "sha256": "04c2ff815a372d4ff5809e8c9517d783580ef03efebf663e4d161f477e5758d1"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "1f5ab8b9aef98ca9c020d9800d6ab8e54940c5cf77fb019eaf9022ac5f65afe2",
+     "ovir_mlir_sha256": "9cbdbf89472910151902cb352ab3dc0b86173dd9a0e0fea753656b165885ca65",
+     "xml_sha256": "aa952593605e94fa9b7f7392624ef7272def9350863825fd67ecb810406df47b",
+     "bin_sha256": "d58d7118a681694408ac05d5dd1f46583148d4ac2eaff909e77de6ac2f12dd68",
+     "bin_bytes": 1180160
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "dea75baa84fd5d8905c915249b02022dc499020f62229c3d2ea8caf925aae1ab",
+      "blob_bytes": 1249409,
+      "cold_ms": 112.6,
+      "warm_ms": [
+       85.1,
+       90.5
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "dea75baa84fd5d8905c915249b02022dc499020f62229c3d2ea8caf925aae1ab",
+      "blob_bytes": 1249409,
+      "cold_ms": 95.7,
+      "warm_ms": [
+       83.6,
+       85.3
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_conv_c256_h14_k3_f32.blob",
+     "sha256": "dea75baa84fd5d8905c915249b02022dc499020f62229c3d2ea8caf925aae1ab",
+     "bytes": 1249409
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 152.99479166666669,
+    "host_latency_us_median": 283.35,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      256,
+      14,
+      14
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.0018625012474726699,
+      "max_bound": 0.029610598247054427,
+      "max_discrete": 0.0,
+      "median_bound": 0.006289404364868228,
+      "max_abs_reference": 6.375232746489814,
+      "ratio": 0.47862264618701666,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.0018628686666488647,
+      "max_bound": 0.029617175595343107,
+      "max_discrete": 0.0,
+      "median_bound": 0.006311222428881592,
+      "max_abs_reference": 6.375233173370361,
+      "ratio": 0.4726557661313135,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.003619332202193435
+    }
+   ],
+   "reference_interpreter_s": 0.3,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 6.4
+  },
+  {
+   "name": "mb_conv_c24_h56_k1_f32",
+   "group": "microbenchmarks",
+   "model_sha256": "c38eb458e170767b39138b9cf15defc11a06e1db902d4b5e2ebffc73ba1ab5e2",
+   "npu_ops": {
+    "npu.constant": 2,
+    "npu.conv2d": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_conv_c24_h56_k1_f32",
+    "timestamp_utc": "2026-12-23T20:22:40+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_conv_c24_h56_k1_f32.onnx",
+     "sha256": "c38eb458e170767b39138b9cf15defc11a06e1db902d4b5e2ebffc73ba1ab5e2"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "ac1798eab331dc85709544d3fc3136bf97dcd64e1e11f1e3fed9accd66fdbc5d",
+     "ovir_mlir_sha256": "8090d32cbaf72ee720fb91f18e93752ca7a86ef7d3511381eac0683cfc4b6cd7",
+     "xml_sha256": "1f22a69c9ac5e2c8c8775505178f894d88dc604c49c25de8d5ac2fccdeb581de",
+     "bin_sha256": "63a91868ab1d19c00f8e01d06d27d9047ce5b17ea99acd9e21b7f8a3a997d3f6",
+     "bin_bytes": 7200
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "41096521ee006e5a5b6c3e5ced0d9c4ddb9db8d3ae867ad55105f12486b60f0e",
+      "blob_bytes": 61569,
+      "cold_ms": 125.5,
+      "warm_ms": [
+       92.9,
+       95.3
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "41096521ee006e5a5b6c3e5ced0d9c4ddb9db8d3ae867ad55105f12486b60f0e",
+      "blob_bytes": 61569,
+      "cold_ms": 95.9,
+      "warm_ms": [
+       93.5,
+       94.4
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_conv_c24_h56_k1_f32.blob",
+     "sha256": "41096521ee006e5a5b6c3e5ced0d9c4ddb9db8d3ae867ad55105f12486b60f0e",
+     "bytes": 61569
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 147.29166666666669,
+    "host_latency_us_median": 347.35,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      144,
+      56,
+      56
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.003126768069459107,
+      "max_bound": 0.039669489769984925,
+      "max_discrete": 0.0,
+      "median_bound": 0.006139109563053249,
+      "max_abs_reference": 7.394321727255188,
+      "ratio": 0.5250175821340751,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.003126680850982666,
+      "max_bound": 0.039669491727656575,
+      "max_discrete": 0.0,
+      "median_bound": 0.006139111806791057,
+      "max_abs_reference": 7.394320487976074,
+      "ratio": 0.5250100509698598,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.18510151610732806
+    }
+   ],
+   "reference_interpreter_s": 0.4,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 6.1
+  },
+  {
+   "name": "mb_depthwise_c144_h56_s1_f32",
+   "group": "microbenchmarks",
+   "model_sha256": "6f2f157be86d7583a0b023b1fe94c7929d952ffadf671f59a04b016651448c93",
+   "npu_ops": {
+    "npu.constant": 2,
+    "npu.conv2d": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_depthwise_c144_h56_s1_f32",
+    "timestamp_utc": "2026-12-23T20:22:46+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_depthwise_c144_h56_s1_f32.onnx",
+     "sha256": "6f2f157be86d7583a0b023b1fe94c7929d952ffadf671f59a04b016651448c93"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "2f09a3e63253fbf65a7e861374dd739fb71a07a0892692909f07c9f38d630e1a",
+     "ovir_mlir_sha256": "17c42c960f55415b7c603e1d9c14dacf4a752a18017a24f4d7ccedf2fd2841b5",
+     "xml_sha256": "92bb7069c6db9a1c2361b7f6b61e532093fe57ba8c58f9e0f2423b6ab72f609e",
+     "bin_sha256": "1e027bfe1c3afd85cb75bebc9982743475a58e3fc002ac4e46dfb3731433cc77",
+     "bin_bytes": 2880
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "759db2deca96734d11041c5ac6847c14fac2ea3407f6c05fd35c82c5b7a9a4ef",
+      "blob_bytes": 53377,
+      "cold_ms": 123.7,
+      "warm_ms": [
+       97.5,
+       93.6
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "759db2deca96734d11041c5ac6847c14fac2ea3407f6c05fd35c82c5b7a9a4ef",
+      "blob_bytes": 53377,
+      "cold_ms": 100.3,
+      "warm_ms": [
+       100.8,
+       94.3
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_depthwise_c144_h56_s1_f32.blob",
+     "sha256": "759db2deca96734d11041c5ac6847c14fac2ea3407f6c05fd35c82c5b7a9a4ef",
+     "bytes": 53377
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 305.78125,
+    "host_latency_us_median": 610.2,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      144,
+      56,
+      56
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.004188056373865656,
+      "max_bound": 0.04978142141260937,
+      "max_discrete": 0.0,
+      "median_bound": 0.0056935317667177856,
+      "max_abs_reference": 9.168696514953409,
+      "ratio": 0.49418471763069044,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.004187583923339844,
+      "max_bound": 0.04978142259847993,
+      "max_discrete": 0.0,
+      "median_bound": 0.005693532251124761,
+      "max_abs_reference": 9.168696403503418,
+      "ratio": 0.4941907669612819,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.20387428646239625
+    }
+   ],
+   "reference_interpreter_s": 0.7,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.8
+  },
+  {
+   "name": "mb_depthwise_c144_h56_s2_f32",
+   "group": "microbenchmarks",
+   "model_sha256": "32b6ee634177091429e498a7688cd51fac1839b2b4c2a57b9419bbf1c68eed0e",
+   "npu_ops": {
+    "npu.constant": 2,
+    "npu.conv2d": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_depthwise_c144_h56_s2_f32",
+    "timestamp_utc": "2026-12-23T20:22:51+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_depthwise_c144_h56_s2_f32.onnx",
+     "sha256": "32b6ee634177091429e498a7688cd51fac1839b2b4c2a57b9419bbf1c68eed0e"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "e9fb26b47f7d8e39a3d7098459f6067880908ad9139a016283f86674a241bea0",
+     "ovir_mlir_sha256": "dcbdbf9e20b5df31b483b2d8eec0f5451cf5aa16715f3fa60ea5305127faafe8",
+     "xml_sha256": "98813f56a5e8ccf27fd09f41eae8cf569e16aaca654c82aea92a78075cf72e07",
+     "bin_sha256": "c1145a17bd7f1299a022b54edd9466233335f0e8282db6b2a57d1232d4f288e2",
+     "bin_bytes": 2880
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "13ed2bb5b88e954c850e58b15d1e4ed38b659ab75653cccb04318298fc9ac2ea",
+      "blob_bytes": 53377,
+      "cold_ms": 103.5,
+      "warm_ms": [
+       78.5,
+       76.9
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "13ed2bb5b88e954c850e58b15d1e4ed38b659ab75653cccb04318298fc9ac2ea",
+      "blob_bytes": 53377,
+      "cold_ms": 77.5,
+      "warm_ms": [
+       79.7,
+       74.5
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_depthwise_c144_h56_s2_f32.blob",
+     "sha256": "13ed2bb5b88e954c850e58b15d1e4ed38b659ab75653cccb04318298fc9ac2ea",
+     "bytes": 53377
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 158.75,
+    "host_latency_us_median": 347.6,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      144,
+      28,
+      28
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.003415701869203147,
+      "max_bound": 0.04636796567815669,
+      "max_discrete": 0.0,
+      "median_bound": 0.005665291370320536,
+      "max_abs_reference": 8.535498353037141,
+      "ratio": 0.3841089416266506,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.0034155845642089844,
+      "max_bound": 0.04636796639261202,
+      "max_discrete": 0.0,
+      "median_bound": 0.005665291714766875,
+      "max_abs_reference": 8.53549861907959,
+      "ratio": 0.3840863402673903,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.2612323393113631
+    }
+   ],
+   "reference_interpreter_s": 0.3,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 6.0
+  },
+  {
+   "name": "mb_matmul_m197_k192_n576_f32",
+   "group": "microbenchmarks",
+   "model_sha256": "03d2e64dead76e7b4095cc47b0a546d0bffbd043bbdbd24ba36040a5fa92dbe5",
+   "npu_ops": {
+    "npu.constant": 1,
+    "npu.matmul": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_matmul_m197_k192_n576_f32",
+    "timestamp_utc": "2026-12-23T20:22:58+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_matmul_m197_k192_n576_f32.onnx",
+     "sha256": "03d2e64dead76e7b4095cc47b0a546d0bffbd043bbdbd24ba36040a5fa92dbe5"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "752e7c92efc5c2a0b08cf0da2c2927970651a25df73f2f1c5affeda775fc1413",
+     "ovir_mlir_sha256": "84bff04bb6c484d98c59b34ec0202be08babaca4278d2e76caa02269977b47a8",
+     "xml_sha256": "32a129bf1c5e4d5f0cac4d6f01255e6c5d0842e43797eae6bb2c870014eecbd2",
+     "bin_sha256": "8cf3d3cd57652fcad6f4199ce1371ed9e9b906a082a571ae471fa6097f617e7c",
+     "bin_bytes": 221184
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "e8e5678cfba381b64658343e50bc18cac2e9f485edd4c3749773d5542d702317",
+      "blob_bytes": 270465,
+      "cold_ms": 100.9,
+      "warm_ms": [
+       78.3,
+       78.9
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "e8e5678cfba381b64658343e50bc18cac2e9f485edd4c3749773d5542d702317",
+      "blob_bytes": 270465,
+      "cold_ms": 76.1,
+      "warm_ms": [
+       72.8,
+       77.6
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_matmul_m197_k192_n576_f32.blob",
+     "sha256": "e8e5678cfba381b64658343e50bc18cac2e9f485edd4c3749773d5542d702317",
+     "bytes": 270465
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 134.0625,
+    "host_latency_us_median": 367.65000000000003,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      197,
+      576
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.0015650961350397452,
+      "max_bound": 0.012908447742731505,
+      "max_discrete": 0.0,
+      "median_bound": 0.0036023325516909383,
+      "max_abs_reference": 4.590870889857484,
+      "ratio": 0.5202882836660663,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.0015653371810913086,
+      "max_bound": 0.012908512701873919,
+      "max_discrete": 0.0,
+      "median_bound": 0.0036024691111416437,
+      "max_abs_reference": 4.590870380401611,
+      "ratio": 0.5202371717367208,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.06580061137233581
+    }
+   ],
+   "reference_interpreter_s": 0.3,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.8
+  },
+  {
+   "name": "mb_matmul_m197_k768_n192_f32",
+   "group": "microbenchmarks",
+   "model_sha256": "196e976b13119952a813bfadc4dd2c64f350f91692d5c6bfd1621b7a87e2ded1",
+   "npu_ops": {
+    "npu.constant": 1,
+    "npu.matmul": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_matmul_m197_k768_n192_f32",
+    "timestamp_utc": "2026-12-23T20:23:04+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_matmul_m197_k768_n192_f32.onnx",
+     "sha256": "196e976b13119952a813bfadc4dd2c64f350f91692d5c6bfd1621b7a87e2ded1"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "74534e9cbd9dd8b8d18c8db9ebe63d804a8c0ea2fde508afc6d908b03730e82a",
+     "ovir_mlir_sha256": "a768ce7747804ff1ee1a1078ef7fd622ed90105ff0a361d6f30fdd56a3853659",
+     "xml_sha256": "6eb2d88b433d4385ae3068a1cb70d37f34970d45bd620738a525ab8cf24153cc",
+     "bin_sha256": "f218272874bab9e58290c8cef4f5fd30d95cdde8616a66c50af4f51cda55a3cf",
+     "bin_bytes": 294912
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "dd2213a902c19fdf45495791ba4c9aa2b3a5312253a2f9d99391ee6c3a665696",
+      "blob_bytes": 344193,
+      "cold_ms": 105.8,
+      "warm_ms": [
+       83.1,
+       77.2
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "dd2213a902c19fdf45495791ba4c9aa2b3a5312253a2f9d99391ee6c3a665696",
+      "blob_bytes": 344193,
+      "cold_ms": 75.7,
+      "warm_ms": [
+       73.6,
+       76.9
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_matmul_m197_k768_n192_f32.blob",
+     "sha256": "dd2213a902c19fdf45495791ba4c9aa2b3a5312253a2f9d99391ee6c3a665696",
+     "bytes": 344193
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 71.30208333333334,
+    "host_latency_us_median": 126.10000000000001,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      197,
+      192
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.0011416408840472236,
+      "max_bound": 0.012450707708500057,
+      "max_discrete": 0.0,
+      "median_bound": 0.0036438061471204958,
+      "max_abs_reference": 4.271740166528508,
+      "ratio": 0.524041761969212,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.0011420249938964844,
+      "max_bound": 0.012451596825555751,
+      "max_discrete": 0.0,
+      "median_bound": 0.0036465134068454975,
+      "max_abs_reference": 4.271739959716797,
+      "ratio": 0.5222434462330063,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.018545666676782837
+    }
+   ],
+   "reference_interpreter_s": 0.1,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.5
+  },
+  {
+   "name": "mb_elementwise_add_c64_h56_f32",
+   "group": "microbenchmarks",
+   "model_sha256": "17de4ac85e8f42d4b44faaa1c8fbb719f3e77af641b675534c0fcb8cbcaf0a3a",
+   "npu_ops": {
+    "npu.add": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_elementwise_add_c64_h56_f32",
+    "timestamp_utc": "2026-12-23T20:23:09+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_elementwise_add_c64_h56_f32.onnx",
+     "sha256": "17de4ac85e8f42d4b44faaa1c8fbb719f3e77af641b675534c0fcb8cbcaf0a3a"
+    },
+    "interface": {
+     "inputs": [
+      "input",
+      "other"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "19e563bf93f08c3775e60845bff41d345d10e15660e807b4e8e95c9508b580d8",
+     "ovir_mlir_sha256": "ebed7a9b8a768bd05e2ea4c8403ff84fe493098bad26a598224dd4da51219a68",
+     "xml_sha256": "da754157654f024d4a94af0a1ca5e8e6a225007c177c8d21660af06ec97ab614",
+     "bin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "bin_bytes": 0
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "087be122655bfa5a79622b3e964aa3da1819fd8110a20997b4e91c44d5fea06e",
+      "blob_bytes": 49288,
+      "cold_ms": 132.3,
+      "warm_ms": [
+       71.0,
+       68.3
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "087be122655bfa5a79622b3e964aa3da1819fd8110a20997b4e91c44d5fea06e",
+      "blob_bytes": 49288,
+      "cold_ms": 70.4,
+      "warm_ms": [
+       75.1,
+       67.9
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_elementwise_add_c64_h56_f32.blob",
+     "sha256": "087be122655bfa5a79622b3e964aa3da1819fd8110a20997b4e91c44d5fea06e",
+     "bytes": 49288
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 155.3125,
+    "host_latency_us_median": 668.5500000000001,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      64,
+      56,
+      56
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.002309083938598633,
+      "max_bound": 0.022944847128662522,
+      "max_discrete": 0.0,
+      "median_bound": 0.003493884926843079,
+      "max_abs_reference": 7.734019041061401,
+      "ratio": 0.4108413746930684,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.0023088455200195312,
+      "max_bound": 0.02294484717200186,
+      "max_discrete": 0.0,
+      "median_bound": 0.0034938849368514194,
+      "max_abs_reference": 7.7340192794799805,
+      "ratio": 0.4108413746919801,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.4185176767143566
+    }
+   ],
+   "reference_interpreter_s": 0.2,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.9
+  },
+  {
+   "name": "mb_elementwise_mul_c112_h14_channel_f32",
+   "group": "microbenchmarks",
+   "model_sha256": "a2a8d56898621c6efb4713c2b1e0311f72a526c3e674c214bcdf055651690ae7",
+   "npu_ops": {
+    "npu.mul": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_elementwise_mul_c112_h14_channel_f32",
+    "timestamp_utc": "2026-12-23T20:23:15+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_elementwise_mul_c112_h14_channel_f32.onnx",
+     "sha256": "a2a8d56898621c6efb4713c2b1e0311f72a526c3e674c214bcdf055651690ae7"
+    },
+    "interface": {
+     "inputs": [
+      "input",
+      "other"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "7d120de8642b1fcc089e1c2979ad868c3566bda9bb174361b24310b4fa74041b",
+     "ovir_mlir_sha256": "d5e110d8b33c292794c3b02bf21834e687c66479ec301f94c3c812e81920cb0e",
+     "xml_sha256": "216551006f0c1a020d311215a25b0a61747a5692ee8fcdf342cec58779fb180b",
+     "bin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "bin_bytes": 0
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "66db4659af287f068c25c85a3288c3e6860674319c267012c18be4e11e2c5709",
+      "blob_bytes": 65672,
+      "cold_ms": 107.3,
+      "warm_ms": [
+       78.2,
+       76.0
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "66db4659af287f068c25c85a3288c3e6860674319c267012c18be4e11e2c5709",
+      "blob_bytes": 65672,
+      "cold_ms": 80.3,
+      "warm_ms": [
+       77.6,
+       79.7
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_elementwise_mul_c112_h14_channel_f32.blob",
+     "sha256": "66db4659af287f068c25c85a3288c3e6860674319c267012c18be4e11e2c5709",
+     "bytes": 65672
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 57.916666666666664,
+    "host_latency_us_median": 227.20000000000002,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      112,
+      14,
+      14
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.004456420364817859,
+      "max_bound": 0.03345345462392509,
+      "max_discrete": 0.0,
+      "median_bound": 0.0014485949460548268,
+      "max_abs_reference": 8.23853625234733,
+      "ratio": 0.3666756805120619,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.004456520080566406,
+      "max_bound": 0.033453454694871994,
+      "max_discrete": 0.0,
+      "median_bound": 0.0014485949504964,
+      "max_abs_reference": 8.23853588104248,
+      "ratio": 0.36667783731739656,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.33929598202745676
+    }
+   ],
+   "reference_interpreter_s": 0.0,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.0
+  },
+  {
+   "name": "mb_pooling_max_c64_h112_k3s2_f32",
+   "group": "microbenchmarks",
+   "model_sha256": "d9da4ba17cfe1e85ca9553dba6991cef2128fd28d07b30fcb9e93488f6241c8d",
+   "npu_ops": {
+    "npu.max_pool2d": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_pooling_max_c64_h112_k3s2_f32",
+    "timestamp_utc": "2026-12-23T20:23:20+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_pooling_max_c64_h112_k3s2_f32.onnx",
+     "sha256": "d9da4ba17cfe1e85ca9553dba6991cef2128fd28d07b30fcb9e93488f6241c8d"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "4baba0345284756040265ff4b7a81f953a105c977e6651f5d5cefc4238d7e9bb",
+     "ovir_mlir_sha256": "f699b0f9e99f2ba5ffe897aee9c2af03baf8bbff5a673b62fe35f24a42fabfbd",
+     "xml_sha256": "1ac5a7ea373b7296d5d5f3619a4428dfe23fb6828f9677f26c98f42a1f98e187",
+     "bin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "bin_bytes": 0
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "642b63444d20b5592011292d033acd3dbca0cd9b0884df90e69e0062d95392f9",
+      "blob_bytes": 41089,
+      "cold_ms": 137.1,
+      "warm_ms": [
+       81.6,
+       76.1
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "642b63444d20b5592011292d033acd3dbca0cd9b0884df90e69e0062d95392f9",
+      "blob_bytes": 41089,
+      "cold_ms": 73.7,
+      "warm_ms": [
+       74.2,
+       84.4
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_pooling_max_c64_h112_k3s2_f32.blob",
+     "sha256": "642b63444d20b5592011292d033acd3dbca0cd9b0884df90e69e0062d95392f9",
+     "bytes": 41089
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 342.47395833333337,
+    "host_latency_us_median": 602.8000000000001,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      64,
+      56,
+      56
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.0019497871398925781,
+      "max_bound": 0.011773115900489671,
+      "max_discrete": 0.0,
+      "median_bound": 0.0031925229263206,
+      "max_abs_reference": 5.43187141418457,
+      "ratio": 0.36759690183354954,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.0019497871398925781,
+      "max_bound": 0.011773115900489671,
+      "max_discrete": 0.0,
+      "median_bound": 0.0031925229263206,
+      "max_abs_reference": 5.43187141418457,
+      "ratio": 0.36759690183354954,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.0
+    }
+   ],
+   "reference_interpreter_s": 0.6,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.8
+  },
+  {
+   "name": "mb_pooling_avg_c64_h56_k2s2_f32",
+   "group": "microbenchmarks",
+   "model_sha256": "f9aaa990f2321f3cfb954610f646ca4f6b82b5f5a2f517d135faec3686cbe424",
+   "npu_ops": {
+    "npu.avg_pool2d": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_pooling_avg_c64_h56_k2s2_f32",
+    "timestamp_utc": "2026-12-23T20:23:25+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_pooling_avg_c64_h56_k2s2_f32.onnx",
+     "sha256": "f9aaa990f2321f3cfb954610f646ca4f6b82b5f5a2f517d135faec3686cbe424"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "04ccc49ac078c1462af6d2f44e3cf59be9b158a7c0ba016794ad8adad28ae204",
+     "ovir_mlir_sha256": "9875c2b5520aba9b2b3d80eea79e8f4faca015a56edbf866d016115860633d3c",
+     "xml_sha256": "67cc344bd5128b2b135f8eedc6a86a91dcbdca76972c6448feb536a572e3d345",
+     "bin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "bin_bytes": 0
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "62a7209ac6312f21d4befd8fafb93a3358d4e7fbf37771eb17bad1e9a7a17b49",
+      "blob_bytes": 41089,
+      "cold_ms": 99.4,
+      "warm_ms": [
+       74.3,
+       78.8
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "62a7209ac6312f21d4befd8fafb93a3358d4e7fbf37771eb17bad1e9a7a17b49",
+      "blob_bytes": 41089,
+      "cold_ms": 70.2,
+      "warm_ms": [
+       70.3,
+       73.3
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_pooling_avg_c64_h56_k2s2_f32.blob",
+     "sha256": "62a7209ac6312f21d4befd8fafb93a3358d4e7fbf37771eb17bad1e9a7a17b49",
+     "bytes": 41089
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 156.06770833333334,
+    "host_latency_us_median": 646.3000000000001,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      64,
+      28,
+      28
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.000595947727560997,
+      "max_bound": 0.01689937058359159,
+      "max_discrete": 0.0,
+      "median_bound": 0.004376529319528463,
+      "max_abs_reference": 2.271819084882736,
+      "ratio": 0.11581981372080058,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.0005959272384643555,
+      "max_bound": 0.016899370664090717,
+      "max_discrete": 0.0,
+      "median_bound": 0.004376529352963945,
+      "max_abs_reference": 2.2718191146850586,
+      "ratio": 0.11582316820391314,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.18937910426129423
+    }
+   ],
+   "reference_interpreter_s": 0.1,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.7
+  },
+  {
+   "name": "mb_conv_c64_h56_k3_f16",
+   "group": "microbenchmarks",
+   "model_sha256": "2126a5760e34e6bc5fac2174d977d9dd32d4fc3a9cc3d2597efd3c3c33542594",
+   "npu_ops": {
+    "npu.constant": 2,
+    "npu.conv2d": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_conv_c64_h56_k3_f16",
+    "timestamp_utc": "2026-12-23T20:23:31+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_conv_c64_h56_k3_f16.onnx",
+     "sha256": "2126a5760e34e6bc5fac2174d977d9dd32d4fc3a9cc3d2597efd3c3c33542594"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "bab8e28bd0d9024f23c4ce146e3e45fd8eb136c769392e6928103405b38b6584",
+     "ovir_mlir_sha256": "52773c7f38d66c3637ca45333a5c206c5dc7ffa1d6ffd9688df8fdc8870fe66d",
+     "xml_sha256": "e637f020cd7fa08f18fbdc7e3d82299afa30ffe634779619313143984f93043c",
+     "bin_sha256": "b575f2ac257e0a586d335a5a2b6b0087b3e12cab9a8ef2520e10a0b69929e000",
+     "bin_bytes": 73856
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+      "blob_bytes": 118913,
+      "cold_ms": 138.1,
+      "warm_ms": [
+       73.9,
+       74.0
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+      "blob_bytes": 118913,
+      "cold_ms": 73.7,
+      "warm_ms": [
+       86.1,
+       72.5
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_conv_c64_h56_k3_f16.blob",
+     "sha256": "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+     "bytes": 118913
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 150.10416666666669,
+    "host_latency_us_median": 430.3,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      64,
+      56,
+      56
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.0019567151430237573,
+      "max_bound": 0.033332556753649524,
+      "max_discrete": 0.0,
+      "median_bound": 0.0043444678261503195,
+      "max_abs_reference": 6.541498812992359,
+      "ratio": 0.18700937390776554,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.00390625,
+      "max_bound": 0.037302957078140145,
+      "max_discrete": 0.0,
+      "median_bound": 0.004888244756397797,
+      "max_abs_reference": 6.54296875,
+      "ratio": 0.2928365029199258,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.368221587829096
+    }
+   ],
+   "reference_interpreter_s": 0.4,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 6.0
+  },
+  {
+   "name": "mb_conv_c256_h14_k3_f16",
+   "group": "microbenchmarks",
+   "model_sha256": "770ddade8876bd973161400b36330c3b4f6974419a205f66ed39efc9b1211fa7",
+   "npu_ops": {
+    "npu.constant": 2,
+    "npu.conv2d": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_conv_c256_h14_k3_f16",
+    "timestamp_utc": "2026-12-23T20:23:37+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_conv_c256_h14_k3_f16.onnx",
+     "sha256": "770ddade8876bd973161400b36330c3b4f6974419a205f66ed39efc9b1211fa7"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "b1d58149099dce54373f55d8aaf1dbc8271312471733233823d9216f4bd1cf64",
+     "ovir_mlir_sha256": "3140c232c6a87367056db38a0b0fcc1721e1dbe616f932352251872679f4f325",
+     "xml_sha256": "8b4dae7de69eb8fa4d3dc99bc1380b1ac26c3a79d9d998a64359336b53bb1b4c",
+     "bin_sha256": "73c39ecdf845939377ddcfceaac8f7388b5c0acf5a86dc0f83817e0ad020f94b",
+     "bin_bytes": 1180160
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "da3b209293d7964db42e9f88ba737d514f7db63fa5467344427b72e01eb421a9",
+      "blob_bytes": 1249409,
+      "cold_ms": 112.8,
+      "warm_ms": [
+       86.4,
+       90.4
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "da3b209293d7964db42e9f88ba737d514f7db63fa5467344427b72e01eb421a9",
+      "blob_bytes": 1249409,
+      "cold_ms": 84.6,
+      "warm_ms": [
+       83.8,
+       86.3
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_conv_c256_h14_k3_f16.blob",
+     "sha256": "da3b209293d7964db42e9f88ba737d514f7db63fa5467344427b72e01eb421a9",
+     "bytes": 1249409
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 111.875,
+    "host_latency_us_median": 210.5,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      256,
+      14,
+      14
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.001954469158590655,
+      "max_bound": 0.030795327117623218,
+      "max_discrete": 0.0,
+      "median_bound": 0.004528888605610076,
+      "max_abs_reference": 6.2310534984605965,
+      "ratio": 0.13117418675567455,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.00390625,
+      "max_bound": 0.03460119497561806,
+      "max_discrete": 0.0,
+      "median_bound": 0.005180611497265535,
+      "max_abs_reference": 6.23046875,
+      "ratio": 0.20963851306940945,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.24416111004066204
+    }
+   ],
+   "reference_interpreter_s": 0.1,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.4
+  },
+  {
+   "name": "mb_conv_c24_h56_k1_f16",
+   "group": "microbenchmarks",
+   "model_sha256": "c37e3a1351d321ea15dcb9341de91a99a8c63c7d442f5e02da0ad90fbd865a30",
+   "npu_ops": {
+    "npu.constant": 2,
+    "npu.conv2d": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_conv_c24_h56_k1_f16",
+    "timestamp_utc": "2026-12-23T20:23:43+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_conv_c24_h56_k1_f16.onnx",
+     "sha256": "c37e3a1351d321ea15dcb9341de91a99a8c63c7d442f5e02da0ad90fbd865a30"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "3f794d65bd024720969e61a67d5033f206b2a24c8f58b77269ab9a29e1c7f0be",
+     "ovir_mlir_sha256": "8fc06f631e6720540871e3e1c31ae9cebdab2420993dcd44cfc6e6bfb564c4f9",
+     "xml_sha256": "0ada4955910b9ce599c0ea3f0f3b5904d3219c081a097b9357337ee4fcf8a615",
+     "bin_sha256": "3c7bec0b7ed0bc35e7eb48e8d642f5f0499bd1937fa88d54f6e1f90f53d191e9",
+     "bin_bytes": 7200
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "791a448fe14e0c8becd1e7439ec93ea4ee706483008876ece3ba12bd1353f3fc",
+      "blob_bytes": 65665,
+      "cold_ms": 111.2,
+      "warm_ms": [
+       82.9,
+       83.9
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "791a448fe14e0c8becd1e7439ec93ea4ee706483008876ece3ba12bd1353f3fc",
+      "blob_bytes": 65665,
+      "cold_ms": 86.1,
+      "warm_ms": [
+       89.3,
+       88.4
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_conv_c24_h56_k1_f16.blob",
+     "sha256": "791a448fe14e0c8becd1e7439ec93ea4ee706483008876ece3ba12bd1353f3fc",
+     "bytes": 65665
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 149.453125,
+    "host_latency_us_median": 342.5,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      144,
+      56,
+      56
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.0019528248813003302,
+      "max_bound": 0.03999789187524723,
+      "max_discrete": 0.0,
+      "median_bound": 0.0040493373881923716,
+      "max_abs_reference": 8.820118747651577,
+      "ratio": 0.23278973928945923,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.00390625,
+      "max_bound": 0.044721942847309466,
+      "max_discrete": 0.0,
+      "median_bound": 0.004528548855232977,
+      "max_abs_reference": 8.8203125,
+      "ratio": 0.25877391947106193,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.4645233752070708
+    }
+   ],
+   "reference_interpreter_s": 0.4,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 6.3
+  },
+  {
+   "name": "mb_depthwise_c144_h56_s1_f16",
+   "group": "microbenchmarks",
+   "model_sha256": "a14509a43cb830c9be58c5b882fe63a4c7b065e366dc43bc90d646d60476b75e",
+   "npu_ops": {
+    "npu.constant": 2,
+    "npu.conv2d": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_depthwise_c144_h56_s1_f16",
+    "timestamp_utc": "2026-12-23T20:23:49+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_depthwise_c144_h56_s1_f16.onnx",
+     "sha256": "a14509a43cb830c9be58c5b882fe63a4c7b065e366dc43bc90d646d60476b75e"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "8c04dabd66acfadc90260df5a0e2753361b6b69be8a7d1e78f6e7b85058dd891",
+     "ovir_mlir_sha256": "9c57d6adafcb7fbb2c454a876d4a4575ae90e30b91f0f70687b7e851c9134057",
+     "xml_sha256": "b4b3bd93c9ebb497d201e7c290fd1640d8a0dc417a5e1605acf5fbe3d4627552",
+     "bin_sha256": "e12d7c7f682c0a08edd6cbcbad925f71d3495b2b1ae59b45d1370a0e3a92d7ad",
+     "bin_bytes": 2880
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "01b0d74299c9435917e7ac349358c102bce574f1c4b015f3197f38495f124ee7",
+      "blob_bytes": 53377,
+      "cold_ms": 108.7,
+      "warm_ms": [
+       75.2,
+       76.6
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "01b0d74299c9435917e7ac349358c102bce574f1c4b015f3197f38495f124ee7",
+      "blob_bytes": 53377,
+      "cold_ms": 78.1,
+      "warm_ms": [
+       77.4,
+       81.9
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_depthwise_c144_h56_s1_f16.blob",
+     "sha256": "01b0d74299c9435917e7ac349358c102bce574f1c4b015f3197f38495f124ee7",
+     "bytes": 53377
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 221.14583333333331,
+    "host_latency_us_median": 846.75,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      144,
+      56,
+      56
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.001953268889337778,
+      "max_bound": 0.04598491468654779,
+      "max_discrete": 0.0,
+      "median_bound": 0.003916514475847746,
+      "max_abs_reference": 9.615825252607465,
+      "ratio": 0.1821769534514358,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.00390625,
+      "max_bound": 0.05141469808129003,
+      "max_discrete": 0.0,
+      "median_bound": 0.004379182398291077,
+      "max_abs_reference": 9.6171875,
+      "ratio": 0.23901962187131248,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.36427098045175427
+    }
+   ],
+   "reference_interpreter_s": 0.6,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 6.1
+  },
+  {
+   "name": "mb_depthwise_c144_h56_s2_f16",
+   "group": "microbenchmarks",
+   "model_sha256": "f855a4f09bee2eb5d657df640f3e45bde4a355bd0f5045c23be4e37d9c04cd81",
+   "npu_ops": {
+    "npu.constant": 2,
+    "npu.conv2d": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_depthwise_c144_h56_s2_f16",
+    "timestamp_utc": "2026-12-23T20:23:55+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_depthwise_c144_h56_s2_f16.onnx",
+     "sha256": "f855a4f09bee2eb5d657df640f3e45bde4a355bd0f5045c23be4e37d9c04cd81"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "2f37e68656f615713f0ee337b194a27c5b9f056b96907057d25c70920bf9796a",
+     "ovir_mlir_sha256": "f5781836dfdfcea94fccb67a70c3064d21ceb08149bca7ec192430d19d93aec3",
+     "xml_sha256": "fda187df307ff0003ef2d77420189f2fdf3841f1a1d7951bbadf7ff9fee3c4c9",
+     "bin_sha256": "07ea28abae63ee1d4fe780cb7b0721ae30378a4b287ce9bf463d577ef47455b3",
+     "bin_bytes": 2880
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "4438be3e55054b305ed533b09b52d183758cb900b1a685b9c8d19ce443b10a7f",
+      "blob_bytes": 53377,
+      "cold_ms": 131.0,
+      "warm_ms": [
+       75.2,
+       82.1
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "4438be3e55054b305ed533b09b52d183758cb900b1a685b9c8d19ce443b10a7f",
+      "blob_bytes": 53377,
+      "cold_ms": 79.0,
+      "warm_ms": [
+       78.6,
+       80.9
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_depthwise_c144_h56_s2_f16.blob",
+     "sha256": "4438be3e55054b305ed533b09b52d183758cb900b1a685b9c8d19ce443b10a7f",
+     "bytes": 53377
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 150.078125,
+    "host_latency_us_median": 393.8,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      144,
+      28,
+      28
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.0019522607326507568,
+      "max_bound": 0.043684196968507547,
+      "max_discrete": 0.0,
+      "median_bound": 0.0038509339481153254,
+      "max_abs_reference": 8.382416630163789,
+      "ratio": 0.164527452906055,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.0009765625,
+      "max_bound": 0.048842440962155766,
+      "max_discrete": 0.0,
+      "median_bound": 0.004306112980718606,
+      "max_abs_reference": 8.3828125,
+      "ratio": 0.20156979681094533,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.3288192695239441
+    }
+   ],
+   "reference_interpreter_s": 0.2,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.4
+  },
+  {
+   "name": "mb_matmul_m197_k192_n576_f16",
+   "group": "microbenchmarks",
+   "model_sha256": "5acb7243332b73f77359da238a602314d3fa4697b5251213cafe69411974c35f",
+   "npu_ops": {
+    "npu.constant": 1,
+    "npu.matmul": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_matmul_m197_k192_n576_f16",
+    "timestamp_utc": "2026-12-23T20:24:00+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_matmul_m197_k192_n576_f16.onnx",
+     "sha256": "5acb7243332b73f77359da238a602314d3fa4697b5251213cafe69411974c35f"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "75452c8b1e6546e4a28c13dd8809947ed5f3e4948ef3dd1c9d6ec0e714aa378e",
+     "ovir_mlir_sha256": "cab18480ab821ace934aa0810c14b402cf80edfb82317ee505a871f2861904e3",
+     "xml_sha256": "b9a49ed84a592f0e7aab66c315241bcebcde57d1e2ead4ecb1da4415e89e190e",
+     "bin_sha256": "18a7fdde1f2d695f1aebec8cc8264d99462db0ef398852bb3c386f888bb8d52f",
+     "bin_bytes": 221184
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "63da31a06d218a0586a89223d3cdbfa9d706af06276817e0b51255efb780c90f",
+      "blob_bytes": 270465,
+      "cold_ms": 104.2,
+      "warm_ms": [
+       76.9,
+       78.8
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "63da31a06d218a0586a89223d3cdbfa9d706af06276817e0b51255efb780c90f",
+      "blob_bytes": 270465,
+      "cold_ms": 72.9,
+      "warm_ms": [
+       73.8,
+       71.1
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_matmul_m197_k192_n576_f16.blob",
+     "sha256": "63da31a06d218a0586a89223d3cdbfa9d706af06276817e0b51255efb780c90f",
+     "bytes": 270465
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 61.067708333333336,
+    "host_latency_us_median": 157.6,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      197,
+      576
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.00191270443610847,
+      "max_bound": 0.012089689807966765,
+      "max_discrete": 0.0,
+      "median_bound": 0.001540326127749569,
+      "max_abs_reference": 5.222202831711911,
+      "ratio": 0.3354536228586163,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.001953125,
+      "max_bound": 0.01709740329131038,
+      "max_discrete": 0.0,
+      "median_bound": 0.002178350100341073,
+      "max_abs_reference": 5.22265625,
+      "ratio": 0.38384385429604195,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.3354536228586163
+    }
+   ],
+   "reference_interpreter_s": 0.2,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.2
+  },
+  {
+   "name": "mb_matmul_m197_k768_n192_f16",
+   "group": "microbenchmarks",
+   "model_sha256": "2b6af507901660d0c7f78efd2002b6457995a12582c579547c945ba0270a3d27",
+   "npu_ops": {
+    "npu.constant": 1,
+    "npu.matmul": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_matmul_m197_k768_n192_f16",
+    "timestamp_utc": "2026-12-23T20:24:06+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_matmul_m197_k768_n192_f16.onnx",
+     "sha256": "2b6af507901660d0c7f78efd2002b6457995a12582c579547c945ba0270a3d27"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "6cdaa5d115eca0d60338afa8b4696ba000983ba76c685bb911d924a1e16b4f03",
+     "ovir_mlir_sha256": "a5c3fa1b1083ccd05bc9ec30cd366148ab0bda8cdd6681865d83ea72c6c5cb68",
+     "xml_sha256": "e4de1eadc116d8e96e00221bb0b72040a62d0624e8ac13c3e2bbb6bbd8ad6c98",
+     "bin_sha256": "c54bd92ce59092b48dea32565cb4524de2e62ad0f1dc9362ad54d2b0d84b19d9",
+     "bin_bytes": 294912
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "3eedf4b982d3fe99e4cb0805ff1d9b6eae8dcd1250b96291e6197b540b0c6276",
+      "blob_bytes": 344193,
+      "cold_ms": 106.4,
+      "warm_ms": [
+       73.9,
+       76.5
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "3eedf4b982d3fe99e4cb0805ff1d9b6eae8dcd1250b96291e6197b540b0c6276",
+      "blob_bytes": 344193,
+      "cold_ms": 73.3,
+      "warm_ms": [
+       76.7,
+       78.7
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_matmul_m197_k768_n192_f16.blob",
+     "sha256": "3eedf4b982d3fe99e4cb0805ff1d9b6eae8dcd1250b96291e6197b540b0c6276",
+     "bytes": 344193
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 64.27083333333333,
+    "host_latency_us_median": 119.2,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      197,
+      192
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.0009782962770259473,
+      "max_bound": 0.01059447643776843,
+      "max_discrete": 0.0,
+      "median_bound": 0.0016314485248066514,
+      "max_abs_reference": 4.211242763092741,
+      "ratio": 0.3309767362679738,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.001953125,
+      "max_bound": 0.014982852264534309,
+      "max_discrete": 0.0,
+      "median_bound": 0.0023072166300951453,
+      "max_abs_reference": 4.2109375,
+      "ratio": 0.3854615630672135,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.3309767362679738
+    }
+   ],
+   "reference_interpreter_s": 0.1,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.5
+  },
+  {
+   "name": "mb_elementwise_add_c64_h56_f16",
+   "group": "microbenchmarks",
+   "model_sha256": "7d5c6e28f30cc6b18c49ea7d4cb6d1e3215fcb7255e3f2247fa10d8d8a62e864",
+   "npu_ops": {
+    "npu.add": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_elementwise_add_c64_h56_f16",
+    "timestamp_utc": "2026-12-23T20:24:11+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_elementwise_add_c64_h56_f16.onnx",
+     "sha256": "7d5c6e28f30cc6b18c49ea7d4cb6d1e3215fcb7255e3f2247fa10d8d8a62e864"
+    },
+    "interface": {
+     "inputs": [
+      "input",
+      "other"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "de763ea1d1b07f4fcbe653f02f96e2316e35439892cb57279ee121bf6ae6b70d",
+     "ovir_mlir_sha256": "efce66fa5512db82087945b6150b50a333dcc4e744b84b3426ab0fc43114b2f7",
+     "xml_sha256": "6a85943df87f7452a111d901f93c713da57272401c37ffa434ed6c6c0c345fa1",
+     "bin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "bin_bytes": 0
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "615e2de6698406b3f8f5aa2b4d89c0a6155d3c8c369ba2504082a1bf559f8e94",
+      "blob_bytes": 49288,
+      "cold_ms": 94.9,
+      "warm_ms": [
+       73.1,
+       67.4
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "615e2de6698406b3f8f5aa2b4d89c0a6155d3c8c369ba2504082a1bf559f8e94",
+      "blob_bytes": 49288,
+      "cold_ms": 67.1,
+      "warm_ms": [
+       67.0,
+       65.4
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_elementwise_add_c64_h56_f16.blob",
+     "sha256": "615e2de6698406b3f8f5aa2b4d89c0a6155d3c8c369ba2504082a1bf559f8e94",
+     "bytes": 49288
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 100.859375,
+    "host_latency_us_median": 347.1,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      64,
+      56,
+      56
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.001953125,
+      "max_bound": 0.015009942051205224,
+      "max_discrete": 0.0,
+      "median_bound": 0.0021203665443264,
+      "max_abs_reference": 7.736328125,
+      "ratio": 0.4183883757730836,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.0,
+      "max_bound": 0.021227263619248662,
+      "max_discrete": 0.0,
+      "median_bound": 0.002998651124188567,
+      "max_abs_reference": 7.734375,
+      "ratio": 0.0,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.4183883757730836
+    }
+   ],
+   "reference_interpreter_s": 0.2,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.4
+  },
+  {
+   "name": "mb_elementwise_mul_c112_h14_channel_f16",
+   "group": "microbenchmarks",
+   "model_sha256": "948d15dd295684cb46bc7a23fb8eed18c7fa79e3da61b99c1f006421432e23e3",
+   "npu_ops": {
+    "npu.mul": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_elementwise_mul_c112_h14_channel_f16",
+    "timestamp_utc": "2026-12-23T20:24:16+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_elementwise_mul_c112_h14_channel_f16.onnx",
+     "sha256": "948d15dd295684cb46bc7a23fb8eed18c7fa79e3da61b99c1f006421432e23e3"
+    },
+    "interface": {
+     "inputs": [
+      "input",
+      "other"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "48e1429871a55301a43e50ef6e98d376ddaa8abbb89b9557c8052e8f7ea17d19",
+     "ovir_mlir_sha256": "3bd29e0d710a44c2a48ff295bfa5217d3c38bac656776cbab0707ec85d1efcc7",
+     "xml_sha256": "9cee206b33f988beb16f1dc11cf87c6c42ad783a3a36f94a79d5423dcd9d52e2",
+     "bin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "bin_bytes": 0
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "179af06b1a32d8b0b2733a6ae71880fb27b039ec78f2fd92c105a700dd8c586e",
+      "blob_bytes": 65672,
+      "cold_ms": 106.3,
+      "warm_ms": [
+       77.2,
+       74.8
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "179af06b1a32d8b0b2733a6ae71880fb27b039ec78f2fd92c105a700dd8c586e",
+      "blob_bytes": 65672,
+      "cold_ms": 75.4,
+      "warm_ms": [
+       76.8,
+       82.1
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_elementwise_mul_c112_h14_channel_f16.blob",
+     "sha256": "179af06b1a32d8b0b2733a6ae71880fb27b039ec78f2fd92c105a700dd8c586e",
+     "bytes": 65672
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 56.71875,
+    "host_latency_us_median": 126.65,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      112,
+      14,
+      14
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.00213623046875,
+      "max_bound": 0.021096259842722617,
+      "max_discrete": 0.0,
+      "median_bound": 0.0008529510919043646,
+      "max_abs_reference": 8.24005126953125,
+      "ratio": 0.32719914701640224,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.0,
+      "max_bound": 0.02983461678492522,
+      "max_discrete": 0.0,
+      "median_bound": 0.0012062550022120927,
+      "max_abs_reference": 8.2421875,
+      "ratio": 0.0,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.32719914701640224
+    }
+   ],
+   "reference_interpreter_s": 0.0,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 4.9
+  },
+  {
+   "name": "mb_pooling_max_c64_h112_k3s2_f16",
+   "group": "microbenchmarks",
+   "model_sha256": "890792456490f47e34024503d2dab0791abc32a942abeacb4ff06233f54bcb2b",
+   "npu_ops": {
+    "npu.max_pool2d": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_pooling_max_c64_h112_k3s2_f16",
+    "timestamp_utc": "2026-12-23T20:24:21+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_pooling_max_c64_h112_k3s2_f16.onnx",
+     "sha256": "890792456490f47e34024503d2dab0791abc32a942abeacb4ff06233f54bcb2b"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "64f0c8972761c21ffbfd4aaadc26254b8d6bf73af48e68214d8dc8be222b4c56",
+     "ovir_mlir_sha256": "81f34263ecfb13bc08288acdcb54568944022cc913fb13bf16212005b99231b5",
+     "xml_sha256": "77597b26f62509e779e27f3e0d82c2862476bf73826fc842d7dc7cb216d7354a",
+     "bin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "bin_bytes": 0
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "faa5f8d464fa212a7884b035cf5b8bf218aedf7e77eeb219fb2a666794473cbf",
+      "blob_bytes": 41089,
+      "cold_ms": 105.1,
+      "warm_ms": [
+       76.7,
+       76.8
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "faa5f8d464fa212a7884b035cf5b8bf218aedf7e77eeb219fb2a666794473cbf",
+      "blob_bytes": 41089,
+      "cold_ms": 75.7,
+      "warm_ms": [
+       72.1,
+       75.4
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_pooling_max_c64_h112_k3s2_f16.blob",
+     "sha256": "faa5f8d464fa212a7884b035cf5b8bf218aedf7e77eeb219fb2a666794473cbf",
+     "bytes": 41089
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 166.35416666666669,
+    "host_latency_us_median": 486.75,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      64,
+      56,
+      56
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.0,
+      "max_bound": 0.0,
+      "max_discrete": 0.0,
+      "median_bound": 0.0,
+      "max_abs_reference": 5.43359375,
+      "ratio": 0.0,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.0,
+      "max_bound": 0.0,
+      "max_discrete": 0.0,
+      "median_bound": 0.0,
+      "max_abs_reference": 5.43359375,
+      "ratio": 0.0,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.0
+    }
+   ],
+   "reference_interpreter_s": 0.5,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.4
+  },
+  {
+   "name": "mb_pooling_avg_c64_h56_k2s2_f16",
+   "group": "microbenchmarks",
+   "model_sha256": "42ddb8cfe8b08bd27712f6eb91435a1d4d6935acc2643898793dff5aa6992f8f",
+   "npu_ops": {
+    "npu.avg_pool2d": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_pooling_avg_c64_h56_k2s2_f16",
+    "timestamp_utc": "2026-12-23T20:24:26+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_pooling_avg_c64_h56_k2s2_f16.onnx",
+     "sha256": "42ddb8cfe8b08bd27712f6eb91435a1d4d6935acc2643898793dff5aa6992f8f"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "bdd3dc6168afdc7391c75b72cbb49bc96e8b323f45b91d593ca692633c1823e4",
+     "ovir_mlir_sha256": "b89c871dcb8fde4b7014bacbbf4ea843c59cb0e7cb9990d7b00408201d670660",
+     "xml_sha256": "3de12dfdfb3025d2498637164ce5284921ce4a38b7534bd576000ba277c8e8a3",
+     "bin_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+     "bin_bytes": 0
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "e93d625b698628ce2d07e5120ad1cd7a96ded7e063f22bd294bf4f61a7a5745a",
+      "blob_bytes": 41089,
+      "cold_ms": 133.9,
+      "warm_ms": [
+       70.2,
+       69.5
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "e93d625b698628ce2d07e5120ad1cd7a96ded7e063f22bd294bf4f61a7a5745a",
+      "blob_bytes": 41089,
+      "cold_ms": 70.6,
+      "warm_ms": [
+       68.5,
+       67.3
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_pooling_avg_c64_h56_k2s2_f16.blob",
+     "sha256": "e93d625b698628ce2d07e5120ad1cd7a96ded7e063f22bd294bf4f61a7a5745a",
+     "bytes": 41089
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 94.375,
+    "host_latency_us_median": 356.25,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      64,
+      28,
+      28
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.000732421875,
+      "max_bound": 0.015891982614549188,
+      "max_discrete": 0.0,
+      "median_bound": 0.004259003912356422,
+      "max_abs_reference": 2.271728515625,
+      "ratio": 0.11071926580430454,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.0,
+      "max_bound": 0.022474657346492902,
+      "max_discrete": 0.0,
+      "median_bound": 0.006023141095054524,
+      "max_abs_reference": 2.271484375,
+      "ratio": 0.0,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.11071926580430454
+    }
+   ],
+   "reference_interpreter_s": 0.1,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 4.3
+  },
+  {
+   "name": "mb_qdq_conv_per_tensor_i8",
+   "group": "microbenchmarks",
+   "model_sha256": "8ffe9791c11e2334e0afa5338576130d4c8cdf9b08de2ec6ac279e693e5b423d",
+   "npu_ops": {
+    "npu.constant": 2,
+    "npu.conv2d": 1,
+    "npu.dequantize": 3,
+    "npu.quantize": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_qdq_conv_per_tensor_i8",
+    "timestamp_utc": "2026-12-23T20:24:32+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_qdq_conv_per_tensor_i8.onnx",
+     "sha256": "8ffe9791c11e2334e0afa5338576130d4c8cdf9b08de2ec6ac279e693e5b423d"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "f68c49a5bde6fe5bd0686511127df7a4e57d8b731b8658002cd8e2fb2f67ca47",
+     "ovir_mlir_sha256": "d067bc9a0fa8f88440c2a8140e273c73c4f41480f538f26125fca733c0fd1bbb",
+     "xml_sha256": "1fb925cfdb0146de2c4501266c347974b2d02a78d8aa1285c299d7ef42d0eb47",
+     "bin_sha256": "a428433a12bf9dd60fb67ff1211a3cb7b1b50263fbc906971ae1731a6e2c4e72",
+     "bin_bytes": 18566
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "378e7c5582ed81f839226ef88eb5314c8cd56af96238e619a3527d329f3289a5",
+      "blob_bytes": 61569,
+      "cold_ms": 103.9,
+      "warm_ms": [
+       78.9,
+       86.0
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "378e7c5582ed81f839226ef88eb5314c8cd56af96238e619a3527d329f3289a5",
+      "blob_bytes": 61569,
+      "cold_ms": 82.6,
+      "warm_ms": [
+       82.9,
+       76.1
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_qdq_conv_per_tensor_i8.blob",
+     "sha256": "378e7c5582ed81f839226ef88eb5314c8cd56af96238e619a3527d329f3289a5",
+     "bytes": 61569
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 57.99479166666667,
+    "host_latency_us_median": 144,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      64,
+      28,
+      28
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.018762812985104016,
+      "max_bound": 0.1547806674896212,
+      "max_discrete": 0.14283306112066266,
+      "median_bound": 0.08462159768632962,
+      "max_abs_reference": 5.95098028033602,
+      "ratio": 0.19006704742453276,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.018762806430459023,
+      "max_bound": 0.15478088805803747,
+      "max_discrete": 0.14283306112066266,
+      "median_bound": 0.08462199386831067,
+      "max_abs_reference": 5.950979232788086,
+      "ratio": 0.19006545555419857,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.051904346301723324
+    }
+   ],
+   "reference_interpreter_s": 0.1,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 6.1
+  },
+  {
+   "name": "mb_qdq_matmul_per_tensor_i8",
+   "group": "microbenchmarks",
+   "model_sha256": "12161703940bbcde2f0f2c880433bc97368a39a58c16d133fa1cb666c8d5de6a",
+   "npu_ops": {
+    "npu.constant": 1,
+    "npu.dequantize": 2,
+    "npu.matmul": 1,
+    "npu.quantize": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_qdq_matmul_per_tensor_i8",
+    "timestamp_utc": "2026-12-23T20:24:37+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_qdq_matmul_per_tensor_i8.onnx",
+     "sha256": "12161703940bbcde2f0f2c880433bc97368a39a58c16d133fa1cb666c8d5de6a"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "a189e1d35f5bc72726b1548b3ae912da571a1310327214f4c0663a9638789bc9",
+     "ovir_mlir_sha256": "5bfca9a30bc53ecd679a7d4be1b52a3e55a692c28ff1b1e124d8ef7b64643698",
+     "xml_sha256": "906f2e80d2f10c7e1fa50e56fb337a067c3660091bec031e70a94a25463b53d4",
+     "bin_sha256": "f33c2f975a7194e82dc40727fa9312fcc9d2b2cb6c498184e59ff771a5160651",
+     "bin_bytes": 147462
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "8ef221c7a63446fa216559d1adac6bb5f4081682caf9b657402149df6a5ee5ec",
+      "blob_bytes": 204929,
+      "cold_ms": 116.3,
+      "warm_ms": [
+       89.9,
+       86.0
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "8ef221c7a63446fa216559d1adac6bb5f4081682caf9b657402149df6a5ee5ec",
+      "blob_bytes": 204929,
+      "cold_ms": 86.5,
+      "warm_ms": [
+       90.2,
+       93.7
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_qdq_matmul_per_tensor_i8.blob",
+     "sha256": "8ef221c7a63446fa216559d1adac6bb5f4081682caf9b657402149df6a5ee5ec",
+     "bytes": 204929
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 95.59895833333334,
+    "host_latency_us_median": 250.35,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      197,
+      768
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.015717962584954392,
+      "max_bound": 0.10383407167755879,
+      "max_discrete": 0.09902658444907625,
+      "median_bound": 0.049391104164068986,
+      "max_abs_reference": 5.163081314646648,
+      "ratio": 0.3193631004329011,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.01571783423423767,
+      "max_bound": 0.10383416316837694,
+      "max_discrete": 0.09902658444907625,
+      "median_bound": 0.049391190683271385,
+      "max_abs_reference": 5.163083076477051,
+      "ratio": 0.3193600255291917,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.06699434317619686
+    }
+   ],
+   "reference_interpreter_s": 0.5,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.4
+  },
+  {
+   "name": "mb_qdq_conv_per_channel_i8",
+   "group": "microbenchmarks",
+   "model_sha256": "2c394d5159afae5d8248c888e6c1cbee5292469574f2f2c75537c7ea7fab4b3b",
+   "npu_ops": {
+    "npu.constant": 2,
+    "npu.conv2d": 1,
+    "npu.dequantize": 3,
+    "npu.quantize": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_qdq_conv_per_channel_i8",
+    "timestamp_utc": "2026-12-23T20:24:43+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_qdq_conv_per_channel_i8.onnx",
+     "sha256": "2c394d5159afae5d8248c888e6c1cbee5292469574f2f2c75537c7ea7fab4b3b"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "8b3a475aa216208b1264042823fee6b9d638d9d290e6abb46295e76ab42a9341",
+     "ovir_mlir_sha256": "ca8f5e4bdcba73426ebcfe4f89f8f0e53373284cc0235399f7ae563998e5ac7f",
+     "xml_sha256": "fd14b40c2a431bba8db6e5e8f6b9626241acc63039cefeff1dc59f957a45c341",
+     "bin_sha256": "7f45aba089edca4888212283b3d92246433ce1fba04a662b750690502ac4aebf",
+     "bin_bytes": 18692
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "f892605f3c6fe68b8da3e1c1978d86292a88ff812b3b9a5750388aa52cc34390",
+      "blob_bytes": 61569,
+      "cold_ms": 108.2,
+      "warm_ms": [
+       84.4,
+       77.4
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "f892605f3c6fe68b8da3e1c1978d86292a88ff812b3b9a5750388aa52cc34390",
+      "blob_bytes": 61569,
+      "cold_ms": 81.3,
+      "warm_ms": [
+       80.9,
+       82.7
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_qdq_conv_per_channel_i8.blob",
+     "sha256": "f892605f3c6fe68b8da3e1c1978d86292a88ff812b3b9a5750388aa52cc34390",
+     "bytes": 61569
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 67.47395833333334,
+    "host_latency_us_median": 129.1,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      64,
+      28,
+      28
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.020249245016246697,
+      "max_bound": 0.16714642221630735,
+      "max_discrete": 0.1517291444875754,
+      "median_bound": 0.08487856730158955,
+      "max_abs_reference": 7.038515562763737,
+      "ratio": 0.2340852209968158,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.02024918794631958,
+      "max_bound": 0.16714652062325075,
+      "max_discrete": 0.1517291444875754,
+      "median_bound": 0.08487896018072918,
+      "max_abs_reference": 7.038515090942383,
+      "ratio": 0.23408564613745314,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.06344058101974563
+    }
+   ],
+   "reference_interpreter_s": 0.1,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.3
+  },
+  {
+   "name": "mb_qdq_matmul_per_channel_i8",
+   "group": "microbenchmarks",
+   "model_sha256": "59375243bdf53205f4ef70f5635d8ed256a603da2c26f8c7bae70d2dc14543be",
+   "npu_ops": {
+    "npu.constant": 1,
+    "npu.dequantize": 2,
+    "npu.matmul": 1,
+    "npu.quantize": 1
+   },
+   "manifest": {
+    "schema": "npu-compile-manifest/1",
+    "name": "mb_qdq_matmul_per_channel_i8",
+    "timestamp_utc": "2026-12-23T20:24:48+00:00",
+    "git_sha": "8bf1a8b361f61ef98b4b872d4002d30c99fe69d7",
+    "git_dirty": false,
+    "pipeline": "-O0",
+    "model": {
+     "file": "mb_qdq_matmul_per_channel_i8.onnx",
+     "sha256": "59375243bdf53205f4ef70f5635d8ed256a603da2c26f8c7bae70d2dc14543be"
+    },
+    "interface": {
+     "inputs": [
+      "input"
+     ],
+     "outputs": [
+      "output"
+     ]
+    },
+    "ir": {
+     "npu_mlir_sha256": "1da88a9e1970db8cc24b9c7cef9cc64eee5dd9157f97fcf9f771f739292e9ba7",
+     "ovir_mlir_sha256": "52e371751cc6bac60f669930b79c149224707c01fdfd29e836a37fbb83283a0b",
+     "xml_sha256": "633d73af157c3afc9c44832eb8a4dde83e69262d8aabb30473598d92d2e971b5",
+     "bin_sha256": "90786d524e2edba977b1639ae51b229b08fd6881d86acc712d9526efa9434642",
+     "bin_bytes": 148996
+    },
+    "tools": [
+     {
+      "name": "npu-opt.exe",
+      "sha256": "ff2d78cdde01842ad3017faa5edc19c5256a0aab10e52616eba55af9638d93fb"
+     },
+     {
+      "name": "npu-translate.exe",
+      "sha256": "cf276d22579a99cba6785af92bfc090caa4907ad957ccc04389fe33f6e92d68d"
+     }
+    ],
+    "pins": {
+     "compiler_type": "PLUGIN",
+     "platform": "5010",
+     "inference_precision_hint": "f16",
+     "performance_hint": "LATENCY"
+    },
+    "environment": {
+     "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+     "onnx_version": "1.24.0",
+     "python": "3.12.10",
+     "os": "Windows-11-10.0.26300-SP0",
+     "npu_device_present": true,
+     "compiler_type": "PLUGIN",
+     "compiler_version": 524293,
+     "driver_version": 1004841,
+     "device_architecture": "5010",
+     "full_device_name": "Intel(R) AI Boost",
+     "compile_cache": {
+      "cache_dir": "",
+      "npu_bypass_umd_caching": false
+     }
+    },
+    "mode": "both",
+    "compiles": {
+     "offline": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY",
+       "NPU_PLATFORM": "5010"
+      },
+      "blob_sha256": "1b5a380495dd8c48123e3baa70f11b3c5774f15b4048b5c7ccc6e60cd45f3f7a",
+      "blob_bytes": 204929,
+      "cold_ms": 113.0,
+      "warm_ms": [
+       85.4,
+       84.8
+      ],
+      "deterministic": true
+     },
+     "device": {
+      "config": {
+       "NPU_COMPILER_TYPE": "PLUGIN",
+       "INFERENCE_PRECISION_HINT": "f16",
+       "PERFORMANCE_HINT": "LATENCY"
+      },
+      "blob_sha256": "1b5a380495dd8c48123e3baa70f11b3c5774f15b4048b5c7ccc6e60cd45f3f7a",
+      "blob_bytes": 204929,
+      "cold_ms": 85.8,
+      "warm_ms": [
+       84.7,
+       85.1
+      ],
+      "deterministic": true
+     }
+    },
+    "offline_equals_device": true,
+    "blob": {
+     "file": "mb_qdq_matmul_per_channel_i8.blob",
+     "sha256": "1b5a380495dd8c48123e3baa70f11b3c5774f15b4048b5c7ccc6e60cd45f3f7a",
+     "bytes": 204929
+    }
+   },
+   "npu_run": {
+    "warmup": 1,
+    "timed_runs": 20,
+    "device_us_median": 127.05729166666666,
+    "host_latency_us_median": 462.85,
+    "distinct_output_hash_sets": 1
+   },
+   "outputs": [
+    {
+     "name": "output",
+     "shape": [
+      1,
+      197,
+      768
+     ],
+     "vs_reference_interpreter": {
+      "max_abs_error": 0.017280494221940224,
+      "max_bound": 0.10803168164261386,
+      "max_discrete": 0.1030012759501578,
+      "median_bound": 0.049450549327369,
+      "max_abs_reference": 4.6243684816589194,
+      "ratio": 0.3417085971780671,
+      "passed": true
+     },
+     "vs_onnxruntime": {
+      "max_abs_error": 0.01728057861328125,
+      "max_bound": 0.10803192879594384,
+      "max_discrete": 0.1030012759501578,
+      "median_bound": 0.049450734364182375,
+      "max_abs_reference": 4.624368190765381,
+      "ratio": 0.34170435113725817,
+      "passed": true
+     },
+     "onnxruntime_vs_reference_ratio": 0.07128620854498166
+    }
+   ],
+   "reference_interpreter_s": 0.4,
+   "checks": {
+    "lowered": true,
+    "serialized_and_read": true,
+    "compiled": true,
+    "npu_run_equals_openvino_bitwise": true,
+    "npu_run_deterministic": true,
+    "within_tolerance_vs_reference": true,
+    "within_tolerance_vs_onnxruntime": true,
+    "offline_equals_device": true,
+    "compile_deterministic": true
+   },
+   "passed": true,
+   "wall_s": 5.8
+  }
+ ],
+ "passed": true
+}
