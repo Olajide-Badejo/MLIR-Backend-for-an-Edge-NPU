@@ -33,7 +33,7 @@ LLVM package and pushing the branch.
 | GoogleTest | **Verified.** The 4 cases of `NPURegistrationTests` run inside `check-npu` through `test/Unit`. |
 | Python bindings | **Verified.** `test/Bindings/import-mlir.py` imports `mlir.ir` from the LLVM tree's `python_packages/mlir_core` (the test checks the import path) and round trips a module. |
 | CI skeleton | Written. The `build-and-test` steps were replayed locally against the packaged LLVM (below) and pass. Not yet run on GitHub: nothing is pushed and the release does not exist. |
-| LLVM package for CI | **Built, not published.** `C:\dev\llvm-pkg\llvm-23.1.8-msvc-x64.zip`, 1,029,893,053 bytes (under the 2 GiB asset limit), sha256 `6e2c8c178c8ab0752ac57955a29ae5d0a38e4d58b4470e2e67806d71d33e3d03`. Prefix `C:\dev\llvm-install`, 3.7 GB. |
+| LLVM package for CI | **Built, not published.** `C:\dev\llvm-pkg\llvm-23.1.8-msvc-x64.zip`, 1,029,893,053 bytes (under the 2 GiB asset limit), sha256 `c2dea0fdde0385a33e7d1bef37e00522a3eb89370f5654646930f6f362768ced`, with the local profile path redacted from its manifest. Prefix `C:\dev\llvm-install`, 3.7 GB. |
 | CI replay against the package | **Verified.** Extracted to `C:\dev\llvm-ci`, sha256 checked, MSVC environment imported through vswhere as `ci.yml` does (which picks the Build Tools' own CMake 3.31.6 and Ninja 1.12.1), `build-ci` configured against `C:/dev/llvm-ci/lib/cmake/mlir` with the packaged relocatable `llvm-lit.py`: 7 discovered, 7 passed, 0 failed, 0 unsupported. |
 | The P0 ADRs, from 0015 | Done: 0015, 0016, 0017. |
 | Verify offline NPU compile | Verified on the laptop (blob identical to the on-device compile). The proof on a machine with no NPU is the CI `python` job. |
