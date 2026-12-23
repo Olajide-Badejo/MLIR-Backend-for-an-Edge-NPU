@@ -6915,3 +6915,77 @@ and the replay is clean, 7 of 7.
 `Python3_EXECUTABLE` given, so the `Python_` lookup found a 3.15 and nanobind
 built `cp315` modules) is recorded in `docs/BUILD.md`. This project now stops
 at configure if the two names point at different interpreters.
+
+## 2026-12-23 Phase v3 P1: the hardware walking skeleton
+
+**What P1 built.** `npu-run` executes an OpenVINO-compiled blob on the NPU
+through Level Zero, with the headers vendored and the loader loaded from
+System32 at run time (ADR 0018, ADR 0019). `npu-objdump` inventories a
+blob through `llvm::object` (ADR 0020). `scripts/oracle_run.py` and
+`scripts/profile_crosscheck.py` compare npu-run with OpenVINO on four
+reference models, and their results are committed under `experiments/p1/`.
+
+**The driver, as found.** Loader 1.29.0, Level Zero API 1.16,
+`ZE_extension_graph` 1.18 (all 31 table entries filled),
+`ZE_extension_profiling_data` 1.0 (all 7), `ZE_extension_driver_npu` 1.0,
+and seven more extensions listed in the manifest. The device is "Intel(R)
+AI Boost", 0x8086:0xB03E, 3 slices, a 19.2 MHz timestamp timer with 64
+valid bits and no kernel timestamps; its compiler reports 8.2, the plugin's
+8.5. Three surprises on the way, each now a comment where it bit:
+`graphFormatsSupported` is 2, not the bit the header suggests, so it is
+recorded rather than checked; `zeEventCreate` refuses
+`ZE_EVENT_SCOPE_FLAG_HOST` with an invalid enumeration error, so the scope
+flags are 0, as OpenVINO's are; and the extension table must be asked for
+at `min(driver, header)` version, as OpenVINO does.
+
+**A profile that never changed (D-0076).** The first distribution of 50
+profiled runs had min equal to max for every layer. The driver fills a
+profiling query on the first execution it is attached to and returns that
+record on every later read. OpenVINO shows the same from the outside: one
+request's profile is identical on every `infer`. npu-run now takes a fresh
+query per profiled run, outside the timed region, and the cross-check
+creates a fresh OpenVINO request per sample.
+
+**Bitwise, and deterministic.** All four models (conv, matmul, an
+elementwise chain that runs on the SHAVE cores, a small CNN) give outputs
+that are bit for bit OpenVINO's, over 50 runs per path in 5 processes, with
+one distinct output hash per path and two compiles giving the same blob.
+The correctness baseline is therefore equality per blob and driver, with no
+tolerance (ADR 0021). The gate's ability to fail was shown with
+`--inject-flip`: one flipped bit, max 1 ulp, exit 1.
+
+**SHAVE times are bimodal.** The profile cross-check agrees on every layer's
+name, order, type and execution unit, and DPU and DMA layer times agree to
+about 1 us. SHAVE layers do not: OpenVINO's medians are about 21 to 48 us
+where npu-run's are 6 to 9 us, and so does the one DPU layer that runs
+after a SHAVE layer (eltwise's `Subtract_66`), which suggests a layer's
+duration includes waiting for its predecessor. Looking at npu-run's per run samples explained it.
+A SHAVE layer takes either about 6 us or about 28 to 40 us, and which mode a
+run lands in depends on what ran before: with no warmup most of 15 runs were
+slow, with one warmup most were fast. OpenVINO profiles the first inference
+of each fresh request, so it samples the slow mode. Neither tool is wrong;
+the report keeps every sample of both and says so in its notes, and the
+verdict is on names, types and units, not on SHAVE medians. Why the SHAVE
+cores have two speeds is not known from public information; a later phase
+that models SHAVE cost has to measure it rather than assume a single number.
+
+**The fuzz test found a real abort (D-0077).** The 400 case default passed;
+a 5000 case campaign hit a bit flip in the section name table that made
+`llvm::json` assert on invalid UTF-8. Every offset and size had been bounds
+checked, but names were trusted as text. They are now escaped as they are
+read; 5000 cases on each blob pass.
+
+**The offline compile is the device compile.** `probe_npu.py --offline`
+(`NPU_PLATFORM=5010`, plugin compiler) produces exactly the blob that the
+on-device compile of the same model does (SHA-256 `ce74c15b...`), which is
+also the committed lit fixture. CI's offline blob is therefore the real
+thing, for this compiler version.
+
+**Descriptor counts without decoding.** Every task section of a family was
+a whole multiple of one stride across the eight reference blobs (DPU
+invariant 352 bytes, variant 224, DMA 224, SHAVE invocation 96, range 40,
+barrier 24). npu-objdump divides by these, labels the result inferred, and
+refuses to guess on another platform or an uneven size.
+
+**No hang.** No device wait timed out and the watchdog never fired in P1,
+so `docs/BUILD.md` has no recovery procedure yet.

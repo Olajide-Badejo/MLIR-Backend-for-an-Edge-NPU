@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+#
+# The text inventory of the committed probe convolution blob
+# (Inputs/README.md has its provenance). Three tiles, each with two DPU
+# invariants and two variants; the CMX allocations at offset 0 that are far
+# larger than the file (D-0073) are reported as allocations, not refused.
+
+RUN: npu-objdump %S/Inputs/probe_conv.blob | FileCheck %s
+RUN: npu-objdump --sections %S/Inputs/probe_conv.blob | FileCheck %s --check-prefix=SECTIONS
+
+CHECK: probe_conv.blob
+CHECK-NEXT: ELF64 little endian, type 1, machine 0, version 0, flags 0x0, 44 sections, 45185 bytes
+CHECK-NEXT: compatibility: compiler=8.5;npu=5010;t=3;elf=2.0.0;mi=11.13.0
+CHECK-NEXT: metadata: MetadataSection, 19952 bytes
+
+CHECK:      sections by kind:
+CHECK:        buffer.cmx                3 sections          0 B in file     405760 B allocated
+CHECK:        cmx.metadata              1 sections          0 B in file      51200 B allocated
+CHECK:        task.dma                  4 sections       4256 B in file          0 B allocated
+CHECK-NEXT:   task.dpu.invariant        3 sections       2112 B in file          0 B allocated
+CHECK-NEXT:   task.dpu.variant          3 sections       1344 B in file          0 B allocated
+
+CHECK:      tasks per tile (counts inferred from section sizes):
+CHECK-NEXT:   tile   dpu_invariant      dpu_variant        dma                shave_invocation   shave_range
+CHECK-NEXT:   0      2 (704 B)          2 (448 B)          16 (3584 B)        -                  -
+CHECK-NEXT:   1      2 (704 B)          2 (448 B)          3 (672 B)          -                  -
+CHECK-NEXT:   2      2 (704 B)          2 (448 B)          -                  -                  -
+CHECK-NEXT:   total  6 (2112 B)         6 (1344 B)         19 (4256 B)        -                  -
+
+CHECK:      barriers: 5 (120 B)
+
+CHECK:      memory:
+CHECK-NEXT:   CMX            405760 B  (buffer.CMX_NN.0 135936, buffer.CMX_NN.1 135936, buffer.CMX_NN.2 133888)
+CHECK-NEXT:   CMX meta        51200 B
+CHECK-NEXT:   DDR                 0 B  (buffer.DDR.0 0)
+
+CHECK:      notes:
+CHECK-NEXT:   note.MappedInferenceVersion: name 'MIV' type 0xa000 desc 000000000b0000000d00000000000000
+CHECK-NOT:  warning:
+
+SECTIONS:      sections:
+SECTIONS-NEXT:   0
+SECTIONS:       {{[0-9]+}} buffer.CMX_NN.0 {{.*}} offset        0 size   135936 buffer.cmx (allocation)

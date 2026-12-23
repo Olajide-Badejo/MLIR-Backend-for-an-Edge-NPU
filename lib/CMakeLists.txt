@@ -2,8 +2,10 @@
 #
 # SPDX-License-Identifier: MIT
 #
-# One subdirectory per library. The dialects, passes, translation and runtime
-# arrive in their phases; P0 has only the registration library every tool and
-# the unit tests share.
+# One subdirectory per library. The dialects, passes and translation arrive in
+# their phases. P1 adds the Level Zero runtime behind npu-run and the ELF
+# inventory behind npu-objdump.
 
+add_subdirectory(ObjDump)
 add_subdirectory(Registration)
+add_subdirectory(Runtime)

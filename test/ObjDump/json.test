@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+#
+# The JSON inventory (schema npu-objdump/1, docs/RUNTIME.md) of the committed
+# probe convolution blob. Only the file name is recorded, never its path.
+# llvm::json writes object keys sorted, which fixes the order checked here.
+
+RUN: npu-objdump --json %S/Inputs/probe_conv.blob | FileCheck %s
+
+CHECK:      "blob": {
+CHECK-NEXT:   "bytes": 45185,
+CHECK-NEXT:   "file": "probe_conv.blob",
+CHECK-NEXT:   "sha256": "ce74c15b3ced24f0efb6522b371c672c25c030805bbf7c197b68e79acd48d580"
+CHECK:      "barriers": {
+CHECK-NEXT:   "bytes": 120,
+CHECK-NEXT:   "sections": 1,
+CHECK-NEXT:   "tasks": 5
+CHECK:      "compatibility": {
+CHECK-NEXT:   "fields": {
+CHECK-NEXT:     "compiler": "8.5",
+CHECK-NEXT:     "elf": "2.0.0",
+CHECK-NEXT:     "mi": "11.13.0",
+CHECK-NEXT:     "npu": "5010",
+CHECK-NEXT:     "t": "3"
+CHECK:      "memory": {
+CHECK:        "cmx_metadata": 51200,
+CHECK-NEXT:   "cmx_total": 405760,
+CHECK:      "tasks": {
+CHECK-NEXT:   "counts_inferred": true,
+CHECK:        "totals": {
+CHECK-NEXT:     "dma": {
+CHECK-NEXT:       "bytes": 4256,
+CHECK-NEXT:       "sections": 4,
+CHECK-NEXT:       "tasks": 19
+CHECK-NEXT:     },
+CHECK-NEXT:     "dpu_invariant": {
+CHECK-NEXT:       "bytes": 2112,
+CHECK-NEXT:       "sections": 3,
+CHECK-NEXT:       "tasks": 6
+CHECK:      "warnings": []
+CHECK:      "schema": "npu-objdump/1"

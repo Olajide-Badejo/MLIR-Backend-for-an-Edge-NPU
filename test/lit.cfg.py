@@ -19,7 +19,9 @@ config.name = "NPU"
 # this suite stay within that subset rather than reaching for shell builtins.
 config.test_format = lit.formats.ShTest(not llvm_config.use_lit_shell)
 
-config.suffixes = [".mlir"]
+# .test files drive a tool on a fixture in Inputs (npu-objdump on a blob)
+# rather than on the IR in the test file itself.
+config.suffixes = [".mlir", ".test"]
 
 config.test_source_root = os.path.dirname(__file__)
 config.test_exec_root = os.path.join(config.npu_obj_root, "test")
@@ -57,6 +59,7 @@ llvm_config.with_environment("PATH", config.llvm_tools_dir, append_path=True)
 
 tool_dirs = [config.npu_tools_dir, config.llvm_tools_dir]
 tools = [
+    "npu-objdump",
     "npu-opt",
 ]
 llvm_config.add_tool_substitutions(tools, tool_dirs)

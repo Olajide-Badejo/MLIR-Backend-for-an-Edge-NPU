@@ -12,6 +12,42 @@ place of the simulated edge NPU. The repository is renamed
 v2 line's entries, which shipped as `v2.0.0` (tag at e1a94d3); they are left as
 written.
 
+### Phase P1: hardware walking skeleton
+
+- **npu-run:** executes an OpenVINO-compiled blob on the NPU through Level
+  Zero and the NPU graph extension. `ze_loader.dll` is loaded from System32
+  at run time and the Level Zero v1.29.0 and NPU extension headers are
+  vendored, MIT, pinned by commit (ADR 0018). Inputs and outputs as `.npy`
+  or raw, host latency, device time and host overhead as distributions,
+  a per layer profile, per run output hashes, and a JSON report with a
+  manifest (`docs/RUNTIME.md`, ADR 0019). Every device wait has a timeout
+  and calls without one run under a watchdog.
+- **npu-objdump:** an inventory of a blob from its public ELF structure,
+  through `llvm::object` (ADR 0020): sections by kind, task sections per
+  tile with inferred descriptor counts, barriers, CMX and DDR sizes, the
+  metadata section, notes and the compatibility string, as text or JSON.
+  Hostile input exits 1 with the reason.
+- **Oracle and determinism:** `scripts/oracle_run.py`. Four reference
+  models agree bitwise between npu-run and OpenVINO on the same blob, and
+  both paths and the compile are deterministic over 50 runs, so the
+  correctness baseline is exact equality per blob and driver (ADR 0021).
+  `--inject-flip` shows the gate failing.
+- **Profile cross-check:** `scripts/profile_crosscheck.py`. Names, order,
+  types and execution units agree on every layer; DPU and DMA times agree
+  to about 1 us; SHAVE layer times are bimodal and recorded as such.
+- **Results:** `experiments/p1/oracle.json` and
+  `experiments/p1/profile_crosscheck.json`, with manifests.
+- **Fixed:** D-0076 (a profiling query reports only the first run it is
+  attached to; npu-run takes a fresh one per run) and D-0077 (npu-objdump
+  aborted on a section name that is not UTF-8, found by its fuzz test).
+- **Tests:** GoogleTest for the `.npy` reader and writer, the statistics,
+  the argument descriptors and the ELF inventory; lit tests for
+  npu-objdump on a committed blob; pytest for npu-run, the oracle and the
+  cross-check on the device (marked `npu`), and npu-objdump with a seeded
+  mutation fuzz test on the committed blob and an offline compiled one.
+- **CI:** build-and-test builds npu-run and npu-objdump and runs the tool
+  tests with `NPU_REQUIRE_TOOLS=1`.
+
 ### Phase P0: foundations
 
 - **Removed:** the v2 source tree (0f25cf1). v2 stays at tag `v2.0.0` and on

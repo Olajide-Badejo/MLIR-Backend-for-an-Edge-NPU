@@ -10,7 +10,11 @@
 #                   Windows job is the offline proof, because the Linux
 #                   OpenVINO wheel ships no NPU compiler (D-0075)
 #   build-and-test  configure against the prebuilt LLVM 23.1.8 release asset,
-#                   build, and run check-npu (lit plus the GoogleTest suite)
+#                   build (npu-opt, npu-run, npu-objdump), run check-npu (lit
+#                   plus the GoogleTest suite), then the pytest suite again
+#                   with the built tools required, which runs npu-objdump and
+#                   its fuzz test on the committed fixture and on a blob
+#                   compiled offline on the runner
 #
 # A step that cannot do its job fails. Nothing here skips quietly: a missing
 # LLVM package is a red build-and-test, not a green one with nothing tested,
@@ -237,4 +241,24 @@ jobs:
       - name: check-npu
         run: |
           cmake --build build --target check-npu
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # The tool tests need the built npu-objdump and npu-run, so they run in
+      # this job, the one that builds them, rather than in the python job,
+      # where they skip with the reason. NPU_REQUIRE_TOOLS=1 turns that skip
+      # into a failure here: a tool that did not build cannot pass by its
+      # tests not running. The NPU tests still skip, printing why; hardware
+      # tests are local (spec Section 17).
+      - name: pytest with the built tools
+        env:
+          NPU_REQUIRE_TOOLS: "1"
+          NPU_TOOLS_DIR: ${{ github.workspace }}/build/bin
+        run: |
+          foreach ($tool in "npu-run", "npu-objdump") {
+            if (-not (Test-Path "build/bin/$tool.exe")) {
+              Write-Output "::error::build/bin/$tool.exe was not built."
+              exit 1
+            }
+          }
+          python -m pytest test/Python/test_npu_objdump.py test/Python/test_npu_run.py
           if ($LASTEXITCODE -ne 0) { exit 1 }

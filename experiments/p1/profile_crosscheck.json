@@ -1,0 +1,1926 @@
+{
+  "schema": "npu-profile-crosscheck/1",
+  "notes": [
+    "The verdict is on layer names and order, layer types and execution units. Times are reported, not gated.",
+    "DPU and DMA layer times agree to about 1 us between the two tools, except for a layer that runs after a SHAVE layer (eltwise's Subtract_66): it shows the same two modes as the SHAVE layer before it, which suggests a layer's duration includes waiting for its predecessor.",
+    "SHAVE layer times are bimodal on this driver: about 5 to 6 us on most runs and about 28 to 40 us on others. Which mode a run lands in depends on the run history, not on the tool: in one 15 run npu-run trial with no warmup most runs were slow, with one warmup most were fast. OpenVINO profiles the first inference of each fresh request, so its medians sit in the slow mode, while npu-run (one warmup) sits mostly in the fast mode. The per run samples of both tools are kept so the two modes can be seen.",
+    "OpenVINO sets every layer's status to EXECUTED whatever the driver reports; npu-run keeps the driver's raw status in status_raw."
+  ],
+  "models": {
+    "conv": {
+      "layer_count_openvino": 2,
+      "layer_count_npu_run": 2,
+      "names_and_order_agree": true,
+      "openvino_names_stable_across_samples": true,
+      "types_agree": true,
+      "exec_types_agree": true,
+      "max_abs_real_time_median_diff_us": 1.0,
+      "layers_median_within_1us": 2,
+      "layers_ranges_overlap": 2,
+      "layers": [
+        {
+          "name": "x",
+          "npu_run_layer_type": "Parameter",
+          "npu_run_exec_type": "DMA",
+          "npu_run_status_raw": 2,
+          "npu_run_duration_ns_median": 3280.5,
+          "npu_run_duration_ns_min": 2864,
+          "npu_run_duration_ns_max": 3905,
+          "npu_run_compute_ns_median": 3592,
+          "npu_run_samples_duration_us": [
+            2,
+            2,
+            3,
+            3,
+            3,
+            2,
+            3,
+            3,
+            2,
+            2,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ],
+          "openvino_samples_real_time_us": [
+            3.0,
+            3.0,
+            3.0,
+            2.0,
+            2.0,
+            3.0,
+            3.0,
+            3.0,
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            3.0,
+            2.0,
+            3.0,
+            3.0,
+            2.0,
+            2.0,
+            2.0
+          ],
+          "openvino_node_type": "Parameter",
+          "openvino_exec_type": "DMA",
+          "openvino_status": "EXECUTED",
+          "openvino_real_time_us_median": 2.0,
+          "openvino_real_time_us_min": 2.0,
+          "openvino_real_time_us_max": 3.0,
+          "openvino_cpu_time_us_median": 3.0,
+          "npu_run_duration_us_median_truncated": 3,
+          "real_time_median_diff_us": -1.0,
+          "median_within_1us": true,
+          "ranges_overlap": true,
+          "type_agrees": true,
+          "exec_type_agrees": true
+        },
+        {
+          "name": "Convolution_4",
+          "npu_run_layer_type": "Convolution",
+          "npu_run_exec_type": "DPU",
+          "npu_run_status_raw": 2,
+          "npu_run_duration_ns_median": 5989,
+          "npu_run_duration_ns_min": 5780,
+          "npu_run_duration_ns_max": 6301,
+          "npu_run_compute_ns_median": 11921.5,
+          "npu_run_samples_duration_us": [
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            6,
+            6,
+            6,
+            6,
+            6,
+            6,
+            6,
+            6,
+            6,
+            6
+          ],
+          "openvino_samples_real_time_us": [
+            6.0,
+            5.0,
+            6.0,
+            6.0,
+            6.0,
+            6.0,
+            6.0,
+            7.0,
+            6.0,
+            6.0,
+            6.0,
+            6.0,
+            5.0,
+            6.0,
+            5.0,
+            6.0,
+            6.0,
+            6.0,
+            6.0,
+            6.0
+          ],
+          "openvino_node_type": "Convolution",
+          "openvino_exec_type": "DPU",
+          "openvino_status": "EXECUTED",
+          "openvino_real_time_us_median": 6.0,
+          "openvino_real_time_us_min": 5.0,
+          "openvino_real_time_us_max": 7.0,
+          "openvino_cpu_time_us_median": 12.0,
+          "npu_run_duration_us_median_truncated": 5,
+          "real_time_median_diff_us": 1.0,
+          "median_within_1us": true,
+          "ranges_overlap": true,
+          "type_agrees": true,
+          "exec_type_agrees": true
+        }
+      ],
+      "blob_sha256": "7a9e0930b1f009224c4f171c7a586d6fc1a3c21a89e6ce5260d9fa482bfdf018",
+      "blob_bytes": 53377,
+      "npu_run_property_flags": 20,
+      "npu_run_manifest": {
+        "blob": {
+          "bytes": 53377,
+          "file": "conv.perf.blob",
+          "sha256": "7a9e0930b1f009224c4f171c7a586d6fc1a3c21a89e6ce5260d9fa482bfdf018"
+        },
+        "git_dirty": "false",
+        "git_sha": "580210d8a5af413251092a7a6c5a971e0053255c",
+        "power_source": "ac",
+        "session": {
+          "compiler": {
+            "elf_version": "2.2.2",
+            "graph_formats_supported": 2,
+            "max_ov_opset_version": 11,
+            "runtime_version": "11.13.0",
+            "version": "8.2"
+          },
+          "device": {
+            "architecture": "5010",
+            "architecture_source": "PCI device id table of the OpenVINO 2026.5.1 NPU plugin",
+            "core_clock_rate_raw": 2050000000,
+            "device_id": "0xb03e",
+            "kernel_timestamp_valid_bits": 0,
+            "max_mem_alloc_size": 17179869184,
+            "name": "Intel(R) AI Boost",
+            "num_slices": 3,
+            "queue_ordinal": 0,
+            "timer_frequency_hz": 19200000,
+            "timer_resolution_ns": 52,
+            "timestamp_valid_bits": 64,
+            "uuid": "80d1d11eb73811eab3de0242ac130004",
+            "vendor_id": "0x8086"
+          },
+          "driver": {
+            "api_version": "1.16",
+            "driver_version_raw": 1004841,
+            "extension_table_query": "pfnGetExtension",
+            "init": "zeInitDrivers(ZE_INIT_DRIVER_TYPE_FLAG_NPU)",
+            "umd_file_version": "32.0.100.4841",
+            "umd_path": "C:\\WINDOWS\\System32\\DriverStore\\FileRepository\\npu.inf_amd64_e993cf2bd2c2f2eb\\npu_level_zero_umd.dll",
+            "uuid": "017de9316b4d4fd4aa9b5bed77fc8e89"
+          },
+          "driver_npu_extension": {
+            "name": "ZE_extension_driver_npu",
+            "table_version": "1.0",
+            "version": "1.0"
+          },
+          "extensions": [
+            {
+              "name": "ZE_extension_graph",
+              "version": "1.18"
+            },
+            {
+              "name": "ZE_extension_profiling_data",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_command_queue_npu",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_context_npu",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_driver_npu",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_experimental_mutable_command_list",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_external_memmap_sysmem",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_driver_ddi_handles",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_device_luid",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_experimental_power_saving_hint",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_graph_1_1",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_graph_1_2",
+              "version": "1.2"
+            },
+            {
+              "name": "ZE_extension_graph_1_3",
+              "version": "1.3"
+            },
+            {
+              "name": "ZE_extension_graph_1_4",
+              "version": "1.4"
+            },
+            {
+              "name": "ZE_extension_graph_1_5",
+              "version": "1.5"
+            },
+            {
+              "name": "ZE_extension_graph_1_6",
+              "version": "1.6"
+            },
+            {
+              "name": "ZE_extension_graph_1_7",
+              "version": "1.7"
+            },
+            {
+              "name": "ZE_extension_graph_1_8",
+              "version": "1.8"
+            }
+          ],
+          "graph_extension": {
+            "name": "ZE_extension_graph",
+            "table_version": "1.18",
+            "version": "1.18"
+          },
+          "graph_table_functions": {
+            "pfnAppendGraphExecute": true,
+            "pfnAppendGraphInitialize": true,
+            "pfnBuildLogDestroy": true,
+            "pfnBuildLogGetString": true,
+            "pfnBuildLogGetString2": true,
+            "pfnCompilerGetSupportedOptions": true,
+            "pfnCompilerIsOptionSupported": true,
+            "pfnCreate": true,
+            "pfnCreate2": true,
+            "pfnCreate3": true,
+            "pfnDestroy": true,
+            "pfnDeviceGetGraphProperties": true,
+            "pfnDeviceGetGraphProperties2": true,
+            "pfnEvict": true,
+            "pfnGetArgumentProperties": true,
+            "pfnGetArgumentProperties2": true,
+            "pfnGetArgumentProperties3": true,
+            "pfnGetNativeBinary": true,
+            "pfnGetNativeBinary2": true,
+            "pfnGetProperties": true,
+            "pfnGetProperties2": true,
+            "pfnGetProperties3": true,
+            "pfnGraphGetArgumentMetadata": true,
+            "pfnGraphInitialize": true,
+            "pfnQueryContextMemory": true,
+            "pfnQueryNetworkCreate": true,
+            "pfnQueryNetworkCreate2": true,
+            "pfnQueryNetworkDestroy": true,
+            "pfnQueryNetworkGetSupportedLayers": true,
+            "pfnSetArgumentValue": true,
+            "pfnSetArgumentValue2": true
+          },
+          "loader": {
+            "components": {
+              "loader": "1.29.0",
+              "tracing layer": "1.29.0"
+            },
+            "file_version": "1.29.0.0",
+            "path": "C:\\WINDOWS\\SYSTEM32\\ze_loader.dll"
+          },
+          "profiling_data_version": "1.0",
+          "profiling_extension": {
+            "name": "ZE_extension_profiling_data",
+            "table_version": "1.0",
+            "version": "1.0"
+          },
+          "profiling_table_functions": {
+            "pfnDeviceGetProfilingDataProperties": true,
+            "pfnProfilingLogGetString": true,
+            "pfnProfilingPoolCreate": true,
+            "pfnProfilingPoolDestroy": true,
+            "pfnProfilingQueryCreate": true,
+            "pfnProfilingQueryDestroy": true,
+            "pfnProfilingQueryGetData": true
+          }
+        },
+        "timestamp_utc": "2026-12-23T01:23:56Z",
+        "tool": "npu-run",
+        "tool_version": "3.0.0-dev"
+      }
+    },
+    "matmul": {
+      "layer_count_openvino": 3,
+      "layer_count_npu_run": 3,
+      "names_and_order_agree": true,
+      "openvino_names_stable_across_samples": true,
+      "types_agree": true,
+      "exec_types_agree": true,
+      "max_abs_real_time_median_diff_us": 26.0,
+      "layers_median_within_1us": 2,
+      "layers_ranges_overlap": 2,
+      "layers": [
+        {
+          "name": "x",
+          "npu_run_layer_type": "Parameter",
+          "npu_run_exec_type": "DMA",
+          "npu_run_status_raw": 2,
+          "npu_run_duration_ns_median": 1093,
+          "npu_run_duration_ns_min": 468,
+          "npu_run_duration_ns_max": 1458,
+          "npu_run_compute_ns_median": 1093,
+          "npu_run_samples_duration_us": [
+            0,
+            0,
+            0,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "openvino_samples_real_time_us": [
+            1.0,
+            0.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            0.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "openvino_node_type": "Parameter",
+          "openvino_exec_type": "DMA",
+          "openvino_status": "EXECUTED",
+          "openvino_real_time_us_median": 1.0,
+          "openvino_real_time_us_min": 0.0,
+          "openvino_real_time_us_max": 1.0,
+          "openvino_cpu_time_us_median": 1.0,
+          "npu_run_duration_us_median_truncated": 1,
+          "real_time_median_diff_us": 0.0,
+          "median_within_1us": true,
+          "ranges_overlap": true,
+          "type_agrees": true,
+          "exec_type_agrees": true
+        },
+        {
+          "name": "MatMul_29",
+          "npu_run_layer_type": "MatMul",
+          "npu_run_exec_type": "DPU",
+          "npu_run_status_raw": 2,
+          "npu_run_duration_ns_median": 6198,
+          "npu_run_duration_ns_min": 5781,
+          "npu_run_duration_ns_max": 7604,
+          "npu_run_compute_ns_median": 3199,
+          "npu_run_samples_duration_us": [
+            5,
+            5,
+            6,
+            6,
+            6,
+            6,
+            6,
+            6,
+            6,
+            6,
+            6,
+            6,
+            7,
+            7,
+            7,
+            7,
+            7,
+            7,
+            7,
+            7
+          ],
+          "openvino_samples_real_time_us": [
+            6.0,
+            6.0,
+            6.0,
+            5.0,
+            5.0,
+            6.0,
+            6.0,
+            6.0,
+            7.0,
+            7.0,
+            6.0,
+            6.0,
+            6.0,
+            7.0,
+            7.0,
+            5.0,
+            6.0,
+            6.0,
+            6.0,
+            6.0
+          ],
+          "openvino_node_type": "MatMul",
+          "openvino_exec_type": "DPU",
+          "openvino_status": "EXECUTED",
+          "openvino_real_time_us_median": 6.0,
+          "openvino_real_time_us_min": 5.0,
+          "openvino_real_time_us_max": 7.0,
+          "openvino_cpu_time_us_median": 3.0,
+          "npu_run_duration_us_median_truncated": 6,
+          "real_time_median_diff_us": 0.0,
+          "median_within_1us": true,
+          "ranges_overlap": true,
+          "type_agrees": true,
+          "exec_type_agrees": true
+        },
+        {
+          "name": "Result_33",
+          "npu_run_layer_type": "Result",
+          "npu_run_exec_type": "Shave",
+          "npu_run_status_raw": 2,
+          "npu_run_duration_ns_median": 5859.5,
+          "npu_run_duration_ns_min": 5573,
+          "npu_run_duration_ns_max": 27656,
+          "npu_run_compute_ns_median": 5489,
+          "npu_run_samples_duration_us": [
+            5,
+            27,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            6,
+            6,
+            6,
+            6,
+            6,
+            6,
+            6,
+            6
+          ],
+          "openvino_samples_real_time_us": [
+            38.0,
+            28.0,
+            29.0,
+            28.0,
+            29.0,
+            30.0,
+            32.0,
+            29.0,
+            38.0,
+            38.0,
+            32.0,
+            32.0,
+            31.0,
+            38.0,
+            39.0,
+            28.0,
+            29.0,
+            29.0,
+            31.0,
+            32.0
+          ],
+          "openvino_node_type": "Result",
+          "openvino_exec_type": "Shave",
+          "openvino_status": "EXECUTED",
+          "openvino_real_time_us_median": 31.0,
+          "openvino_real_time_us_min": 28.0,
+          "openvino_real_time_us_max": 39.0,
+          "openvino_cpu_time_us_median": 21.0,
+          "npu_run_duration_us_median_truncated": 5,
+          "real_time_median_diff_us": 26.0,
+          "median_within_1us": false,
+          "ranges_overlap": false,
+          "type_agrees": true,
+          "exec_type_agrees": true
+        }
+      ],
+      "blob_sha256": "bfcded385814c8032a200bfedd7d8d8bc5f8526b8024fcfe58231d7e7573a856",
+      "blob_bytes": 73857,
+      "npu_run_property_flags": 20,
+      "npu_run_manifest": {
+        "blob": {
+          "bytes": 73857,
+          "file": "matmul.perf.blob",
+          "sha256": "bfcded385814c8032a200bfedd7d8d8bc5f8526b8024fcfe58231d7e7573a856"
+        },
+        "git_dirty": "false",
+        "git_sha": "580210d8a5af413251092a7a6c5a971e0053255c",
+        "power_source": "ac",
+        "session": {
+          "compiler": {
+            "elf_version": "2.2.2",
+            "graph_formats_supported": 2,
+            "max_ov_opset_version": 11,
+            "runtime_version": "11.13.0",
+            "version": "8.2"
+          },
+          "device": {
+            "architecture": "5010",
+            "architecture_source": "PCI device id table of the OpenVINO 2026.5.1 NPU plugin",
+            "core_clock_rate_raw": 2050000000,
+            "device_id": "0xb03e",
+            "kernel_timestamp_valid_bits": 0,
+            "max_mem_alloc_size": 17179869184,
+            "name": "Intel(R) AI Boost",
+            "num_slices": 3,
+            "queue_ordinal": 0,
+            "timer_frequency_hz": 19200000,
+            "timer_resolution_ns": 52,
+            "timestamp_valid_bits": 64,
+            "uuid": "80d1d11eb73811eab3de0242ac130004",
+            "vendor_id": "0x8086"
+          },
+          "driver": {
+            "api_version": "1.16",
+            "driver_version_raw": 1004841,
+            "extension_table_query": "pfnGetExtension",
+            "init": "zeInitDrivers(ZE_INIT_DRIVER_TYPE_FLAG_NPU)",
+            "umd_file_version": "32.0.100.4841",
+            "umd_path": "C:\\WINDOWS\\System32\\DriverStore\\FileRepository\\npu.inf_amd64_e993cf2bd2c2f2eb\\npu_level_zero_umd.dll",
+            "uuid": "017de9316b4d4fd4aa9b5bed77fc8e89"
+          },
+          "driver_npu_extension": {
+            "name": "ZE_extension_driver_npu",
+            "table_version": "1.0",
+            "version": "1.0"
+          },
+          "extensions": [
+            {
+              "name": "ZE_extension_graph",
+              "version": "1.18"
+            },
+            {
+              "name": "ZE_extension_profiling_data",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_command_queue_npu",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_context_npu",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_driver_npu",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_experimental_mutable_command_list",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_external_memmap_sysmem",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_driver_ddi_handles",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_device_luid",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_experimental_power_saving_hint",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_graph_1_1",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_graph_1_2",
+              "version": "1.2"
+            },
+            {
+              "name": "ZE_extension_graph_1_3",
+              "version": "1.3"
+            },
+            {
+              "name": "ZE_extension_graph_1_4",
+              "version": "1.4"
+            },
+            {
+              "name": "ZE_extension_graph_1_5",
+              "version": "1.5"
+            },
+            {
+              "name": "ZE_extension_graph_1_6",
+              "version": "1.6"
+            },
+            {
+              "name": "ZE_extension_graph_1_7",
+              "version": "1.7"
+            },
+            {
+              "name": "ZE_extension_graph_1_8",
+              "version": "1.8"
+            }
+          ],
+          "graph_extension": {
+            "name": "ZE_extension_graph",
+            "table_version": "1.18",
+            "version": "1.18"
+          },
+          "graph_table_functions": {
+            "pfnAppendGraphExecute": true,
+            "pfnAppendGraphInitialize": true,
+            "pfnBuildLogDestroy": true,
+            "pfnBuildLogGetString": true,
+            "pfnBuildLogGetString2": true,
+            "pfnCompilerGetSupportedOptions": true,
+            "pfnCompilerIsOptionSupported": true,
+            "pfnCreate": true,
+            "pfnCreate2": true,
+            "pfnCreate3": true,
+            "pfnDestroy": true,
+            "pfnDeviceGetGraphProperties": true,
+            "pfnDeviceGetGraphProperties2": true,
+            "pfnEvict": true,
+            "pfnGetArgumentProperties": true,
+            "pfnGetArgumentProperties2": true,
+            "pfnGetArgumentProperties3": true,
+            "pfnGetNativeBinary": true,
+            "pfnGetNativeBinary2": true,
+            "pfnGetProperties": true,
+            "pfnGetProperties2": true,
+            "pfnGetProperties3": true,
+            "pfnGraphGetArgumentMetadata": true,
+            "pfnGraphInitialize": true,
+            "pfnQueryContextMemory": true,
+            "pfnQueryNetworkCreate": true,
+            "pfnQueryNetworkCreate2": true,
+            "pfnQueryNetworkDestroy": true,
+            "pfnQueryNetworkGetSupportedLayers": true,
+            "pfnSetArgumentValue": true,
+            "pfnSetArgumentValue2": true
+          },
+          "loader": {
+            "components": {
+              "loader": "1.29.0",
+              "tracing layer": "1.29.0"
+            },
+            "file_version": "1.29.0.0",
+            "path": "C:\\WINDOWS\\SYSTEM32\\ze_loader.dll"
+          },
+          "profiling_data_version": "1.0",
+          "profiling_extension": {
+            "name": "ZE_extension_profiling_data",
+            "table_version": "1.0",
+            "version": "1.0"
+          },
+          "profiling_table_functions": {
+            "pfnDeviceGetProfilingDataProperties": true,
+            "pfnProfilingLogGetString": true,
+            "pfnProfilingPoolCreate": true,
+            "pfnProfilingPoolDestroy": true,
+            "pfnProfilingQueryCreate": true,
+            "pfnProfilingQueryDestroy": true,
+            "pfnProfilingQueryGetData": true
+          }
+        },
+        "timestamp_utc": "2026-12-23T01:23:56Z",
+        "tool": "npu-run",
+        "tool_version": "3.0.0-dev"
+      }
+    },
+    "eltwise": {
+      "layer_count_openvino": 4,
+      "layer_count_npu_run": 4,
+      "names_and_order_agree": true,
+      "openvino_names_stable_across_samples": true,
+      "types_agree": true,
+      "exec_types_agree": true,
+      "max_abs_real_time_median_diff_us": 36.0,
+      "layers_median_within_1us": 2,
+      "layers_ranges_overlap": 4,
+      "layers": [
+        {
+          "name": "x",
+          "npu_run_layer_type": "Parameter",
+          "npu_run_exec_type": "DMA",
+          "npu_run_status_raw": 2,
+          "npu_run_duration_ns_median": 9009.5,
+          "npu_run_duration_ns_min": 7603,
+          "npu_run_duration_ns_max": 11197,
+          "npu_run_compute_ns_median": 5360,
+          "npu_run_samples_duration_us": [
+            7,
+            8,
+            8,
+            8,
+            8,
+            10,
+            10,
+            10,
+            11,
+            9,
+            8,
+            8,
+            8,
+            8,
+            8,
+            10,
+            10,
+            10,
+            11,
+            10
+          ],
+          "openvino_samples_real_time_us": [
+            8.0,
+            6.0,
+            7.0,
+            7.0,
+            10.0,
+            8.0,
+            8.0,
+            8.0,
+            9.0,
+            7.0,
+            7.0,
+            7.0,
+            9.0,
+            9.0,
+            9.0,
+            9.0,
+            7.0,
+            7.0,
+            7.0,
+            9.0
+          ],
+          "openvino_node_type": "Parameter",
+          "openvino_exec_type": "DMA",
+          "openvino_status": "EXECUTED",
+          "openvino_real_time_us_median": 8.0,
+          "openvino_real_time_us_min": 6.0,
+          "openvino_real_time_us_max": 10.0,
+          "openvino_cpu_time_us_median": 6.0,
+          "npu_run_duration_us_median_truncated": 9,
+          "real_time_median_diff_us": -1.0,
+          "median_within_1us": true,
+          "ranges_overlap": true,
+          "type_agrees": true,
+          "exec_type_agrees": true
+        },
+        {
+          "name": "Add_61",
+          "npu_run_layer_type": "Add",
+          "npu_run_exec_type": "DPU",
+          "npu_run_status_raw": 2,
+          "npu_run_duration_ns_median": 2656,
+          "npu_run_duration_ns_min": 2551,
+          "npu_run_duration_ns_max": 3176,
+          "npu_run_compute_ns_median": 6217,
+          "npu_run_samples_duration_us": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            3,
+            2,
+            2,
+            3,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            3,
+            3,
+            3,
+            3,
+            2
+          ],
+          "openvino_samples_real_time_us": [
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            3.0,
+            2.0,
+            2.0,
+            2.0,
+            3.0,
+            2.0,
+            2.0,
+            2.0,
+            3.0,
+            3.0,
+            3.0,
+            3.0,
+            2.0,
+            2.0,
+            2.0,
+            3.0
+          ],
+          "openvino_node_type": "Add",
+          "openvino_exec_type": "DPU",
+          "openvino_status": "EXECUTED",
+          "openvino_real_time_us_median": 2.0,
+          "openvino_real_time_us_min": 2.0,
+          "openvino_real_time_us_max": 3.0,
+          "openvino_cpu_time_us_median": 6.0,
+          "npu_run_duration_us_median_truncated": 2,
+          "real_time_median_diff_us": 0.0,
+          "median_within_1us": true,
+          "ranges_overlap": true,
+          "type_agrees": true,
+          "exec_type_agrees": true
+        },
+        {
+          "name": "Multiply_63",
+          "npu_run_layer_type": "Multiply",
+          "npu_run_exec_type": "Shave",
+          "npu_run_status_raw": 2,
+          "npu_run_duration_ns_median": 10286,
+          "npu_run_duration_ns_min": 8958,
+          "npu_run_duration_ns_max": 54062,
+          "npu_run_compute_ns_median": 28197,
+          "npu_run_samples_duration_us": [
+            12,
+            37,
+            12,
+            10,
+            9,
+            11,
+            54,
+            15,
+            12,
+            9,
+            9,
+            9,
+            8,
+            9,
+            9,
+            10,
+            10,
+            9,
+            10,
+            10
+          ],
+          "openvino_samples_real_time_us": [
+            49.0,
+            41.0,
+            43.0,
+            42.0,
+            56.0,
+            47.0,
+            45.0,
+            56.0,
+            53.0,
+            40.0,
+            41.0,
+            38.0,
+            53.0,
+            53.0,
+            54.0,
+            54.0,
+            41.0,
+            38.0,
+            38.0,
+            55.0
+          ],
+          "openvino_node_type": "Multiply",
+          "openvino_exec_type": "Shave",
+          "openvino_status": "EXECUTED",
+          "openvino_real_time_us_median": 46.0,
+          "openvino_real_time_us_min": 38.0,
+          "openvino_real_time_us_max": 56.0,
+          "openvino_cpu_time_us_median": 159.0,
+          "npu_run_duration_us_median_truncated": 10,
+          "real_time_median_diff_us": 36.0,
+          "median_within_1us": false,
+          "ranges_overlap": true,
+          "type_agrees": true,
+          "exec_type_agrees": true
+        },
+        {
+          "name": "Subtract_66",
+          "npu_run_layer_type": "Add",
+          "npu_run_exec_type": "DPU",
+          "npu_run_status_raw": 2,
+          "npu_run_duration_ns_median": 14296,
+          "npu_run_duration_ns_min": 12447,
+          "npu_run_duration_ns_max": 58020,
+          "npu_run_compute_ns_median": 7492.5,
+          "npu_run_samples_duration_us": [
+            15,
+            40,
+            15,
+            13,
+            12,
+            15,
+            58,
+            19,
+            17,
+            12,
+            12,
+            12,
+            12,
+            12,
+            12,
+            14,
+            14,
+            13,
+            14,
+            14
+          ],
+          "openvino_samples_real_time_us": [
+            53.0,
+            45.0,
+            46.0,
+            45.0,
+            60.0,
+            50.0,
+            49.0,
+            61.0,
+            58.0,
+            44.0,
+            45.0,
+            42.0,
+            57.0,
+            58.0,
+            58.0,
+            58.0,
+            45.0,
+            42.0,
+            42.0,
+            59.0
+          ],
+          "openvino_node_type": "Add",
+          "openvino_exec_type": "DPU",
+          "openvino_status": "EXECUTED",
+          "openvino_real_time_us_median": 49.5,
+          "openvino_real_time_us_min": 42.0,
+          "openvino_real_time_us_max": 61.0,
+          "openvino_cpu_time_us_median": 8.0,
+          "npu_run_duration_us_median_truncated": 14,
+          "real_time_median_diff_us": 35.5,
+          "median_within_1us": false,
+          "ranges_overlap": true,
+          "type_agrees": true,
+          "exec_type_agrees": true
+        }
+      ],
+      "blob_sha256": "7fcad9208930a2e77fdb512f48f1c1e417105e379b1dff0489fe79265fcaa1d4",
+      "blob_bytes": 123009,
+      "npu_run_property_flags": 20,
+      "npu_run_manifest": {
+        "blob": {
+          "bytes": 123009,
+          "file": "eltwise.perf.blob",
+          "sha256": "7fcad9208930a2e77fdb512f48f1c1e417105e379b1dff0489fe79265fcaa1d4"
+        },
+        "git_dirty": "false",
+        "git_sha": "580210d8a5af413251092a7a6c5a971e0053255c",
+        "power_source": "ac",
+        "session": {
+          "compiler": {
+            "elf_version": "2.2.2",
+            "graph_formats_supported": 2,
+            "max_ov_opset_version": 11,
+            "runtime_version": "11.13.0",
+            "version": "8.2"
+          },
+          "device": {
+            "architecture": "5010",
+            "architecture_source": "PCI device id table of the OpenVINO 2026.5.1 NPU plugin",
+            "core_clock_rate_raw": 2050000000,
+            "device_id": "0xb03e",
+            "kernel_timestamp_valid_bits": 0,
+            "max_mem_alloc_size": 17179869184,
+            "name": "Intel(R) AI Boost",
+            "num_slices": 3,
+            "queue_ordinal": 0,
+            "timer_frequency_hz": 19200000,
+            "timer_resolution_ns": 52,
+            "timestamp_valid_bits": 64,
+            "uuid": "80d1d11eb73811eab3de0242ac130004",
+            "vendor_id": "0x8086"
+          },
+          "driver": {
+            "api_version": "1.16",
+            "driver_version_raw": 1004841,
+            "extension_table_query": "pfnGetExtension",
+            "init": "zeInitDrivers(ZE_INIT_DRIVER_TYPE_FLAG_NPU)",
+            "umd_file_version": "32.0.100.4841",
+            "umd_path": "C:\\WINDOWS\\System32\\DriverStore\\FileRepository\\npu.inf_amd64_e993cf2bd2c2f2eb\\npu_level_zero_umd.dll",
+            "uuid": "017de9316b4d4fd4aa9b5bed77fc8e89"
+          },
+          "driver_npu_extension": {
+            "name": "ZE_extension_driver_npu",
+            "table_version": "1.0",
+            "version": "1.0"
+          },
+          "extensions": [
+            {
+              "name": "ZE_extension_graph",
+              "version": "1.18"
+            },
+            {
+              "name": "ZE_extension_profiling_data",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_command_queue_npu",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_context_npu",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_driver_npu",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_experimental_mutable_command_list",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_external_memmap_sysmem",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_driver_ddi_handles",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_device_luid",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_experimental_power_saving_hint",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_graph_1_1",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_graph_1_2",
+              "version": "1.2"
+            },
+            {
+              "name": "ZE_extension_graph_1_3",
+              "version": "1.3"
+            },
+            {
+              "name": "ZE_extension_graph_1_4",
+              "version": "1.4"
+            },
+            {
+              "name": "ZE_extension_graph_1_5",
+              "version": "1.5"
+            },
+            {
+              "name": "ZE_extension_graph_1_6",
+              "version": "1.6"
+            },
+            {
+              "name": "ZE_extension_graph_1_7",
+              "version": "1.7"
+            },
+            {
+              "name": "ZE_extension_graph_1_8",
+              "version": "1.8"
+            }
+          ],
+          "graph_extension": {
+            "name": "ZE_extension_graph",
+            "table_version": "1.18",
+            "version": "1.18"
+          },
+          "graph_table_functions": {
+            "pfnAppendGraphExecute": true,
+            "pfnAppendGraphInitialize": true,
+            "pfnBuildLogDestroy": true,
+            "pfnBuildLogGetString": true,
+            "pfnBuildLogGetString2": true,
+            "pfnCompilerGetSupportedOptions": true,
+            "pfnCompilerIsOptionSupported": true,
+            "pfnCreate": true,
+            "pfnCreate2": true,
+            "pfnCreate3": true,
+            "pfnDestroy": true,
+            "pfnDeviceGetGraphProperties": true,
+            "pfnDeviceGetGraphProperties2": true,
+            "pfnEvict": true,
+            "pfnGetArgumentProperties": true,
+            "pfnGetArgumentProperties2": true,
+            "pfnGetArgumentProperties3": true,
+            "pfnGetNativeBinary": true,
+            "pfnGetNativeBinary2": true,
+            "pfnGetProperties": true,
+            "pfnGetProperties2": true,
+            "pfnGetProperties3": true,
+            "pfnGraphGetArgumentMetadata": true,
+            "pfnGraphInitialize": true,
+            "pfnQueryContextMemory": true,
+            "pfnQueryNetworkCreate": true,
+            "pfnQueryNetworkCreate2": true,
+            "pfnQueryNetworkDestroy": true,
+            "pfnQueryNetworkGetSupportedLayers": true,
+            "pfnSetArgumentValue": true,
+            "pfnSetArgumentValue2": true
+          },
+          "loader": {
+            "components": {
+              "loader": "1.29.0",
+              "tracing layer": "1.29.0"
+            },
+            "file_version": "1.29.0.0",
+            "path": "C:\\WINDOWS\\SYSTEM32\\ze_loader.dll"
+          },
+          "profiling_data_version": "1.0",
+          "profiling_extension": {
+            "name": "ZE_extension_profiling_data",
+            "table_version": "1.0",
+            "version": "1.0"
+          },
+          "profiling_table_functions": {
+            "pfnDeviceGetProfilingDataProperties": true,
+            "pfnProfilingLogGetString": true,
+            "pfnProfilingPoolCreate": true,
+            "pfnProfilingPoolDestroy": true,
+            "pfnProfilingQueryCreate": true,
+            "pfnProfilingQueryDestroy": true,
+            "pfnProfilingQueryGetData": true
+          }
+        },
+        "timestamp_utc": "2026-12-23T01:23:57Z",
+        "tool": "npu-run",
+        "tool_version": "3.0.0-dev"
+      }
+    },
+    "cnn": {
+      "layer_count_openvino": 7,
+      "layer_count_npu_run": 7,
+      "names_and_order_agree": true,
+      "openvino_names_stable_across_samples": true,
+      "types_agree": true,
+      "exec_types_agree": true,
+      "max_abs_real_time_median_diff_us": 13.5,
+      "layers_median_within_1us": 6,
+      "layers_ranges_overlap": 7,
+      "layers": [
+        {
+          "name": "x",
+          "npu_run_layer_type": "Parameter",
+          "npu_run_exec_type": "DMA",
+          "npu_run_status_raw": 2,
+          "npu_run_duration_ns_median": 5338,
+          "npu_run_duration_ns_min": 4114,
+          "npu_run_duration_ns_max": 5729,
+          "npu_run_compute_ns_median": 2785,
+          "npu_run_samples_duration_us": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            5,
+            4
+          ],
+          "openvino_samples_real_time_us": [
+            4.0,
+            4.0,
+            4.0,
+            3.0,
+            5.0,
+            5.0,
+            5.0,
+            5.0,
+            5.0,
+            5.0,
+            5.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0
+          ],
+          "openvino_node_type": "Parameter",
+          "openvino_exec_type": "DMA",
+          "openvino_status": "EXECUTED",
+          "openvino_real_time_us_median": 4.0,
+          "openvino_real_time_us_min": 3.0,
+          "openvino_real_time_us_max": 5.0,
+          "openvino_cpu_time_us_median": 2.0,
+          "npu_run_duration_us_median_truncated": 5,
+          "real_time_median_diff_us": -1.0,
+          "median_within_1us": true,
+          "ranges_overlap": true,
+          "type_agrees": true,
+          "exec_type_agrees": true
+        },
+        {
+          "name": "Convolution_100",
+          "npu_run_layer_type": "Convolution",
+          "npu_run_exec_type": "DPU",
+          "npu_run_status_raw": 2,
+          "npu_run_duration_ns_median": 7968,
+          "npu_run_duration_ns_min": 6770,
+          "npu_run_duration_ns_max": 8333,
+          "npu_run_compute_ns_median": 2393,
+          "npu_run_samples_duration_us": [
+            7,
+            6,
+            6,
+            7,
+            7,
+            6,
+            6,
+            7,
+            7,
+            8,
+            8,
+            7,
+            8,
+            8,
+            7,
+            8,
+            7,
+            8,
+            8,
+            6
+          ],
+          "openvino_samples_real_time_us": [
+            6.0,
+            6.0,
+            6.0,
+            6.0,
+            7.0,
+            7.0,
+            7.0,
+            7.0,
+            7.0,
+            7.0,
+            7.0,
+            6.0,
+            6.0,
+            6.0,
+            6.0,
+            6.0,
+            6.0,
+            6.0,
+            6.0,
+            6.0
+          ],
+          "openvino_node_type": "Convolution",
+          "openvino_exec_type": "DPU",
+          "openvino_status": "EXECUTED",
+          "openvino_real_time_us_median": 6.0,
+          "openvino_real_time_us_min": 6.0,
+          "openvino_real_time_us_max": 7.0,
+          "openvino_cpu_time_us_median": 2.0,
+          "npu_run_duration_us_median_truncated": 7,
+          "real_time_median_diff_us": -1.0,
+          "median_within_1us": true,
+          "ranges_overlap": true,
+          "type_agrees": true,
+          "exec_type_agrees": true
+        },
+        {
+          "name": "Convolution_92",
+          "npu_run_layer_type": "Convolution",
+          "npu_run_exec_type": "DPU",
+          "npu_run_status_raw": 2,
+          "npu_run_duration_ns_median": 2291,
+          "npu_run_duration_ns_min": 2187,
+          "npu_run_duration_ns_max": 2499,
+          "npu_run_compute_ns_median": 5700,
+          "npu_run_samples_duration_us": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2,
+            2
+          ],
+          "openvino_samples_real_time_us": [
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            2.0,
+            2.0
+          ],
+          "openvino_node_type": "Convolution",
+          "openvino_exec_type": "DPU",
+          "openvino_status": "EXECUTED",
+          "openvino_real_time_us_median": 2.0,
+          "openvino_real_time_us_min": 2.0,
+          "openvino_real_time_us_max": 2.0,
+          "openvino_cpu_time_us_median": 5.0,
+          "npu_run_duration_us_median_truncated": 2,
+          "real_time_median_diff_us": 0.0,
+          "median_within_1us": true,
+          "ranges_overlap": true,
+          "type_agrees": true,
+          "exec_type_agrees": true
+        },
+        {
+          "name": "MatMul_111",
+          "npu_run_layer_type": "MatMul",
+          "npu_run_exec_type": "DPU",
+          "npu_run_status_raw": 2,
+          "npu_run_duration_ns_median": 4582,
+          "npu_run_duration_ns_min": 4270,
+          "npu_run_duration_ns_max": 4635,
+          "npu_run_compute_ns_median": 4399,
+          "npu_run_samples_duration_us": [
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4,
+            4
+          ],
+          "openvino_samples_real_time_us": [
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0,
+            4.0
+          ],
+          "openvino_node_type": "MatMul",
+          "openvino_exec_type": "DPU",
+          "openvino_status": "EXECUTED",
+          "openvino_real_time_us_median": 4.0,
+          "openvino_real_time_us_min": 4.0,
+          "openvino_real_time_us_max": 4.0,
+          "openvino_cpu_time_us_median": 4.0,
+          "npu_run_duration_us_median_truncated": 4,
+          "real_time_median_diff_us": 0.0,
+          "median_within_1us": true,
+          "ranges_overlap": true,
+          "type_agrees": true,
+          "exec_type_agrees": true
+        },
+        {
+          "name": "MaxPool_97",
+          "npu_run_layer_type": "MaxPool",
+          "npu_run_exec_type": "DPU",
+          "npu_run_status_raw": 2,
+          "npu_run_duration_ns_median": 468,
+          "npu_run_duration_ns_min": 416,
+          "npu_run_duration_ns_max": 468,
+          "npu_run_compute_ns_median": 1404,
+          "npu_run_samples_duration_us": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "openvino_samples_real_time_us": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "openvino_node_type": "MaxPool",
+          "openvino_exec_type": "DPU",
+          "openvino_status": "EXECUTED",
+          "openvino_real_time_us_median": 0.0,
+          "openvino_real_time_us_min": 0.0,
+          "openvino_real_time_us_max": 0.0,
+          "openvino_cpu_time_us_median": 1.0,
+          "npu_run_duration_us_median_truncated": 0,
+          "real_time_median_diff_us": 0.0,
+          "median_within_1us": true,
+          "ranges_overlap": true,
+          "type_agrees": true,
+          "exec_type_agrees": true
+        },
+        {
+          "name": "MaxPool_105",
+          "npu_run_layer_type": "MaxPool",
+          "npu_run_exec_type": "DPU",
+          "npu_run_status_raw": 2,
+          "npu_run_duration_ns_median": 312,
+          "npu_run_duration_ns_min": 312,
+          "npu_run_duration_ns_max": 364,
+          "npu_run_compute_ns_median": 936,
+          "npu_run_samples_duration_us": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          "openvino_samples_real_time_us": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ],
+          "openvino_node_type": "MaxPool",
+          "openvino_exec_type": "DPU",
+          "openvino_status": "EXECUTED",
+          "openvino_real_time_us_median": 0.0,
+          "openvino_real_time_us_min": 0.0,
+          "openvino_real_time_us_max": 0.0,
+          "openvino_cpu_time_us_median": 0.5,
+          "npu_run_duration_us_median_truncated": 0,
+          "real_time_median_diff_us": 0.0,
+          "median_within_1us": true,
+          "ranges_overlap": true,
+          "type_agrees": true,
+          "exec_type_agrees": true
+        },
+        {
+          "name": "Softmax_115",
+          "npu_run_layer_type": "Softmax",
+          "npu_run_exec_type": "Shave",
+          "npu_run_status_raw": 2,
+          "npu_run_duration_ns_median": 6249.5,
+          "npu_run_duration_ns_min": 5468,
+          "npu_run_duration_ns_max": 26978,
+          "npu_run_compute_ns_median": 9372,
+          "npu_run_samples_duration_us": [
+            5,
+            19,
+            6,
+            6,
+            5,
+            5,
+            5,
+            5,
+            26,
+            8,
+            25,
+            26,
+            26,
+            9,
+            7,
+            6,
+            5,
+            6,
+            6,
+            5
+          ],
+          "openvino_samples_real_time_us": [
+            20.0,
+            19.0,
+            19.0,
+            18.0,
+            25.0,
+            26.0,
+            26.0,
+            27.0,
+            25.0,
+            26.0,
+            26.0,
+            22.0,
+            19.0,
+            19.0,
+            19.0,
+            19.0,
+            19.0,
+            19.0,
+            19.0,
+            21.0
+          ],
+          "openvino_node_type": "Softmax",
+          "openvino_exec_type": "Shave",
+          "openvino_status": "EXECUTED",
+          "openvino_real_time_us_median": 19.5,
+          "openvino_real_time_us_min": 18.0,
+          "openvino_real_time_us_max": 27.0,
+          "openvino_cpu_time_us_median": 44.5,
+          "npu_run_duration_us_median_truncated": 6,
+          "real_time_median_diff_us": 13.5,
+          "median_within_1us": false,
+          "ranges_overlap": true,
+          "type_agrees": true,
+          "exec_type_agrees": true
+        }
+      ],
+      "blob_sha256": "5bb95009ae1c15f3dd7df0033d3651d95b3b3031d4e30d7ff445f94e5b4e97cc",
+      "blob_bytes": 118913,
+      "npu_run_property_flags": 20,
+      "npu_run_manifest": {
+        "blob": {
+          "bytes": 118913,
+          "file": "cnn.perf.blob",
+          "sha256": "5bb95009ae1c15f3dd7df0033d3651d95b3b3031d4e30d7ff445f94e5b4e97cc"
+        },
+        "git_dirty": "false",
+        "git_sha": "580210d8a5af413251092a7a6c5a971e0053255c",
+        "power_source": "ac",
+        "session": {
+          "compiler": {
+            "elf_version": "2.2.2",
+            "graph_formats_supported": 2,
+            "max_ov_opset_version": 11,
+            "runtime_version": "11.13.0",
+            "version": "8.2"
+          },
+          "device": {
+            "architecture": "5010",
+            "architecture_source": "PCI device id table of the OpenVINO 2026.5.1 NPU plugin",
+            "core_clock_rate_raw": 2050000000,
+            "device_id": "0xb03e",
+            "kernel_timestamp_valid_bits": 0,
+            "max_mem_alloc_size": 17179869184,
+            "name": "Intel(R) AI Boost",
+            "num_slices": 3,
+            "queue_ordinal": 0,
+            "timer_frequency_hz": 19200000,
+            "timer_resolution_ns": 52,
+            "timestamp_valid_bits": 64,
+            "uuid": "80d1d11eb73811eab3de0242ac130004",
+            "vendor_id": "0x8086"
+          },
+          "driver": {
+            "api_version": "1.16",
+            "driver_version_raw": 1004841,
+            "extension_table_query": "pfnGetExtension",
+            "init": "zeInitDrivers(ZE_INIT_DRIVER_TYPE_FLAG_NPU)",
+            "umd_file_version": "32.0.100.4841",
+            "umd_path": "C:\\WINDOWS\\System32\\DriverStore\\FileRepository\\npu.inf_amd64_e993cf2bd2c2f2eb\\npu_level_zero_umd.dll",
+            "uuid": "017de9316b4d4fd4aa9b5bed77fc8e89"
+          },
+          "driver_npu_extension": {
+            "name": "ZE_extension_driver_npu",
+            "table_version": "1.0",
+            "version": "1.0"
+          },
+          "extensions": [
+            {
+              "name": "ZE_extension_graph",
+              "version": "1.18"
+            },
+            {
+              "name": "ZE_extension_profiling_data",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_command_queue_npu",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_context_npu",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_driver_npu",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_experimental_mutable_command_list",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_external_memmap_sysmem",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_driver_ddi_handles",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_device_luid",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_experimental_power_saving_hint",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_graph_1_1",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_graph_1_2",
+              "version": "1.2"
+            },
+            {
+              "name": "ZE_extension_graph_1_3",
+              "version": "1.3"
+            },
+            {
+              "name": "ZE_extension_graph_1_4",
+              "version": "1.4"
+            },
+            {
+              "name": "ZE_extension_graph_1_5",
+              "version": "1.5"
+            },
+            {
+              "name": "ZE_extension_graph_1_6",
+              "version": "1.6"
+            },
+            {
+              "name": "ZE_extension_graph_1_7",
+              "version": "1.7"
+            },
+            {
+              "name": "ZE_extension_graph_1_8",
+              "version": "1.8"
+            }
+          ],
+          "graph_extension": {
+            "name": "ZE_extension_graph",
+            "table_version": "1.18",
+            "version": "1.18"
+          },
+          "graph_table_functions": {
+            "pfnAppendGraphExecute": true,
+            "pfnAppendGraphInitialize": true,
+            "pfnBuildLogDestroy": true,
+            "pfnBuildLogGetString": true,
+            "pfnBuildLogGetString2": true,
+            "pfnCompilerGetSupportedOptions": true,
+            "pfnCompilerIsOptionSupported": true,
+            "pfnCreate": true,
+            "pfnCreate2": true,
+            "pfnCreate3": true,
+            "pfnDestroy": true,
+            "pfnDeviceGetGraphProperties": true,
+            "pfnDeviceGetGraphProperties2": true,
+            "pfnEvict": true,
+            "pfnGetArgumentProperties": true,
+            "pfnGetArgumentProperties2": true,
+            "pfnGetArgumentProperties3": true,
+            "pfnGetNativeBinary": true,
+            "pfnGetNativeBinary2": true,
+            "pfnGetProperties": true,
+            "pfnGetProperties2": true,
+            "pfnGetProperties3": true,
+            "pfnGraphGetArgumentMetadata": true,
+            "pfnGraphInitialize": true,
+            "pfnQueryContextMemory": true,
+            "pfnQueryNetworkCreate": true,
+            "pfnQueryNetworkCreate2": true,
+            "pfnQueryNetworkDestroy": true,
+            "pfnQueryNetworkGetSupportedLayers": true,
+            "pfnSetArgumentValue": true,
+            "pfnSetArgumentValue2": true
+          },
+          "loader": {
+            "components": {
+              "loader": "1.29.0",
+              "tracing layer": "1.29.0"
+            },
+            "file_version": "1.29.0.0",
+            "path": "C:\\WINDOWS\\SYSTEM32\\ze_loader.dll"
+          },
+          "profiling_data_version": "1.0",
+          "profiling_extension": {
+            "name": "ZE_extension_profiling_data",
+            "table_version": "1.0",
+            "version": "1.0"
+          },
+          "profiling_table_functions": {
+            "pfnDeviceGetProfilingDataProperties": true,
+            "pfnProfilingLogGetString": true,
+            "pfnProfilingPoolCreate": true,
+            "pfnProfilingPoolDestroy": true,
+            "pfnProfilingQueryCreate": true,
+            "pfnProfilingQueryDestroy": true,
+            "pfnProfilingQueryGetData": true
+          }
+        },
+        "timestamp_utc": "2026-12-23T01:23:57Z",
+        "tool": "npu-run",
+        "tool_version": "3.0.0-dev"
+      }
+    }
+  },
+  "manifest": {
+    "timestamp_utc": "2026-12-23T01:23:56+00:00",
+    "git_sha": "9a6913b922e49f402ba63b2fb7d7d125aeaaf8e0",
+    "git_dirty": false,
+    "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+    "numpy_version": "2.5.5",
+    "python": "3.12.10",
+    "os": "Windows-11-10.0.26300-SP0",
+    "npu_properties": {
+      "FULL_DEVICE_NAME": "Intel(R) AI Boost",
+      "DEVICE_ARCHITECTURE": "5010",
+      "NPU_DRIVER_VERSION": 1004841,
+      "NPU_COMPILER_VERSION": 524293,
+      "NPU_COMPILER_TYPE": "PREFER_PLUGIN"
+    },
+    "compile_config": {
+      "NPU_COMPILER_TYPE": "PLUGIN",
+      "PERF_COUNT": true
+    },
+    "windows_build": 26300
+  },
+  "config": {
+    "samples": 20,
+    "models": [
+      "conv",
+      "matmul",
+      "eltwise",
+      "cnn"
+    ]
+  },
+  "result": "pass"
+}

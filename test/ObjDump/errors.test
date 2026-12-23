@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+#
+# Hostile and broken input: each case exits non-zero with a named reason.
+# The mutated copies are cut from the committed fixture at test time; the
+# pytest suite (test/Python/test_npu_objdump.py) fuzzes the same way at
+# scale.
+
+RUN: not npu-objdump %S/Inputs/does-not-exist.blob 2>&1 | FileCheck %s --check-prefix=MISSING
+MISSING: npu-objdump: error: does-not-exist.blob: cannot read:
+
+RUN: not npu-objdump %s 2>&1 | FileCheck %s --check-prefix=MAGIC
+MAGIC: npu-objdump: error: errors.test: not an ELF file: bad magic
+
+RUN: %python -c "import sys; d = open(sys.argv[1], 'rb').read(); open(sys.argv[2], 'wb').write(d[:40])" %S/Inputs/probe_conv.blob %t.header
+RUN: not npu-objdump %t.header 2>&1 | FileCheck %s --check-prefix=HEADER
+HEADER: error: {{.*}}: truncated: 40 bytes is smaller than an ELF64 header (64 bytes)
+
+RUN: %python -c "import sys; d = open(sys.argv[1], 'rb').read(); open(sys.argv[2], 'wb').write(d[:1000])" %S/Inputs/probe_conv.blob %t.table
+RUN: not npu-objdump %t.table 2>&1 | FileCheck %s --check-prefix=TABLE
+TABLE: error: {{.*}}: invalid section header table:
+
+RUN: %python -c "import sys; d = open(sys.argv[1], 'rb').read(); open(sys.argv[2], 'wb').write(d[:40000])" %S/Inputs/probe_conv.blob %t.body
+RUN: not npu-objdump %t.body 2>&1 | FileCheck %s --check-prefix=BODY
+BODY: error: {{.*}}: section {{[0-9]+}} '{{.*}}' lies outside the file: offset {{[0-9]+}}, size {{[0-9]+}}, file 40000 bytes
