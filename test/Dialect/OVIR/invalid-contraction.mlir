@@ -97,6 +97,15 @@ func.func @mvn_axis_range(%x: tensor<2x8xf16>) {
 
 // -----
 
+func.func @mvn_axis_repeated(%x: tensor<2x8xf16>) {
+  %axes = ovir.Constant dense<[1, -1]> : tensor<2xi64>
+  // expected-error @+1 {{'ovir.MVN' op expects no axis named twice, counting a negative axis as rank plus it, for rank 2, but the axes are [1, -1]}}
+  %0 = ovir.MVN %x, %axes {eps = 1.0e-6 : f32, eps_mode = "inside_sqrt", normalize_variance = true} : (tensor<2x8xf16>, tensor<2xi64>) -> tensor<2x8xf16>
+  return
+}
+
+// -----
+
 func.func @mvn_eps(%x: tensor<2x8xf16>) {
   %axes = ovir.Constant dense<-1> : tensor<1xi64>
   // expected-error @+1 {{'ovir.MVN' op expects a positive, finite eps, as the specification states, but eps is 0.000000e+00 : f32}}

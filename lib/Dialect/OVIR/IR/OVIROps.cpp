@@ -28,6 +28,7 @@
 #include "mlir/IR/OpImplementation.h"
 #include "llvm/ADT/STLExtras.h"
 
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <string>
@@ -414,7 +415,26 @@ template <typename PoolOp> LogicalResult verifyPool(PoolOp op) {
 
 LogicalResult MaxPoolOp::verify() { return verifyPool(*this); }
 
-LogicalResult AvgPoolOp::verify() { return verifyPool(*this); }
+LogicalResult AvgPoolOp::verify() {
+  if (failed(verifyPool(*this)))
+    return failure();
+  if (!getExcludePad())
+    return success();
+  // OpenVINO's AvgPool shape inference: with exclude-pad, a window wholly in
+  // the padding would average no element, so every pad is below the kernel.
+  ArrayRef<int64_t> kernel = getKernel();
+  ArrayRef<int64_t> begin = getPadsBegin();
+  ArrayRef<int64_t> end = getPadsEnd();
+  for (unsigned axis = 0; axis < 2; ++axis)
+    if (!(kernel[axis] > begin[axis] && kernel[axis] > end[axis]))
+      return emitOpError()
+             << "with exclude_pad, expects each pad to be smaller than the "
+                "kernel extent, as OpenVINO checks, so that no window lies "
+                "wholly in the padding, but on spatial axis "
+             << axis << " the kernel is " << kernel[axis]
+             << " and the pads are " << begin[axis] << " and " << end[axis];
+  return success();
+}
 
 //===----------------------------------------------------------------------===//
 // Contractions and normalizations.
@@ -497,12 +517,21 @@ LogicalResult MVNOp::verify() {
     return failure();
   RankedTensorType input = tensorType(getInput());
   const int64_t rank = input.getRank();
-  for (int64_t axis : axes)
+  SmallVector<bool> seen(rank, false);
+  for (int64_t axis : axes) {
     if (axis < -rank || axis >= rank)
       return emitOpError() << "expects every axis in the range -rank to rank "
                               "- 1, for rank "
                            << rank << ", but the axes are "
                            << formatShape(axes);
+    const int64_t normalized = axis < 0 ? axis + rank : axis;
+    if (seen[normalized])
+      return emitOpError() << "expects no axis named twice, counting a "
+                              "negative axis as rank plus it, for rank "
+                           << rank << ", but the axes are "
+                           << formatShape(axes);
+    seen[normalized] = true;
+  }
   const float eps = getEps().convertToFloat();
   if (!std::isfinite(eps) || !(eps > 0.0f))
     return emitOpError() << "expects a positive, finite eps, as the "
@@ -685,19 +714,23 @@ LogicalResult ConcatOp::verify() {
 
 namespace {
 
-/// The length of `range(n)[start:stop:step]`, Python's slice.indices: a
-/// negative bound counts from the end, an out of range bound is clamped.
+/// The length of one axis of OpenVINO's Slice-8, which is ONNX Slice's: a
+/// negative bound counts from the end, then the start is clamped to [0, n]
+/// (to [0, n - 1] for a negative step) and the stop to [0, n] (to [-1, n - 1]
+/// for a negative step). It differs from Python's slice.indices in one case:
+/// a negative step with a start before the first element, which Python
+/// makes an empty slice and OpenVINO a slice from element 0.
 int64_t sliceLength(int64_t n, int64_t start, int64_t stop, int64_t step) {
-  auto clamp = [&](int64_t bound, bool forward) -> int64_t {
-    const int64_t low = forward ? 0 : -1;
-    const int64_t high = forward ? n : n - 1;
-    if (bound < 0)
-      return bound < -n ? low : bound + n;
-    return bound > high ? high : bound;
-  };
   const bool forward = step > 0;
-  const int64_t first = clamp(start, forward);
-  const int64_t last = clamp(stop, forward);
+  auto clamp = [&](int64_t bound, int64_t low, int64_t high) -> int64_t {
+    // `bound + n` cannot overflow: n is a nonnegative extent and the sum is
+    // taken only for a negative bound.
+    if (bound < 0)
+      bound += n;
+    return std::min(std::max(bound, low), high);
+  };
+  const int64_t first = forward ? clamp(start, 0, n) : clamp(start, 0, n - 1);
+  const int64_t last = forward ? clamp(stop, 0, n) : clamp(stop, -1, n - 1);
   if (forward)
     return last > first ? (last - first + step - 1) / step : 0;
   return first > last ? (first - last + (-step) - 1) / (-step) : 0;
@@ -747,10 +780,13 @@ LogicalResult FakeQuantizeOp::verify() {
                                            {"output_high", getOutputHigh()},
                                            {"result", getResult()}})))
     return failure();
-  if (getLevels() < 2)
+  // I64Attr is signless and reads back unsigned; levels is signed, so a
+  // negative value is refused here rather than written as a huge count.
+  const auto levels = static_cast<int64_t>(getLevels());
+  if (levels < 2)
     return emitOpError() << "expects at least 2 levels, as the specification "
                             "states, but levels is "
-                         << getLevels();
+                         << levels;
   if (getAutoBroadcast() != "numpy")
     return emitOpError() << "represents auto_broadcast = \"numpy\" only, but "
                             "it is \""

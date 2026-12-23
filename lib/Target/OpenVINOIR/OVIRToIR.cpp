@@ -260,6 +260,7 @@ private:
   std::string xml;
   llvm::raw_string_ostream os{xml};
   std::string weights;
+  bool wroteConstant = false;
   llvm::DenseMap<Value, Port> producers;
   llvm::DenseMap<Value, std::vector<std::string>> tensorNames;
   llvm::StringSet<> usedNames;
@@ -321,6 +322,7 @@ LogicalResult Writer::writeConstantData(ConstantOp op) {
   const size_t count = static_cast<size_t>(type.getNumElements());
   ArrayRef<char> raw = dense.getRawData();
   const size_t offset = weights.size();
+  wroteConstant = true;
   if (dense.isSplat()) {
     for (size_t i = 0; i < count; ++i)
       weights.append(raw.data(), elementBytes);
@@ -475,6 +477,13 @@ LogicalResult Writer::run(raw_ostream &xmlOut, raw_ostream &weightsOut) {
   os << "\t</edges>\n";
   os << "</net>\n";
 
+  // OpenVINO reads an empty weights file as no buffer at all, and then
+  // refuses even a zero element Const that points into it ("ptr is Null"),
+  // which a module whose only constants are empty (a Transpose's empty
+  // order) would be. One zero byte after the last constant keeps the file
+  // non-empty; no Const's offset or size covers it.
+  if (wroteConstant && weights.empty())
+    weights.push_back('\0');
   xmlOut << xml;
   weightsOut << weights;
   return success();

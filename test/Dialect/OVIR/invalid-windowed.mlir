@@ -126,6 +126,14 @@ func.func @max_pool_wrong_result(%x: tensor<1x4x8x8xf16>) {
 
 // -----
 
+func.func @avg_pool_pad_not_below_kernel(%x: tensor<1x4x8x8xf16>) {
+  // expected-error @+1 {{'ovir.AvgPool' op with exclude_pad, expects each pad to be smaller than the kernel extent, as OpenVINO checks, so that no window lies wholly in the padding, but on spatial axis 1 the kernel is 2 and the pads are 0 and 2}}
+  %0 = ovir.AvgPool %x {exclude_pad = true, kernel = array<i64: 2, 2>, pads_begin = array<i64: 0, 0>, pads_end = array<i64: 0, 2>, strides = array<i64: 2, 2>} : (tensor<1x4x8x8xf16>) -> tensor<1x4x4x5xf16>
+  return
+}
+
+// -----
+
 func.func @avg_pool_auto_pad(%x: tensor<1x4x8x8xf16>) {
   // expected-error @+1 {{'ovir.AvgPool' op represents explicit padding only, so expects auto_pad = "explicit", but it is "valid"}}
   %0 = ovir.AvgPool %x {auto_pad = "valid", exclude_pad = true, kernel = array<i64: 2, 2>, pads_begin = array<i64: 0, 0>, pads_end = array<i64: 0, 0>, strides = array<i64: 2, 2>} : (tensor<1x4x8x8xf16>) -> tensor<1x4x4x4xf16>

@@ -411,7 +411,10 @@ def OVIR_AvgPoolOp : OVIR_Op<"AvgPool", "AvgPool", 1, [Pure]> {
     writes `exclude-pad`. It is required, as in the specification, and the
     lowering sets it to `true`: `npu.avg_pool2d` divides by the number of
     input elements in the window. Version 1, for the reason MaxPool is;
-    the same `rounding_type` and `auto_pad` rule.
+    the same `rounding_type` and `auto_pad` rule. With `exclude_pad`, every
+    pad is smaller than the kernel extent on its axis, as OpenVINO's shape
+    inference checks and as `npu.avg_pool2d` requires: a window wholly in
+    the padding would average nothing.
   }];
   let arguments = (ins
       OVIR_FloatTensor:$input,
@@ -520,7 +523,8 @@ def OVIR_MVNOp : OVIR_Op<"MVN", "MVN", 6, [Pure]> {
     the axes as an input and `eps_mode`.
 
     `axes` is a rank 1 i64 tensor from an `ovir.Constant`, each in
-    `[-rank, rank)` and none repeated. `eps` is positive and finite, and
+    `[-rank, rank)` and none repeated (`-1` and `rank - 1` are one axis), so
+    there are at most rank of them, as OpenVINO checks. `eps` is positive and finite, and
     `eps_mode` is `inside_sqrt` or `outside_sqrt`. The result type is the
     input type.
   }];
@@ -657,7 +661,7 @@ def OVIR_ConcatOp : OVIR_Op<"Concat", "Concat", 1, [Pure]> {
 }
 
 def OVIR_SliceOp : OVIR_Op<"Slice", "Slice", 8, [Pure]> {
-  let summary = "`data[start:stop:step]` per axis, Python's slicing.";
+  let summary = "`data[start:stop:step]` per axis, ONNX's slicing.";
   let description = [{
     OpenVINO: Slice-8.
     Serves: npu.slice.
@@ -673,9 +677,12 @@ def OVIR_SliceOp : OVIR_Op<"Slice", "Slice", 8, [Pure]> {
     the slice itself, with no masks to get wrong. The three bounds are rank
     1 i64 tensors from `ovir.Constant`s of one length, at most the input
     rank, applying to the leading axes; the optional `axes` input is not
-    represented. Each axis follows Python's `slice.indices`: negative bounds
-    count from the end, out of range bounds are clamped, a step may be
-    negative and must not be 0.
+    represented. Each axis follows ONNX Slice, as OpenVINO does: a negative
+    bound counts from the end; then the start is clamped to `[0, n]` and the
+    stop to `[0, n]`, or for a negative step to `[0, n - 1]` and
+    `[-1, n - 1]`. A step may be negative and must not be 0. This is
+    Python's `slice.indices` except for a negative step with a start before
+    the first element: Python's slice is empty, OpenVINO's starts at 0.
   }];
   let arguments = (ins
       OVIR_AnyTensor:$input,

@@ -116,6 +116,7 @@ func.func @contractions(%x: tensor<1x197x192xf16>, %w: tensor<192x576xf16>,
 // CHECK: ovir.Concat %{{.*}}, %{{.*}} {axis = -3 : i64} : (tensor<1x4x8x8xf16>, tensor<1x6x8x8xf16>) -> tensor<1x10x8x8xf16>
 // CHECK: ovir.Slice %{{.*}}, %{{.*}}, %{{.*}}, %{{.*}} : (tensor<3x197x64xi8>, tensor<1xi64>, tensor<1xi64>, tensor<1xi64>) -> tensor<1x197x64xi8>
 // CHECK: ovir.Slice %{{.*}}, %{{.*}}, %{{.*}}, %{{.*}} : (tensor<10x5xf16>, tensor<2xi64>, tensor<2xi64>, tensor<2xi64>) -> tensor<5x3xf16>
+// CHECK: ovir.Slice %{{.*}}, %{{.*}}, %{{.*}}, %{{.*}} : (tensor<10x5xf16>, tensor<1xi64>, tensor<1xi64>, tensor<1xi64>) -> tensor<1x5xf16>
 // GENERIC: "ovir.Reshape"(%{{.*}}, %{{.*}}) <{special_zero = false}>
 // GENERIC: "ovir.Transpose"(%{{.*}}, %{{.*}}) : (tensor<1x8x4x2xf16>, tensor<4xi64>) -> tensor<1x4x2x8xf16>
 // GENERIC: "ovir.Concat"(%{{.*}}, %{{.*}}) <{axis = 1 : i64}>
@@ -137,11 +138,19 @@ func.func @data_movement(%x: tensor<1x512x1x1xf16>, %t: tensor<1x8x4x2xf16>,
   %stop = ovir.Constant dense<3> : tensor<1xi64>
   %step = ovir.Constant dense<1> : tensor<1xi64>
   %6 = ovir.Slice %s, %start, %stop, %step : (tensor<3x197x64xi8>, tensor<1xi64>, tensor<1xi64>, tensor<1xi64>) -> tensor<1x197x64xi8>
-  // Python's data[8:-100:-2, 100:-6:-2] on 10x5: rows 8, 6, 4, 2 and 0, columns 4, 2 and 0.
+  // data[8:-100:-2, 100:-6:-2] on 10x5: rows 8, 6, 4, 2 and 0, columns 4, 2
+  // and 0, in ONNX's slicing as in Python's.
   %rs = ovir.Constant dense<[8, 100]> : tensor<2xi64>
   %re = ovir.Constant dense<[-100, -6]> : tensor<2xi64>
   %rst = ovir.Constant dense<[-2, -2]> : tensor<2xi64>
   %7 = ovir.Slice %r, %rs, %re, %rst : (tensor<10x5xf16>, tensor<2xi64>, tensor<2xi64>, tensor<2xi64>) -> tensor<5x3xf16>
+  // Where the two differ: data[-12:-13:-1], a negative step with a start
+  // before the first row. ONNX and OpenVINO clamp the start to row 0, so the
+  // slice is row 0; Python's is empty.
+  %bs = ovir.Constant dense<-12> : tensor<1xi64>
+  %be = ovir.Constant dense<-13> : tensor<1xi64>
+  %bst = ovir.Constant dense<-1> : tensor<1xi64>
+  %8 = ovir.Slice %r, %bs, %be, %bst : (tensor<10x5xf16>, tensor<1xi64>, tensor<1xi64>, tensor<1xi64>) -> tensor<1x5xf16>
   return
 }
 

@@ -140,7 +140,10 @@ here, because an MLIR attribute name cannot hold a hyphen; the serializer
 writes `exclude-pad`. It is required, as in the specification, and the
 lowering sets it to `true`: `npu.avg_pool2d` divides by the number of
 input elements in the window. Version 1, for the reason MaxPool is;
-the same `rounding_type` and `auto_pad` rule.
+the same `rounding_type` and `auto_pad` rule. With `exclude_pad`, every
+pad is smaller than the kernel extent on its axis, as OpenVINO's shape
+inference checks and as `npu.avg_pool2d` requires: a window wholly in
+the padding would average nothing.
 
 Traits: `AlwaysSpeculatableImplTrait`
 
@@ -933,7 +936,8 @@ LayerNormalization operation in any opset, and MVN-6 is the version with
 the axes as an input and `eps_mode`.
 
 `axes` is a rank 1 i64 tensor from an `ovir.Constant`, each in
-`[-rank, rank)` and none repeated. `eps` is positive and finite, and
+`[-rank, rank)` and none repeated (`-1` and `rank - 1` are one axis), so
+there are at most rank of them, as OpenVINO checks. `eps` is positive and finite, and
 `eps_mode` is `inside_sqrt` or `outside_sqrt`. The result type is the
 input type.
 
@@ -1152,7 +1156,7 @@ Effects: `MemoryEffects::Effect{}`
 
 ### `ovir.Slice` (ovir::SliceOp)
 
-_`data[start:stop:step]` per axis, Python's slicing._
+_`data[start:stop:step]` per axis, ONNX's slicing._
 
 Syntax:
 
@@ -1175,9 +1179,12 @@ steps on every axis. Slice-8 rather than StridedSlice-1: its bounds are
 the slice itself, with no masks to get wrong. The three bounds are rank
 1 i64 tensors from `ovir.Constant`s of one length, at most the input
 rank, applying to the leading axes; the optional `axes` input is not
-represented. Each axis follows Python's `slice.indices`: negative bounds
-count from the end, out of range bounds are clamped, a step may be
-negative and must not be 0.
+represented. Each axis follows ONNX Slice, as OpenVINO does: a negative
+bound counts from the end; then the start is clamped to `[0, n]` and the
+stop to `[0, n]`, or for a negative step to `[0, n - 1]` and
+`[-1, n - 1]`. A step may be negative and must not be 0. This is
+Python's `slice.indices` except for a negative step with a start before
+the first element: Python's slice is empty, OpenVINO's starts at 0.
 
 Traits: `AlwaysSpeculatableImplTrait`
 
