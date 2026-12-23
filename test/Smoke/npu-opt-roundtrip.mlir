@@ -2,13 +2,12 @@
 //
 // SPDX-License-Identifier: MIT
 
-// The P0 suite has nothing of this project's own to test, because the npu
-// dialect does not exist until P2. What it can test is that the harness works
-// end to end on Windows: npu-opt was built, lit substitutes it, FileCheck is
+// The harness test, written at P0 before the npu dialect existed, and kept
+// free of it on purpose: npu-opt was built, lit substitutes it, FileCheck is
 // found in the LLVM tree, the internal shell runs the pipe, and a func module
-// survives a parse, a pass and a print through the driver. If P2 opens with a
-// broken dialect, this test having passed says the fault is in the dialect and
-// not in the build.
+// survives a parse, a pass and a print through the driver. When the dialect
+// tests (test/Dialect/NPU) fail and this passes, the fault is in the dialect
+// and not in the build.
 
 // RUN: npu-opt %s | FileCheck %s --check-prefix=ROUNDTRIP
 // RUN: npu-opt %s --canonicalize | FileCheck %s --check-prefix=CANON

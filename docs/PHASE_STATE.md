@@ -16,40 +16,43 @@ the open questions, and the exact next command.
 
 ## Current phase
 
-**P1, hardware walking skeleton, release 3.0.0.** Branch
-`phase/v3-p1-hardware-skeleton`, cut from `main` at ec0bfb5 (P0 merged).
-Local commits only; nothing pushed. The local gate is met; CI has not run
-on this branch.
+**P2, the `npu` dialect, release 3.0.0.** Branch
+`phase/v3-p2-npu-dialect`, cut from `main` at 15f8543 (P1 merged). Local
+commits only; nothing pushed. The local gate is met; CI has not run on this
+branch.
 
-## Gate (spec Section 18, P1 row, and the P1 brief)
+## Gate (spec Section 18, P2 row, and the P2 brief)
 
 | Clause | Status |
 |---|---|
-| `npu-run` executes an OpenVINO-compiled blob through Level Zero | **Verified** on the NPU 5010, driver 32.0.100.4841: four reference models, plus the committed fixture under pytest. |
-| Oracle agreement | **Verified, bitwise** for conv, matmul, eltwise and cnn (`experiments/p1/oracle.json`). No tolerance needed (ADR 0021). |
-| Determinism measured | **Verified:** 50 runs per path per model in 5 processes, one distinct output hash per path; two compiles give the same blob. Committed with manifests. |
-| Gate can fail | **Shown:** `oracle_run.py --inject-flip` exits 1 (`test_oracle_goes_red_on_a_flipped_byte`). |
-| Per layer profile captured and cross-checked | **Done** (`experiments/p1/profile_crosscheck.json`): names, order, types and execution units agree on all 16 layers; DPU and DMA times agree to about 1 us; SHAVE times are bimodal, recorded with every sample. |
-| `npu-objdump` inventory | **Verified** on all eight reference blobs (four models, with and without `PERF_COUNT`) and the committed fixture; text and JSON. |
-| Fuzz test | **Passes:** 400 cases per blob by default; a 5000 case campaign on each blob passes after D-0077. |
-| `check-npu` green locally | **Verified** in `build` (LLVM build tree) and `build-ci` (the packaged LLVM): 54 discovered, 54 passed (3 lit and 15 GoogleTest for npu-objdump, 29 runtime GoogleTest, 4 registration, 2 smoke, 1 bindings). |
-| pytest, including `npu` tests | **21 passed, 0 skipped** on this laptop. The CI tool step replayed against `build-ci/bin` with `NPU_REQUIRE_TOOLS=1`: 13 passed. |
-| Lints | dash lint clean and self test 8 of 8, `reuse lint` compliant, ruff, black and mypy clean, clang-format clean on the 20 new C++ files. |
-| ADRs | 0018 (Level Zero headers and loading), 0019 (runtime), 0020 (objdump parser), 0021 (determinism). |
-| Device recovery | Not needed: no timeout or watchdog exit happened in P1. |
+| `check-npu` green in `build` and `build-ci` | **Verified:** 91 discovered, 91 passed in each (13 dialect lit files, 23 shape arithmetic GoogleTests, 5 registration, 2 smoke, and P1's 48). |
+| pytest green | **45 passed, 0 skipped** on this laptop, `npu` tests included (24 new: 11 reachability, 7 coverage, 6 census schema). |
+| Every op and verifier rule has lit coverage | **Verified mechanically** by `scripts/dialect_coverage.py`: 22 ops each with a custom form round trip, a generic form and a diagnostic; 45 verifier rules each matched to an expected-error; 4 type constraint summaries, a dynamic shape and an encoding refused. |
+| Op set matches the committed census | **Verified** by the same script in both directions: 28 ONNX op types in `experiments/p2/op_census.json`, every one named by an op's `Census:` line or by `Census, no op: Identity.`, and no `Census:` name the census lacks. |
+| Quantization ADR decided, implemented, tested | **Done:** ADR 0024, `npu.quantize` and `npu.dequantize` with verifiers and lit tests. |
+| `DIALECT_REFERENCE.md` generated, staleness gate can fail | **Shown red twice:** an ODS edit not regenerated, and a hand edit of the committed file, each give `git diff --exit-code` exit 1 after `npu-dialect-doc`. |
+| Reachability checker passes | **Passes:** 22 imported computation ops, no structural ones, 132 (op, layer) exemptions dated 2026-12-23, 42 resolving at P3 and 90 at P4. Shown red by removing one entry, and `--due P4` fails all 132. |
+| Lints | dash lint clean and self test 8 of 8, `reuse lint` compliant, ruff, black and mypy clean, clang-format clean on the 11 new or changed C++ files. |
+| ADRs | 0022 (op set and census), 0023 (ViT-Tiny), 0024 (quantization), 0025 (machinery ported from e1a94d3). |
 
 ## Open questions for the owner
 
-1. Push `phase/v3-p1-hardware-skeleton` and check that CI is green,
-   especially the new build-and-test step, which has only been replayed
-   locally.
-2. The SHAVE cores' two speeds are not explained by public information.
-   Whether P5's cost model needs them characterised is a P5 question.
-3. The committed fixture `test/ObjDump/Inputs/probe_conv.blob` is compiler
-   output for this project's own seeded model, marked MIT in REUSE.toml.
-   Confirm that is acceptable, or replace it with a fixture compiled at
-   test time.
-4. Whether WSL2 can reach the NPU (spec Section 3) is still unchecked and
+1. Push `phase/v3-p2-npu-dialect` and check that CI is green, especially
+   the new staleness step in build-and-test, which has only been replayed
+   locally against `build`.
+2. **The export opset.** The census used opset 23, where ViT's attention
+   is one `Attention` node. P3 pins the importer's opset; below 23 the
+   census is rerun and the op set revisited (ADR 0022).
+3. **The P4 deadline and quantization.** `npu.quantize` and
+   `npu.dequantize` can only leave the exemption block by P4 if P4 builds
+   an INT8 QDQ microbenchmark, because no FP32 suite model contains them
+   until P7. Their entries name P4 on that basis (ADR 0024,
+   `docs/EXEMPTIONS.md`). Confirm, or accept dated P7 entries as the one
+   exception to the deadline.
+4. The ViT-Tiny pretrained weight licence is verified at P3 (ADR 0023).
+5. `unittests/Registration/RegistrationTest.cpp` has a clang-format
+   violation that predates P2 (it is on `main`); P2 left the lines alone.
+6. Whether WSL2 can reach the NPU (spec Section 3) is still unchecked and
    still not needed.
 
 ## Next command
@@ -58,6 +61,9 @@ Locally, inside `vcvars64.bat`:
 
 ```
 cmake --build C:/dev/npu-mlir/build --target check-npu
+cmake --build C:/dev/npu-mlir/build --target npu-dialect-doc
+git diff --exit-code docs/DIALECT_REFERENCE.md
 .venv\Scripts\python -m pytest
-.venv\Scripts\python scripts\oracle_run.py --json experiments\p1\oracle.json
+python scripts\check-reachability.py
+python scripts\dialect_coverage.py
 ```
