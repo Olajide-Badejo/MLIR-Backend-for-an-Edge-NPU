@@ -4446,3 +4446,29 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
 - **Resolved:** 2026-12-23, cab316a. Both paths are converted to CMake form
   (forward slashes) before substitution. The replay with backslashed input
   writes forward slashes and passes 7 of 7.
+
+### D-0075 the offline compile test assumed every OpenVINO wheel ships the NPU compiler
+
+- **Found:** 2026-12-23, P0, by CI run 51205942782, job `python
+  (ubuntu-latest)`.
+- **Reproduce:** at 857e261, run `python -m pytest` on Linux with the lock
+  file installed. `test_offline_compile_for_platform_5010` fails with result
+  `fail` and `Cannot load library
+  ".../openvino/libs/libopenvino_intel_npu_compiler_loader.so": ... cannot open
+  shared object file: No such file or directory`.
+- **What was wrong:** the gap is in the dependency, and the defect is this
+  project's assumption about it. The openvino 2026.5.1 Linux x86_64 wheel
+  (manylinux_2_28, sha256 e5861b1d6cc8ad19..., the digest PyPI lists) has 979
+  entries and exactly one NPU library, `openvino/libs/libopenvino_intel_npu_plugin.so`;
+  its RECORD names no `npu_compiler` file. The Windows wheel installed in the
+  project venv carries the plugin, `openvino_intel_npu_compiler.dll`,
+  `openvino_intel_npu_compiler_loader.dll` and
+  `openvino_intel_npu_vm_runtime.dll`. The probe reported the missing library
+  as an ordinary failed compile, and the test had no way to tell the two
+  apart.
+- **Resolved:** 2026-12-23, fba1413. The probe classifies a load failure of an
+  `npu_compiler` library as `compiler-unavailable` (exit status 3) and names
+  the library. The offline test fails on Windows for any result but pass, and
+  elsewhere skips, with the library quoted, only on that result. The same CI
+  run verified offline compilation on windows-latest, which is now CI's
+  offline proof (ADR 0016).

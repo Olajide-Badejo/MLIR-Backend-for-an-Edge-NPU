@@ -82,11 +82,32 @@ What was measured on the laptop on 2026-12-22, OpenVINO 2026.5.1, NPU driver
   `PLUGIN`. For platform 5010 on this laptop the driver compiler works but its
   blob differs from the plugin compiler's (2203 of 41089 bytes differ).
 
-That is strong evidence, not proof: the laptop has an NPU, so "does not need
-the device" is inferred from the platform 4000 result. **The first real proof
-is the `python` job on a hosted runner**, which has none. If it is red, offline
-compilation does not work there, and Section 17's offline clause is answered in
-the negative.
+That was strong evidence, not proof: the laptop has an NPU, so "does not need
+the device" was inferred from the platform 4000 result. The proof had to come
+from a hosted runner, which has none.
+
+**Verified on windows-latest, CI run 51205942782 (2026-12-23).** The runner's
+OpenVINO saw only `['CPU']`; the offline probe compiled for platform 5010,
+exported the blob, and its checks `elf_magic` and `elf_parses` were true,
+result pass. Offline compilation works with no NPU present, and Section 17's
+offline clause is answered yes for Windows.
+
+**Not possible on Linux with the pip wheel.** The same run failed on
+ubuntu-latest: the openvino 2026.5.1 Linux x86_64 wheel
+(`openvino-2026.5.1-23908-cp312-cp312-manylinux_2_28_x86_64.whl`, sha256
+`e5861b1d6cc8ad19...`) ships `libopenvino_intel_npu_plugin.so` and no NPU
+compiler or compiler loader, while the Windows wheel ships
+`openvino_intel_npu_compiler.dll`, `openvino_intel_npu_compiler_loader.dll`
+and `openvino_intel_npu_vm_runtime.dll` beside the plugin. That was confirmed
+from the wheel's own file list and RECORD, not inferred from the error
+(D-0075). The probe reports this case as `compiler-unavailable` with the
+missing library named, and the offline pytest skips on it, with that reason
+printed, on non-Windows platforms only. On Windows the same result fails the
+test.
+
+**CI's offline proof is therefore the Windows `python` job.** The Linux job
+still runs every other test, and would start compiling for real, and must then
+pass, if a later wheel ships the compiler.
 
 ### Hardware runs stay on the laptop
 
@@ -95,6 +116,10 @@ with a printed reason. A self-hosted runner on the laptop remains an owner
 decision (spec Section 17).
 
 ## Consequences
+
+- Offline NPU compilation is a Windows capability with the pip wheel as of
+  OpenVINO 2026.5.1. Anything in CI that needs a compiled blob runs on
+  windows-latest.
 
 - CI needs the release asset to exist before `build-and-test` can be green.
   Until the owner publishes it, that job is red by design.
