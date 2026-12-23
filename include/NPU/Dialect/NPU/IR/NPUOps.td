@@ -359,4 +359,148 @@ def NPU_AvgPool2DOp : NPU_Pool2DOp<"avg_pool2d"> {
   }];
 }
 
+//===----------------------------------------------------------------------===//
+// Contractions and normalizations.
+//===----------------------------------------------------------------------===//
+
+def NPU_MatMulOp : NPU_Op<"matmul", [Pure]> {
+  let summary = "Matrix product with broadcast batch dimensions.";
+  let description = [{
+    Census: MatMul, Gemm.
+    Reachability: imported computation.
+
+    ```mlir
+    %y = npu.matmul %x, %w : (tensor<1x197x192xf32>, tensor<192x576xf32>)
+        -> tensor<1x197x576xf32>
+    ```
+
+    ONNX `MatMul` semantics for operands of rank 2 or more:
+    `[..., M, K] x [..., K, N] -> [broadcast(...), M, N]`. The census needs
+    rank 3 by rank 2 (48 in `vit_tiny_patch16_224`), rank 2 by rank 2
+    (`conv_bn_relu_stack`, the matmul microbenchmark) and every `Gemm`:
+    each one in the census (13, across seven models) is a fully connected
+    layer with `alpha = 1`, `beta = 1`, `transA = 0`, `transB = 1` and a
+    constant weight, so it imports as this op on the transposed constant,
+    then `npu.add` for the bias. The rank 1 promotion of ONNX `MatMul` is
+    not in the census and not represented.
+
+    The verifier checks one float element type, the ranks, the contracted
+    extents, the batch broadcast and the result shape.
+  }];
+  let arguments = (ins NPU_FloatTensor:$lhs, NPU_FloatTensor:$rhs);
+  let results = (outs NPU_FloatTensor:$result);
+  let assemblyFormat = [{
+    $lhs `,` $rhs attr-dict `:` functional-type(operands, results)
+  }];
+  let hasVerifier = 1;
+}
+
+def NPU_BatchNormOp : NPU_Op<"batch_norm", [Pure]> {
+  let summary = "Inference batch normalization over the channel axis.";
+  let description = [{
+    Census: BatchNormalization.
+    Reachability: imported computation.
+
+    ```mlir
+    %y = npu.batch_norm %x, %gamma, %beta, %mean, %var {epsilon = 9.99999974E-6 : f32}
+        : (tensor<1x8x8x8xf32>, tensor<8xf32>, tensor<8xf32>, tensor<8xf32>,
+           tensor<8xf32>) -> tensor<1x8x8x8xf32>
+    ```
+
+    `y = gamma * (x - mean) / sqrt(variance + epsilon) + beta` per channel
+    of an NCHW input. The census finds it in one model only: v2's
+    `conv_bn_relu_stack`, built by hand so that it survives. Every trained
+    CNN's export folds BatchNorm into the preceding convolution, so folding
+    it is not this op's concern; P8 may fold this one. The four parameters
+    are rank 1, one element per channel, and `epsilon` is finite and not
+    negative. The result type is the input type.
+  }];
+  let arguments = (ins
+      NPU_FloatTensor:$input,
+      NPU_FloatTensor:$gamma,
+      NPU_FloatTensor:$beta,
+      NPU_FloatTensor:$mean,
+      NPU_FloatTensor:$variance,
+      F32Attr:$epsilon
+  );
+  let results = (outs NPU_FloatTensor:$result);
+  let assemblyFormat = [{
+    $input `,` $gamma `,` $beta `,` $mean `,` $variance attr-dict `:`
+        functional-type(operands, results)
+  }];
+  let hasVerifier = 1;
+}
+
+def NPU_LayerNormOp : NPU_Op<"layer_norm", [Pure]> {
+  let summary = "Layer normalization over the last axis, with scale and bias.";
+  let description = [{
+    Census: LayerNormalization.
+    Reachability: imported computation.
+
+    ```mlir
+    %y = npu.layer_norm %x, %scale, %bias {epsilon = 9.99999997E-7 : f32}
+        : (tensor<1x197x192xf32>, tensor<192xf32>, tensor<192xf32>)
+        -> tensor<1x197x192xf32>
+    ```
+
+    `y = (x - mean) / sqrt(var + epsilon) * scale + bias`, with the mean and
+    the (biased) variance over the last axis. 25 times in
+    `vit_tiny_patch16_224`, every one with `axis = -1`, `epsilon = 1e-6`,
+    `stash_type = 1` (statistics in f32) and both scale and bias present, so
+    the op has exactly that: normalization over the last axis only, scale
+    and bias required, rank 1 with the last axis's extent. The result type
+    is the input type.
+  }];
+  let arguments = (ins
+      NPU_FloatTensor:$input,
+      NPU_FloatTensor:$scale,
+      NPU_FloatTensor:$bias,
+      F32Attr:$epsilon
+  );
+  let results = (outs NPU_FloatTensor:$result);
+  let assemblyFormat = [{
+    $input `,` $scale `,` $bias attr-dict `:` functional-type(operands, results)
+  }];
+  let hasVerifier = 1;
+}
+
+def NPU_ScaledDotProductAttentionOp
+    : NPU_Op<"scaled_dot_product_attention", [Pure]> {
+  let summary = "`softmax(Q * K^T / sqrt(D)) * V`, per batch and head.";
+  let description = [{
+    Census: Attention.
+    Reachability: imported computation.
+
+    ```mlir
+    %o = npu.scaled_dot_product_attention %q, %k, %v
+        : (tensor<1x3x197x64xf32>, tensor<1x3x197x64xf32>, tensor<1x3x197x64xf32>)
+        -> tensor<1x3x197x64xf32>
+    ```
+
+    Query `[B, H, Sq, D]`, key `[B, H, Skv, D]`, value `[B, H, Skv, Dv]`,
+    result `[B, H, Sq, Dv]`: the softmax runs over the key positions, and
+    the scale is `1 / sqrt(D)`.
+
+    At opset 23 the exporter writes ViT-Tiny's attention as one ONNX
+    `Attention` node (12 of them), not as two MatMuls and a Softmax, so the
+    suite needs this computation and not a softmax op. Every census instance
+    has three rank 4 inputs, no mask, `is_causal = 0`, the default scale,
+    no softcap and equal head counts for query and key, and the op has
+    exactly that. OpenVINO has the same op (`ScaledDotProductAttention`);
+    whether P4 emits it or a decomposition is P4's decision. If P3 pins an
+    opset below 23, the export decomposes and the census is rerun
+    (ADR 0022).
+  }];
+  let arguments = (ins
+      NPU_FloatTensor:$query,
+      NPU_FloatTensor:$key,
+      NPU_FloatTensor:$value
+  );
+  let results = (outs NPU_FloatTensor:$result);
+  let assemblyFormat = [{
+    $query `,` $key `,` $value attr-dict `:` functional-type(operands, results)
+  }];
+  let hasVerifier = 1;
+}
+
 #endif // NPU_OPS

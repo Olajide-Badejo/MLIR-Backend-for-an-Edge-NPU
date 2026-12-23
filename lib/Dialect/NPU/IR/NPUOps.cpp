@@ -197,6 +197,16 @@ LogicalResult verifyWindow(Operation *op, RankedTensorType input,
   return success();
 }
 
+/// The epsilon of a normalization: finite and not negative.
+LogicalResult verifyEpsilon(Operation *op, FloatAttr epsilon) {
+  const float value = epsilon.getValue().convertToFloat();
+  if (std::isfinite(value) && value >= 0.0f)
+    return success();
+  return op->emitOpError()
+         << "expects a finite epsilon of at least 0, but epsilon is "
+         << epsilon;
+}
+
 } // namespace
 
 //===----------------------------------------------------------------------===//
@@ -359,3 +369,123 @@ template <typename PoolOp> LogicalResult verifyPool(PoolOp op) {
 LogicalResult MaxPool2DOp::verify() { return verifyPool(*this); }
 
 LogicalResult AvgPool2DOp::verify() { return verifyPool(*this); }
+
+//===----------------------------------------------------------------------===//
+// Contractions and normalizations.
+//===----------------------------------------------------------------------===//
+
+LogicalResult MatMulOp::verify() {
+  if (failed(verifySameElementType(
+          *this,
+          {{"lhs", getLhs()}, {"rhs", getRhs()}, {"result", getResult()}})))
+    return failure();
+  ArrayRef<int64_t> lhs = tensorType(getLhs()).getShape();
+  ArrayRef<int64_t> rhs = tensorType(getRhs()).getShape();
+  MatMulShapeResult shape = computeMatMulShape(lhs, rhs);
+  switch (shape.error) {
+  case MatMulError::None:
+    break;
+  case MatMulError::RankBelowTwo:
+    return emitOpError() << "expects both operands to have rank 2 or more "
+                            "(ONNX MatMul without rank 1 promotion), but the "
+                            "lhs is "
+                         << formatShape(lhs) << " and the rhs is "
+                         << formatShape(rhs);
+  case MatMulError::ContractionMismatch:
+    return emitOpError() << "expects the contracted extents, the lhs's last "
+                            "and the rhs's second to last, to agree, but they "
+                            "are "
+                         << lhs.back() << " and " << rhs[rhs.size() - 2];
+  case MatMulError::BatchNotBroadcastable:
+    return emitOpError() << "expects the batch dimensions, all but the last "
+                            "two, to broadcast under numpy rules, but the lhs "
+                            "is "
+                         << formatShape(lhs) << " and the rhs is "
+                         << formatShape(rhs);
+  }
+  return verifyResultShape(*this, shape.shape);
+}
+
+LogicalResult BatchNormOp::verify() {
+  if (failed(verifySameElementType(*this, {{"input", getInput()},
+                                           {"gamma", getGamma()},
+                                           {"beta", getBeta()},
+                                           {"mean", getMean()},
+                                           {"variance", getVariance()},
+                                           {"result", getResult()}})) ||
+      failed(verifyRank(*this, "input", getInput(), 4)))
+    return failure();
+  RankedTensorType input = tensorType(getInput());
+  const int64_t channels = input.getDimSize(1);
+  const std::pair<StringRef, Value> parameters[] = {
+      {"gamma", getGamma()},
+      {"beta", getBeta()},
+      {"mean", getMean()},
+      {"variance", getVariance()}};
+  for (auto [name, value] : parameters) {
+    RankedTensorType type = tensorType(value);
+    if (type.getRank() != 1 || type.getDimSize(0) != channels)
+      return emitOpError() << "expects gamma, beta, mean and variance each to "
+                              "be rank 1 with one element per channel, "
+                           << channels << ", but " << name << " is " << type;
+  }
+  if (failed(verifyEpsilon(*this, getEpsilonAttr())))
+    return failure();
+  return verifyResultShape(*this, input.getShape());
+}
+
+LogicalResult LayerNormOp::verify() {
+  if (failed(verifySameElementType(*this, {{"input", getInput()},
+                                           {"scale", getScale()},
+                                           {"bias", getBias()},
+                                           {"result", getResult()}})))
+    return failure();
+  RankedTensorType input = tensorType(getInput());
+  if (input.getRank() < 1)
+    return emitOpError() << "expects an input of rank 1 or more, to normalize "
+                            "over its last axis, but it is "
+                         << input;
+  const int64_t extent = input.getShape().back();
+  const std::pair<StringRef, Value> parameters[] = {{"scale", getScale()},
+                                                    {"bias", getBias()}};
+  for (auto [name, value] : parameters) {
+    RankedTensorType type = tensorType(value);
+    if (type.getRank() != 1 || type.getDimSize(0) != extent)
+      return emitOpError() << "expects the scale and the bias each to be rank "
+                              "1 with one element per position of the last "
+                              "axis, "
+                           << extent << ", but " << name << " is " << type;
+  }
+  if (failed(verifyEpsilon(*this, getEpsilonAttr())))
+    return failure();
+  return verifyResultShape(*this, input.getShape());
+}
+
+LogicalResult ScaledDotProductAttentionOp::verify() {
+  if (failed(verifySameElementType(*this, {{"query", getQuery()},
+                                           {"key", getKey()},
+                                           {"value", getValue()},
+                                           {"result", getResult()}})) ||
+      failed(verifyRank(*this, "query", getQuery(), 4)) ||
+      failed(verifyRank(*this, "key", getKey(), 4)) ||
+      failed(verifyRank(*this, "value", getValue(), 4)))
+    return failure();
+  ArrayRef<int64_t> q = tensorType(getQuery()).getShape();
+  ArrayRef<int64_t> k = tensorType(getKey()).getShape();
+  ArrayRef<int64_t> v = tensorType(getValue()).getShape();
+  if (q[0] != k[0] || q[0] != v[0] || q[1] != k[1] || q[1] != v[1])
+    return emitOpError() << "expects query, key and value to agree on the "
+                            "batch and head extents, the first two, but query "
+                            "is "
+                         << formatShape(q) << ", key is " << formatShape(k)
+                         << " and value is " << formatShape(v);
+  if (q[3] != k[3])
+    return emitOpError() << "expects the query and the key to have the same "
+                            "head size, the last extent, but they are "
+                         << q[3] << " and " << k[3];
+  if (k[2] != v[2])
+    return emitOpError() << "expects the key and the value to have the same "
+                            "sequence length, the third extent, but they are "
+                         << k[2] << " and " << v[2];
+  return verifyResultShape(*this, {q[0], q[1], q[2], v[3]});
+}
