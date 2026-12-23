@@ -20,7 +20,7 @@ import sys
 from typing import Any
 
 import pytest
-from conftest import REPO
+from conftest import REPO, find_tool
 from npu_frontend import tolerances
 
 KERNELS = REPO / "experiments" / "p4" / "kernel_error.json"
@@ -109,6 +109,8 @@ def test_the_measurements_come_from_a_clean_tree(kernels: dict[str, Any]) -> Non
 
 @pytest.mark.npu
 def test_the_npu_kernels_are_still_within_the_constants() -> None:
+    for tool in ("npu-opt", "npu-translate", "npu-run"):
+        find_tool(tool)
     completed = subprocess.run(
         [sys.executable, str(REPO / "scripts" / "npu_kernel_error.py"), "--check"],
         capture_output=True,

@@ -337,6 +337,7 @@ def test_a_bound_through_an_op_without_a_rule_is_refused() -> None:
         refexec.execute(function, [_qdq_input()], arithmetic=tolerances.NPU_O0)
 
 
+@pytest.mark.usefixtures("npu_opt")
 def test_an_npu_contraction_accumulates_in_f32(monkeypatch: pytest.MonkeyPatch) -> None:
     """ADR 0036: a contraction's sum has the error scale of an f32 sum,
     whatever the compute type; with an f16 accumulator the same run's scale

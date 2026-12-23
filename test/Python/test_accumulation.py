@@ -18,7 +18,7 @@ import sys
 
 import numpy as np
 import pytest
-from conftest import REPO
+from conftest import REPO, find_tool
 from npu_compile import accumulation
 
 RESULT = REPO / "experiments" / "p4" / "accumulation.json"
@@ -117,6 +117,8 @@ def test_the_study_reaches_the_same_verdicts_on_the_npu(tmp_path: object) -> Non
     hypotheses must be refuted and consistent as in the committed result."""
     from pathlib import Path
 
+    for tool in ("npu-opt", "npu-translate", "npu-run"):
+        find_tool(tool)
     out = Path(str(tmp_path)) / "accumulation.json"
     completed = subprocess.run(
         [
