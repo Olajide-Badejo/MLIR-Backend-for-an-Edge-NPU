@@ -124,7 +124,8 @@ cmake --build build --target check-npu
 - This project looks up only `Python3_EXECUTABLE`, for lit and the bindings
   test, and builds no Python extension, so the two prefix trap above cannot
   bite here. `Python_EXECUTABLE` is passed as well so that both lookups agree
-  if a later phase adds one.
+  if a later phase adds one, and configure stops if the two name different
+  interpreters.
 - **Build type must be Release** to match the LLVM build. A Debug build of this
   project links the debug C++ runtime against an LLVM built with the release
   runtime, and MSVC refuses the mix (`_ITERATOR_DEBUG_LEVEL` and

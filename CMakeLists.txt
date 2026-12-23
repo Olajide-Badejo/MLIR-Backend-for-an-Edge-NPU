@@ -66,7 +66,36 @@ endif()
 # gets no Python3_EXECUTABLE from MLIRConfig, and without one add_lit_target
 # would hand llvm-lit.py to whatever the shell associates with .py files.
 find_package(Python3 3.12...<3.13 REQUIRED COMPONENTS Interpreter)
-message(STATUS "Python for lit and the bindings test: ${Python3_EXECUTABLE}")
+
+# The path goes into test/lit.site.cfg.py as a Python string literal, so it
+# must use forward slashes. A path given with backslashes, which is what
+# actions/setup-python reports on Windows, would otherwise be read with
+# escape sequences: "\x64" in C:\hostedtoolcache\...\x64\python.exe becomes
+# the letter d.
+cmake_path(CONVERT "${Python3_EXECUTABLE}" TO_CMAKE_PATH_LIST NPU_PYTHON_EXECUTABLE)
+message(STATUS "Python for lit and the bindings test: ${NPU_PYTHON_EXECUTABLE}")
+
+# FindPython has a second spelling, Python_EXECUTABLE, which LLVM's own
+# configure reads and which docs/BUILD.md therefore asks for alongside
+# Python3_EXECUTABLE. This project builds no Python extension and does not
+# need it, but when it is given it must name the same interpreter, or a later
+# phase that does look it up would silently use another Python (the trap
+# recorded in docs/BUILD.md).
+if(DEFINED Python_EXECUTABLE)
+  cmake_path(CONVERT "${Python_EXECUTABLE}" TO_CMAKE_PATH_LIST _npu_python_alt)
+  set(_npu_python_main "${NPU_PYTHON_EXECUTABLE}")
+  if(WIN32)
+    # Windows paths are case insensitive.
+    string(TOLOWER "${_npu_python_alt}" _npu_python_alt)
+    string(TOLOWER "${_npu_python_main}" _npu_python_main)
+  endif()
+  if(NOT _npu_python_alt STREQUAL _npu_python_main)
+    message(FATAL_ERROR
+      "Python_EXECUTABLE (${Python_EXECUTABLE}) and Python3_EXECUTABLE "
+      "(${Python3_EXECUTABLE}) name different interpreters. Pass the same one "
+      "for both; see docs/BUILD.md.")
+  endif()
+endif()
 
 # lit -sv is what the standalone example defaults to.
 set(LLVM_LIT_ARGS "-sv" CACHE STRING "Default options for lit")
@@ -104,17 +133,20 @@ if(NOT MLIR_PYTHON_PACKAGES_DIR)
 endif()
 set(MLIR_PYTHON_PACKAGES_DIR "${MLIR_PYTHON_PACKAGES_DIR}"
     CACHE PATH "Directory holding the MLIR Python bindings package")
+# Forward slashes, for the same reason as the Python path above.
+cmake_path(CONVERT "${MLIR_PYTHON_PACKAGES_DIR}" TO_CMAKE_PATH_LIST
+           NPU_MLIR_PYTHON_PACKAGES_DIR)
 
 set(NPU_HAVE_MLIR_PYTHON_BINDINGS OFF)
 if(MLIR_ENABLE_BINDINGS_PYTHON)
-  if(NOT EXISTS "${MLIR_PYTHON_PACKAGES_DIR}/mlir/ir.py")
+  if(NOT EXISTS "${NPU_MLIR_PYTHON_PACKAGES_DIR}/mlir/ir.py")
     message(FATAL_ERROR
       "The LLVM at ${NPU_LLVM_ROOT} was built with the MLIR Python bindings, "
       "but they were not found in any of: ${NPU_MLIR_PYTHON_CANDIDATES}. Set "
       "MLIR_PYTHON_PACKAGES_DIR to its python_packages/mlir_core directory.")
   endif()
   set(NPU_HAVE_MLIR_PYTHON_BINDINGS ON)
-  message(STATUS "MLIR Python bindings: ${MLIR_PYTHON_PACKAGES_DIR}")
+  message(STATUS "MLIR Python bindings: ${NPU_MLIR_PYTHON_PACKAGES_DIR}")
 else()
   message(STATUS
     "MLIR Python bindings: the LLVM was built without them, so the bindings "

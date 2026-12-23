@@ -209,12 +209,16 @@ jobs:
           ninja --version
           python --version
 
+      # setup-python reports a backslashed path; CMakeLists.txt normalises it
+      # before it reaches the generated lit config. Both FindPython spellings
+      # name it, as docs/BUILD.md asks.
       - name: Configure
         run: |
           cmake -G Ninja -S . -B build `
             -DCMAKE_BUILD_TYPE=Release `
             -DMLIR_DIR=C:/llvm/lib/cmake/mlir `
-            -DPython3_EXECUTABLE="${{ steps.python.outputs.python-path }}"
+            -DPython3_EXECUTABLE="${{ steps.python.outputs.python-path }}" `
+            -DPython_EXECUTABLE="${{ steps.python.outputs.python-path }}"
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       - name: Build
