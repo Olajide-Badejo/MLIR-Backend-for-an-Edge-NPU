@@ -215,12 +215,13 @@ add_subdirectory(test)
 # ---------------------------------------------------------------------------
 # npu-dialect-doc
 #
-# Regenerates docs/DIALECT_REFERENCE.md from the ODS source, so the reference
-# cannot drift from the dialect it documents. The generated file is committed
+# Regenerates docs/DIALECT_REFERENCE.md (the npu dialect) and, from P4,
+# docs/OVIR_REFERENCE.md (the ovir dialect) from the ODS source, so a
+# reference cannot drift from the dialect it documents. The generated file is committed
 # and CI regenerates it and diffs, which is what makes the drift a build
 # failure rather than a thing somebody notices months later.
 #
-# The generation itself is add_mlir_doc in include/NPU/Dialect/NPU/IR. This
+# The generation itself is add_mlir_doc in include/NPU/Dialect/*/IR. This
 # target is the copy step plus the header that says the file is generated, and
 # it is separate so that the committed file carries that header while the raw
 # mlir-tblgen output does not have to. Ported from 2.0.0 (ADR 0025).
@@ -230,6 +231,11 @@ add_custom_target(npu-dialect-doc
           -DGENERATED=${CMAKE_BINARY_DIR}/docs/NPU/NPUDialectReference.md
           -DOUTPUT=${NPU_SOURCE_DIR}/docs/DIALECT_REFERENCE.md
           -P ${NPU_SOURCE_DIR}/cmake/WriteDialectReference.cmake
-  DEPENDS NPUDialectReferenceDocGen
-  COMMENT "Regenerating docs/DIALECT_REFERENCE.md from the ODS source"
+  COMMAND ${CMAKE_COMMAND}
+          -DGENERATED=${CMAKE_BINARY_DIR}/docs/OVIR/OVIRDialectReference.md
+          -DOUTPUT=${NPU_SOURCE_DIR}/docs/OVIR_REFERENCE.md
+          -DDIALECT=OVIR
+          -P ${NPU_SOURCE_DIR}/cmake/WriteDialectReference.cmake
+  DEPENDS NPUDialectReferenceDocGen OVIRDialectReferenceDocGen
+  COMMENT "Regenerating docs/DIALECT_REFERENCE.md and docs/OVIR_REFERENCE.md from the ODS source"
   VERBATIM)
