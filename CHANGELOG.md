@@ -12,6 +12,39 @@ place of the simulated edge NPU. The repository is renamed
 v2 line's entries, which shipped as `v2.0.0` (tag at e1a94d3); they are left as
 written.
 
+### Phase P4, part A: the ovir dialect, the serializer, npu-compile and the first NPU runs
+
+- **The `ovir` dialect** (`include/NPU/Dialect/OVIR`, ADR 0032): 24 ops,
+  one per OpenVINO operation the lowering emits, each pinned to its opset
+  version (Const-1 to ScaledDotProductAttention-13), with the
+  specification's attributes and 55 verifier rules that check what
+  OpenVINO's shape inference checks. Generated reference
+  `docs/OVIR_REFERENCE.md`.
+- **The -O0 lowering** (`--convert-npu-to-ovir`, pipeline `--npu-o0`,
+  ADR 0033): every npu op lowers or is refused by name. Compute in f16
+  with Converts at the function boundary, f32 weights rounded once to
+  nearest even, quantize and dequantize pairs as FakeQuantize, quantized
+  weights as Convert, Subtract and Multiply, an i32 bias folded once.
+- **The serializer** (`npu-translate --ovir-to-ir`, ADR 0035): OpenVINO IR
+  version 11 XML and weights, deterministic; `read_model` accepts it and
+  finds the same layers.
+- **npu-compile** (`python -m npu_compile`, `docs/PIPELINE.md`, ADR 0034):
+  ONNX to an NPU blob with the plugin compiler, platform 5010, f16 and
+  LATENCY pinned, offline or on the device, with a manifest per compile.
+- **First runs on the NPU** (`scripts/npu_agreement.py`,
+  `experiments/p4/part-a.json`): the four P1 reference shapes, `lenet`,
+  `conv_bn_relu_stack` and `mb_conv_c64_h56_k3_f32` compile offline and on
+  the device to the same blob, run bitwise alike through npu-run and
+  OpenVINO, and agree with onnxruntime and the reference interpreter within
+  a provisional f16 tolerance.
+- **Coverage:** `scripts/ovir_coverage.py` (ops, lowerings, every
+  diagnostic of the three layers), in CI's lint job.
+- **CI:** npu-translate built and tested, the ovir reference diffed,
+  npu-compile's tests (read_model, structure, determinism, CPU runs,
+  offline compiles for 5010) in build-and-test.
+- **Fixed:** D-0078, a rank 0 ONNX initializer imported as rank 1;
+  D-0079, constants serialized with a layer type OpenVINO reads as empty.
+
 ### Phase P3: the ONNX frontend and the model suite
 
 - **ONNX importer** (`python/npu_frontend`, ported from v2 at e1a94d3,

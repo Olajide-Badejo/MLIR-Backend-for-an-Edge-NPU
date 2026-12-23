@@ -220,7 +220,26 @@ JSON report and the time, and do not reset or reconfigure the device from
 a script; spec Section 9 says the procedure is written here the first time
 it is needed.
 
-## 7. Publishing the LLVM package for CI
+## 7. npu-compile and the NPU agreement run (P4)
+
+The build also produces `build/bin/npu-translate.exe`, the OpenVINO IR
+serializer. `npu-compile` is the Python driver over the whole pipeline;
+[PIPELINE.md](PIPELINE.md) has its options and its manifest.
+
+```
+cd python
+..\.venv\Scripts\python -m npu_compile ..\.suite-cache\onnx\synthetic\lenet.onnx --out-dir %TEMP%\npu-compile-lenet --mode both
+cd ..
+.venv\Scripts\python scripts\npu_agreement.py
+```
+
+The second line compiles offline and on the device and says whether the
+blobs are byte identical. The last runs P4 part A's members on the NPU and
+writes `experiments/p4/part-a.json`; it needs the NPU and the fetched
+suite (`lenet` and `conv_bn_relu_stack` are exported with the suite venv,
+`python -I scripts/fetch_suite.py --group synthetic`).
+
+## 8. Publishing the LLVM package for CI
 
 CI does not build LLVM. It downloads the release asset
 `llvm-23.1.8-msvc-x64.zip` from the GitHub release
@@ -238,7 +257,7 @@ relocatable `bin\llvm-lit.py`, checks the prefix holds what the project needs,
 and writes the archive and its SHA-256. GitHub refuses assets of 2 GiB or
 more, and the script fails if the archive is over that.
 
-## 8. pre-commit (optional)
+## 9. pre-commit (optional)
 
 `.pre-commit-config.yaml` runs the same checks on commit. pre-commit is not in
 the lock file; install it into the venv if wanted. The local hooks need Git

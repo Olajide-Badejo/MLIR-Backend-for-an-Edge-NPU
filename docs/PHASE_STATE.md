@@ -16,51 +16,56 @@ the open questions, and the exact next command.
 
 ## Current phase
 
-**P3, the ONNX frontend and the model suite, release 3.0.0.** Branch
-`phase/v3-p3-frontend-and-suite`, cut from `main` at 53f807a (P2 merged).
-Local commits only; nothing pushed. The local gate is met; CI has not run on
+**P4, the ovir dialect, the OpenVINO IR serializer, npu-compile and the
+first runs on the NPU, release 3.0.0.** Branch `phase/v3-p4-ovir-and-npu`,
+cut from `main` at bb0e95b (P3 merged). Local commits only; nothing
+pushed. **Part A is done** and its local gate is met; **part B is next**
+on the same branch (brief `v3-P4-B-suite-on-npu.md`). CI has not run on
 this branch.
 
-## Gate (spec Section 18, P3 row, and the P3 brief)
+## Gate, part A (spec Section 18, P4 row, and the part A brief)
 
 | Clause | Status |
 |---|---|
-| Every suite member imports and verifies, and the reference agrees with onnxruntime within tolerance | **Verified:** 38 of 38 (5 trained, 7 synthetic, 22 microbenchmarks, 4 INT8 QDQ), worst error 0.42 of the tolerance (`experiments/p3/agreement.json`). The 34 mapping cases agree too. |
-| Every refusal has a test | **Verified mechanically:** 67 rules in `npu_frontend.diagnostics.RULES`, one test each; a test reads the package source so no rule escapes the catalogue, and `docs/FRONTEND.md` lists exactly the catalogue. |
-| Licences verified | **Done** from primary sources (ADR 0030): ViT-Tiny Apache-2.0; torchvision states no weight licence and defers to the user (open question 2). |
-| The manifest pins every weight and export by hash | **Done:** 5 weight sha256 (each cross checked against a second source), 38 export sha256 of the canonical form; deterministic in two fresh runs. |
-| `check-reachability.py --due P3` | **Passes:** import and model evidence written by the tools; 88 (op, layer) exemptions left, all P4. Shown red: the P2 exemptions give 44 stale entry errors, and an injected P3 entry fails `--due P3`. |
-| check-npu in `build` and `build-ci` | **91 of 91** in each. |
-| pytest, with the suite tests locally | **265 passed, 4 skipped** in the project venv (the skips need the export stack); **269 passed, 0 skipped** in a venv from `requirements-suite.txt`, including the 40 `suite` tests. |
-| Lints | dash lint clean and self test 8 of 8, `reuse lint` compliant, ruff, black and mypy clean, clang-format 19.1.5 clean on all 31 C++ files, dialect coverage passes. |
-| Each new gate can go red | **Shown:** clang-format, a tampered weight, a changed export pin, a tampered cached export, stale and due exemptions, and the tolerance on injected importer faults (engineering log). |
+| Every npu op lowers, with full lit coverage shown by the coverage check | **Verified mechanically:** `scripts/ovir_coverage.py` passes: 24 ovir ops each with a round trip, generic form, diagnostic and serialized layer test; 22 of 22 npu ops served and with a lowering test; 55 verifier, 6 lowering and 7 serializer rules each with an expected-error. Shown red on 9 broken copies (`test_ovir_coverage.py`). |
+| Serializer output accepted by read_model for every part A member, structural comparison, deterministic | **Verified:** for every mapping case and the four P1 reference shapes (`test_npu_compile.py`, 38 models), plus the three suite members in the agreement run; byte identical second run for all 38. |
+| npu-compile compiles every part A member offline and on the device, with manifests | **Verified:** all 7; offline blob byte identical to the device blob for all 7; three compiles give one blob (`experiments/p4/part-a.json`). |
+| Every member runs on the NPU, agrees bitwise with OpenVINO, within the provisional FP16 tolerance vs both references | **Verified:** all 7 bitwise equal through npu-run and OpenVINO; worst ratio 0.056 of the provisional tolerance against onnxruntime and against the reference interpreter. The tolerance is provisional and loose (`experiments/p4/README.md`). |
+| check-npu, pytest, every lint, the new CI steps locally | Pass: check-npu 107/107 in both builds; pytest 441 passed, 4 skipped (the suite stack and Pillow are not in the dev venv); reuse, dash-lint, black, ruff, mypy, clang-format 19.1.5, dialect and ovir coverage clean. |
+| Each new gate can go red | **Shown:** ovir coverage (9 broken copies), the reference staleness diff (an edited summary gives a diff, exit 1), the structural comparison (a test), the bitwise and tolerance checks (`npu_agreement.py --inject flip|offset`, exit 1), the rank 0 regression test (fails on the old line). |
 
 ## Open questions for the owner
 
-1. Push `phase/v3-p3-frontend-and-suite` and check CI, especially the new
-   suite job (its first run on a hosted runner also checks the export
-   hashes on a second machine) and the frontend tests in build-and-test.
-2. **The torchvision weights have no licence of their own.** torchvision's
-   documentation leaves it to the user to determine permission; they were
-   trained on ImageNet, whose terms allow non-commercial research. Confirm
-   that this project's use is within that (ADR 0030).
-3. **The evaluation dataset** (ADR 0031, proposed): Imagenette (built), or
-   an ImageNet validation subset you provide.
-4. **f16 accumulation.** The f16 tolerance of a contraction assumes f16
-   accumulation, because the dialect does not fix the accumulator type.
-   Fixing f32 accumulation for f16 ops would tighten it; P4 can decide once
-   the NPU's f16 arithmetic is measured (ADR 0029).
+1. Push `phase/v3-p4-ovir-and-npu` and check CI after part B, especially
+   the new ovir coverage step, the ovir reference diff and npu-compile's
+   offline compiles on windows-latest.
+2. **The evaluation dataset** (ADR 0031, proposed): unchanged from P3.
+3. **The torchvision weights' licence** (ADR 0030): unchanged from P3.
+4. **FakeQuantize at f16** (ADR 0033): the limits are f16, so a per
+   channel grid can differ from ONNX's by one f16 rounding of the limits,
+   and a value near a tie can land one step away (seen on the CPU). Part B
+   runs the QDQ members on the NPU and decides.
 5. Whether WSL2 can reach the NPU (spec Section 3) is still unchecked and
    still not needed.
 
+## Part B: what it starts from
+
+- The accumulation study and the f16 tolerance model: the single hook is
+  `PrecisionPolicy::contraction()` in `NPUToOVIR.cpp` (ADR 0033), and
+  `refexec.execute(precision="f16")` is the provisional model to replace.
+- The whole suite: `scripts/npu_agreement.py` runs any member by name
+  (`--members`), with every device wait under a timeout.
+- Law 2: `docs/EXEMPTIONS.md` is untouched by part A; the lowering,
+  serialization, compiler and execution evidence is part B's.
+- Next free ids: ADR 0036, defect D-0080.
+
 ## Next command
 
-Locally, inside `vcvars64.bat`, with the suite venv for the last two lines:
+Locally, inside `vcvars64.bat`:
 
 ```
 cmake --build C:/dev/npu-mlir/build --target check-npu
 .venv\Scripts\python -m pytest
-python scripts\check-reachability.py --due P3
-python -I scripts\fetch_suite.py
-python -I scripts\suite_agreement.py --no-write
+.venv\Scripts\python scripts\ovir_coverage.py
+.venv\Scripts\python scripts\npu_agreement.py
 ```

@@ -7126,3 +7126,68 @@ changed in the manifest (exit 1); a tampered cached export (the suite test
 fails on the hash); the P2 exemptions against the P3 evidence (44 stale
 entries); a P3 entry under `--due P3`; the reference tolerance on three
 injected importer faults and an f16 answer.
+
+## 2026-12-23 Phase v3 P4, part A: the ovir dialect, the serializer, npu-compile and the first NPU runs
+
+**What part A built.** The `ovir` dialect (24 ops, 55 verifier rules), the
+-O0 lowering from `npu` with the f16 precision policy, the OpenVINO IR
+serializer in `npu-translate`, the `npu-compile` driver with a manifest per
+compile, a coverage check for all three layers, and the first models this
+project compiled running on the NPU. ADRs 0032 to 0035.
+
+**OpenVINO reads a `Constant` layer as an empty one.** The serializer
+first wrote constants with the specification's name, `Constant`.
+`read_model` accepted the file, and `compile_model` on the CPU then failed
+with `size == 0 || data != nullptr`: the reader loads weights only for
+`type="Const"`, the spelling its own serializer writes (D-0079, ADR 0035).
+Every probe of OpenVINO's behaviour (Clamp with min above max, Concat's
+negative axis, broadcasting, Slice-8 with negative steps, FakeQuantize
+levels) was run before the matching verifier rule was written; one rule is
+stricter than OpenVINO (levels of at least 2, as the specification says).
+
+**The first end to end run found a P3 defect.** The P1 `eltwise` shape has
+a scalar initializer, and the importer wrote it as `tensor<1xf32>` on a
+rank 0 constant, because `np.ascontiguousarray` returns at least one
+dimension. `npu-opt` refused it, as ADR 0028 intends; no suite model has a
+scalar initializer, so P3 never met one (D-0078).
+
+**The reference interpreter's samples reached layer norm's parameters.**
+Computing the error scales for an f16 evaluation perturbs every float
+constant once, so a constant gets a sample axis it never had in P3, and
+layer norm's scale and bias then broadcast against the wrong axis. They are
+reshaped behind the sample axis now; the P3 tests are unchanged.
+
+**FakeQuantize is not QuantizeLinear followed by DequantizeLinear, bit for
+bit.** On the CPU, at f32, the lowered pair differs from the exact
+quantize and dequantize by float noise only where the exact result is 0
+(OpenVINO computes the grid from the limits); at f16, where the limits are
+rounded, a per channel grid moves and values near a tie land one step
+away. The CPU test holds FakeQuantize outputs to one quantization step, and
+the question goes to part B, which runs the QDQ members on the NPU.
+
+**The IR's precision decision is not moot, measured.** The NPU computes in
+f16 and the plugin refuses `INFERENCE_PRECISION_HINT=f32`, so it could
+seem that the IR's types do not matter. The f32 IR of each part A member
+compiled for the NPU gives another blob and outputs that differ by up to
+0.00195 from the f16 IR's (ADR 0033).
+
+**The driver's compiler caches what it compiled.** A DRIVER compile of an
+IR compiled before took 2 to 4 ms, against 100 to 140 ms with
+`NPU_BYPASS_UMD_CACHING=YES`; PLUGIN compiles always compile. That, with
+offline compilation and the wheel pinning the compiler, is why npu-compile
+pins PLUGIN and every manifest records both cache settings (ADR 0034).
+
+**The provisional tolerance is loose.** All seven members pass at a worst
+ratio of 0.056; on the P1 `cnn` shape the bound is 0.64 for outputs up to
+0.70, because the f16 sum of 1024 terms sets it. It is labelled
+provisional, and part B derives the real one from measurements of the
+NPU's kernels.
+
+**The local gate at the end of part A.** check-npu 107 of 107 in both
+builds; pytest 441 passed and 4 skipped (the export stack and Pillow are
+not in the development venv), with the NPU test run on the device; reuse,
+dash-lint, black, ruff, mypy, clang-format 19.1.5, the dialect coverage and
+the ovir coverage clean. Each new gate was shown red: nine broken copies
+for the ovir coverage, a hand edit for the OVIR reference, `--inject flip`
+and `--inject offset` for the NPU agreement, the old line for D-0078, and a
+changed IR for the structural comparison.
