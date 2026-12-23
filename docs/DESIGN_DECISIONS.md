@@ -35,7 +35,7 @@ on `main`, 0011 to 0014 on `phase/p14-int8`) and stay readable at tag
 | 0028 | [The importer writes generic MLIR text with hexadecimal weights, verified by `npu-opt`](adr/0028-textual-generic-ir-emission-verified-by-npu-opt.md) | Accepted | 2026-12-23 |
 | 0029 | [The reference interpreter runs the verified module, and its tolerance is Monte Carlo arithmetic](adr/0029-reference-interpreter-with-monte-carlo-tolerances.md) | Accepted | 2026-12-23 |
 | 0030 | [The model suite is a manifest that pins every weight and every export by hash](adr/0030-suite-manifest-and-provenance.md) | Accepted | 2026-12-23 |
-| 0031 | [The accuracy evaluation dataset: Imagenette, or an owner provided ImageNet validation subset](adr/0031-evaluation-dataset.md) | Proposed | 2026-12-23 |
+| 0031 | [The accuracy evaluation dataset: ImageNetV2, with Imagenette for calibration](adr/0031-evaluation-dataset.md) | Accepted | 2026-12-23 |
 | 0032 | [The `ovir` dialect: one op per OpenVINO operation emitted, each pinned to an opset version](adr/0032-ovir-dialect-and-opset-pin.md) | Accepted | 2026-12-23 |
 | 0033 | [The -O0 lowering computes in f16, with the precision decisions explicit in the IR](adr/0033-o0-lowering-and-precision-policy.md) | Accepted | 2026-12-23 |
 | 0034 | [npu-compile pins NPU_COMPILER_TYPE=PLUGIN and platform 5010](adr/0034-npu-compiler-type-plugin.md) | Accepted | 2026-12-23 |

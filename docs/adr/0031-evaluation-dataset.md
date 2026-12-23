@@ -4,10 +4,10 @@ SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
 SPDX-License-Identifier: MIT
 -->
 
-# 31. The accuracy evaluation dataset: Imagenette, or an owner provided ImageNet validation subset
+# 31. The accuracy evaluation dataset: ImageNetV2, with Imagenette for calibration
 
-- **Status:** Proposed (the owner decides)
-- **Date:** 2026-12-23
+- **Status:** Accepted (decided by the owner on 2026-12-23)
+- **Date:** 2026-12-23 (proposed in P3, accepted during P5)
 - **Phase:** P3, release 3.0.0
 - **Diataxis type:** explanation
 
@@ -16,8 +16,9 @@ SPDX-License-Identifier: MIT
 Later phases report accuracy: a compiled model on the NPU against the same
 model in onnxruntime, and a quantized model against its float original. That
 needs labelled images, and the trained models are ImageNet-1K classifiers.
-Images must never be committed. The owner has not yet chosen the dataset;
-P3 builds the interface and one backend so the choice does not block P4.
+Images must never be committed. When this record was proposed the owner had
+not chosen the dataset, so P3 built the interface and one backend to keep
+the choice from blocking P4. The owner chose on 2026-12-23 (Decision).
 
 ## Options
 
@@ -48,11 +49,56 @@ fixed 1,000 or 5,000 image sample of the 50,000.
   subset would be pinned by a committed listing of file names, sha256 and
   labels, with the images outside the repository.
 
-## Proposal
+**C. ImageNetV2, matched frequency** (Recht et al. 2019): 10,000 images, 10
+per class across all 1,000 ImageNet classes.
 
-Option A now, behind the `EvaluationDataset` interface
-(`python/npu_suite/dataset.py`), with option B as a second backend if the
-owner provides the subset. Built in P3:
+- Downloadable at run time from
+  <https://huggingface.co/datasets/vaishaal/ImageNetV2/resolve/main/imagenetv2-matched-frequency.tar.gz>
+  (`imagenetv2-matched-frequency.tar.gz`, 1,264,079,360 bytes, sha256
+  `f0c37fdf925916b19ea1323cd9a2208cdb6959ba2c32eef2a7fc393835c9ca7c`).
+- The pin has two independent sources, unlike Imagenette's trust on first
+  use: the Hugging Face LFS `X-Linked-ETag` of the file, and TensorFlow
+  Datasets' `tensorflow_datasets/datasets/imagenet_v2/checksums.tsv`. Both
+  were checked on 2026-12-23 without downloading the archive.
+- Licence: the upstream repository, <https://github.com/modestyachts/ImageNetV2>,
+  is MIT, and its README says that licence does not cover the image data;
+  the images come from Flickr under their own licences. So the archive is
+  fetched at run time and never committed or redistributed.
+- All 1,000 classes, so the models' 1000-way output is scored as trained.
+  Scores run below the published ImageNet numbers (Recht et al. 2019
+  measured the drop), so they are not compared with those numbers; what is
+  reported is the gap between precisions and between the NPU and the
+  reference, which is what a compiler's accuracy check needs.
+- To verify in P7, not assumed: the archive's class folders are believed to
+  be named by the ImageNet index, 0 to 999.
+
+## Decision
+
+The owner decided on 2026-12-23:
+
+1. **Accuracy evaluation uses ImageNetV2 matched frequency (option C).**
+   Its backend is built in P7, behind the same `EvaluationDataset`
+   interface, with the pin above.
+2. **INT8 calibration uses the Imagenette train split, never evaluation
+   images.** The train split is in the same `imagenette2-320.tgz` already
+   pinned. Imagenette's train split is a subset of ImageNet's train set, so
+   it is disjoint from ImageNetV2.
+3. **The Imagenette validation backend stays as built in P3**, as the
+   small, fast smoke check.
+4. **The real ImageNet validation set (option B) is deferred** to an
+   optional step after the last planned phase, at the owner's request. The
+   owner would obtain the ILSVRC2012 validation set (free under ImageNet's
+   non-commercial terms, through image-net.org or the gated
+   `ILSVRC/imagenet-1k` dataset on Hugging Face) and add it as a second
+   backend that reads a local folder pinned by a committed listing. Its runs
+   are local only, and its numbers are comparable with published top-1.
+   Nothing before then may depend on it.
+
+## What P3 built
+
+Option A, behind the `EvaluationDataset` interface
+(`python/npu_suite/dataset.py`), as P3's proposal; it stays as the smoke
+check (Decision, point 3). Built in P3:
 
 - the interface: `fetch` (download, verify by sha256 before opening,
   unpack with the `data` extraction filter) and `samples` (path, ImageNet
@@ -74,8 +120,11 @@ It is not a committed result.
 
 ## Consequences
 
-- If the owner accepts A, this ADR becomes Accepted and P4 measures accuracy
-  on it. If B, a listing file and a second backend are added, and the
-  evaluation is local only.
+- P7 adds the ImageNetV2 backend and reports accuracy on it; the
+  calibration code reads only the Imagenette train split, which a test
+  should hold.
+- Imagenette validation remains the quick check, in CI where it fits.
+- ImageNet validation, if it comes, is a second backend after the last
+  planned phase, local only; no result before then depends on it.
 - 320 pixels rather than 160: every transform resizes the shorter side to
   between 232 and 256, and a 160 pixel image would be scaled up first.
