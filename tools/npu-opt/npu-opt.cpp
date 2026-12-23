@@ -12,8 +12,8 @@
 //===----------------------------------------------------------------------===//
 //
 // The optimizer driver for this project: MlirOptMain over the registry that
-// NPU/Registration.h defines. At P0 that registry is the upstream MLIR
-// dialects, extensions and passes. Keeping the list in the library rather than
+// NPU/Registration.h defines: the npu dialect and the upstream MLIR dialects,
+// extensions and passes. Keeping the list in the library rather than
 // here is what lets the unit tests check the registry the driver really uses.
 //
 //===----------------------------------------------------------------------===//

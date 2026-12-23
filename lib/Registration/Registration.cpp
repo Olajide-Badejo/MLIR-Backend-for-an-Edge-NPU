@@ -8,6 +8,8 @@
 
 #include "NPU/Registration.h"
 
+#include "NPU/Dialect/NPU/IR/NPUDialect.h"
+
 #include "mlir/IR/DialectRegistry.h"
 #include "mlir/InitAllDialects.h"
 #include "mlir/InitAllExtensions.h"
@@ -16,6 +18,7 @@
 namespace mlir::npu {
 
 void registerAllDialects(DialectRegistry &registry) {
+  registry.insert<NPUDialect>();
   // All upstream dialects rather than a hand picked set. The importer (P3)
   // and the lowering to ovir (P4) will meet func, arith, tensor, linalg and
   // quant at least, and lit tests should be able to use any upstream dialect

@@ -2,6 +2,7 @@
 #
 # SPDX-License-Identifier: MIT
 #
-# Headers that need generation (ODS and TableGen) are added here as they
-# arrive: the npu dialect at P2 and the ovir dialect at P4. P0 has no generated
-# header, only include/NPU/Registration.h, which needs no rule.
+# Headers that need generation (ODS and TableGen): the npu dialect from P2,
+# the ovir dialect at P4. include/NPU/Registration.h needs no rule.
+
+add_subdirectory(NPU)
