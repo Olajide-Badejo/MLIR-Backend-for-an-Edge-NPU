@@ -4497,3 +4497,24 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
   rebuilds the command list around it (`Graph::renewProfilingQuery`). The
   profile cross-check (`scripts/profile_crosscheck.py`) creates a new
   OpenVINO infer request per sample for the same reason.
+
+### D-0077 npu-objdump aborted on a section name that is not UTF-8
+
+- **Found:** 2026-12-23, P1, by the mutation fuzz test of npu-objdump
+  (`test/Python/test_npu_objdump.py`) at 5000 cases, before the tool was
+  first committed with the fix.
+- **Reproduce:** at ec43390, `NPU_FUZZ_CASES=5000 python -m pytest
+  test/Python/test_npu_objdump.py -k fuzz_the_committed`. Seed 481 flips 16
+  bits of `test/ObjDump/Inputs/probe_conv.blob`, one of them inside the
+  section name table, and `npu-objdump --json` exits 0x80000003 on LLVM's
+  assertion "Invalid UTF-8 in value used as JSON". The 400 case default run
+  had not reached such a seed.
+- **What was wrong:** section and note names were copied from the file into
+  the inventory as they were, and `llvm::json` requires valid UTF-8. The
+  reader bounds checked every offset and size but treated the bytes of a
+  name as text.
+- **Resolved:** 2026-12-23. Names read from the file are escaped as they
+  are read: bytes outside printable ASCII, and the backslash, become
+  `\xNN`, so text and JSON output are both safe. The GoogleTest
+  `ElfInventory.UnprintableNamesAreEscaped` pins it, and the 5000 case
+  campaign passes on both blobs.

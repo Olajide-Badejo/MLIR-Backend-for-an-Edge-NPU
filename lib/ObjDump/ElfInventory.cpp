@@ -39,6 +39,24 @@ Error fail(const Twine &msg) {
   return llvm::createStringError(llvm::inconvertibleErrorCode(), msg);
 }
 
+/// A name read from the file, made safe to print and to put in JSON: bytes
+/// outside printable ASCII become \xNN. A hostile file can name a section
+/// with any bytes, and llvm::json asserts on invalid UTF-8 (D-0077).
+std::string printable(StringRef raw) {
+  std::string out;
+  out.reserve(raw.size());
+  for (unsigned char c : raw) {
+    if (c >= 0x20 && c < 0x7f && c != '\\') {
+      out.push_back(static_cast<char>(c));
+    } else {
+      out += "\\x";
+      out += llvm::hexdigit(c >> 4, /*LowerCase=*/true);
+      out += llvm::hexdigit(c & 0xf, /*LowerCase=*/true);
+    }
+  }
+  return out;
+}
+
 /// Name prefixes to kinds, in match order: the more specific prefixes come
 /// first (program.managedBarrier and program.metadata.cmx before program.).
 struct KindRule {
@@ -238,7 +256,7 @@ Expected<Inventory> npu::objdump::buildInventory(StringRef bytes) {
     if (!nameOrErr)
       return fail("section " + Twine(rec.index) +
                   ": invalid name: " + llvm::toString(nameOrErr.takeError()));
-    rec.name = nameOrErr->str();
+    rec.name = printable(*nameOrErr);
     rec.type = sh.sh_type;
     rec.flags = sh.sh_flags;
     rec.offset = sh.sh_offset;
@@ -332,7 +350,7 @@ Expected<Inventory> npu::objdump::buildInventory(StringRef bytes) {
       for (const ELFT::Note &note : file.notes(sh, err)) {
         ElfNote n;
         n.section = rec.name;
-        n.name = note.getName().str();
+        n.name = printable(note.getName());
         n.type = note.getType();
         n.descHex =
             llvm::toHex(note.getDesc(std::max<uint64_t>(sh.sh_addralign, 4)),

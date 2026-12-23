@@ -320,6 +320,21 @@ TEST(ElfInventory, UnprintableCompatibilityIsNotReported) {
   EXPECT_THAT(inv.warnings[0], HasSubstr("not printable"));
 }
 
+// D-0077: a fuzzed blob named a section with bytes that are not UTF-8, and
+// llvm::json asserted when the inventory was written as JSON.
+TEST(ElfInventory, UnprintableNamesAreEscaped) {
+  ElfBuilder b;
+  b.add({std::string("bad\xff\x01\\name", 10), llvm::ELF::SHT_PROGBITS,
+         std::string(8, 'x')});
+  Inventory inv = mustRead(b.build());
+  ASSERT_EQ(inv.sections.size(), 3u);
+  EXPECT_EQ(inv.sections[2].name, "bad\\xff\\x01\\x5cname");
+  std::string json;
+  llvm::raw_string_ostream os(json);
+  os << toJSON(inv);
+  EXPECT_THAT(json, HasSubstr("bad\\\\xff"));
+}
+
 TEST(ElfInventory, RefusesATruncatedHeader) {
   EXPECT_THAT(errorOf(std::string(10, '\0')), HasSubstr("truncated"));
   EXPECT_THAT(errorOf(""), HasSubstr("truncated"));
