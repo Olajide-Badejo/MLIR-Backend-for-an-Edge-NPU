@@ -84,7 +84,7 @@ and takes hours, once.
 CMake's FindPython modules come in two spellings, `Python3_*` and `Python_*`,
 and LLVM's configure uses both. Setting only `-DPython3_EXECUTABLE` left the
 `Python_` lookup free, and on this laptop it found
-`C:/Users/olaji/AppData/Local/Python/pythoncore-3.15-64`. nanobind then built
+`%LOCALAPPDATA%/Python/pythoncore-3.15-64`. nanobind then built
 the MLIR Python extension modules for CPython 3.15 (`cp315`), and the stub
 generation step failed when it tried to import them from the 3.12 venv.
 
