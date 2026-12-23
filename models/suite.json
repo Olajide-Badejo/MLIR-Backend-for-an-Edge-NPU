@@ -1,0 +1,732 @@
+{
+  "schema": "npu-suite-manifest/1",
+  "opset": 23,
+  "toolchain": {
+    "lock": "requirements-suite.txt",
+    "python": "3.12",
+    "platform": "win_amd64",
+    "torch": "2.16.0+cpu",
+    "torchvision": "0.29.2+cpu",
+    "timm": "1.0.32",
+    "onnxscript": "0.7.2",
+    "onnx": "1.24.0",
+    "onnxruntime": "1.32.0"
+  },
+  "export": {
+    "trained": "torch.onnx.export(module, (example,), dynamo=True, opset_version=23, input_names=['input'], output_names=['output'], external_data=False), eval mode, torch.no_grad; example input torch.randn with seed 20261223; the exporter's default optimize",
+    "synthetic": "npu_suite.synthetic.generate_model: v2's per model options (dynamo=True, opset_version=23, input_names, output_names, external_data=False), or the ONNX construction API",
+    "microbenchmarks": "npu_suite.microbenchmarks: the ONNX construction API",
+    "canonical_form": "every doc_string and metadata_props entry cleared before saving and hashing (npu_suite.manifest.canonicalize); the exporter's per node stack traces carry absolute paths of the exporting machine",
+    "export_sha256": "the sha256 of the canonical file in the cache",
+    "deterministic": "yes, for the canonical form on the pinned toolchain: two runs of scripts/fetch_suite.py in separate processes, into two empty caches with fresh downloads, gave identical sha256 for all 38 members (2026-12-23, Windows 11, Python 3.12.10); test_suite.py re-exports one PyTorch member and test_suite_manifest.py regenerates every microbenchmark against these pins"
+  },
+  "trained": {
+    "resnet18": {
+      "source": "torchvision",
+      "version": "0.29.2",
+      "builder": "resnet18",
+      "weights": {
+        "id": "ResNet18_Weights.IMAGENET1K_V1",
+        "url": "https://download.pytorch.org/models/resnet18-f37072fd.pth",
+        "sha256": "f37072fd47e89c5e827621c5baffa7500819f7896bbacec160b1a16c560e07ec",
+        "format": "torch state_dict (torch.load weights_only=True)",
+        "sha256_cross_check": "torchvision names the file by the first 8 hex digits of its sha256; they match"
+      },
+      "reported_accuracy": {
+        "acc@1": 69.758,
+        "acc@5": 89.078
+      },
+      "licence": {
+        "weights": "no licence stated by torchvision for its pre-trained weights",
+        "statement": "The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.",
+        "statement_source": "https://docs.pytorch.org/vision/stable/models.html#general-information-on-pre-trained-weights",
+        "code": "BSD-3-Clause",
+        "code_source": "https://github.com/pytorch/vision/blob/v0.29.2/LICENSE",
+        "dataset": "ImageNet-1K; its terms of access allow non-commercial research and educational use",
+        "dataset_source": "https://image-net.org/download.php",
+        "verdict": "no term forbids this project's non-commercial research use; the owner confirms (open question in the P3 report)"
+      },
+      "input_shape": [
+        1,
+        3,
+        224,
+        224
+      ],
+      "export_sha256": "d494df113e02569580558e68395f68a4ab65f2e845a91d863b22080772e83213"
+    },
+    "mobilenet_v2": {
+      "source": "torchvision",
+      "version": "0.29.2",
+      "builder": "mobilenet_v2",
+      "weights": {
+        "id": "MobileNet_V2_Weights.IMAGENET1K_V2",
+        "url": "https://download.pytorch.org/models/mobilenet_v2-7ebf99e0.pth",
+        "sha256": "7ebf99e03e254b273379b23edca7ec0da9f48273b23a332b93c1c99d49e86e8f",
+        "format": "torch state_dict (torch.load weights_only=True)",
+        "sha256_cross_check": "torchvision names the file by the first 8 hex digits of its sha256; they match"
+      },
+      "reported_accuracy": {
+        "acc@1": 72.154,
+        "acc@5": 90.822
+      },
+      "licence": {
+        "weights": "no licence stated by torchvision for its pre-trained weights",
+        "statement": "The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.",
+        "statement_source": "https://docs.pytorch.org/vision/stable/models.html#general-information-on-pre-trained-weights",
+        "code": "BSD-3-Clause",
+        "code_source": "https://github.com/pytorch/vision/blob/v0.29.2/LICENSE",
+        "dataset": "ImageNet-1K; its terms of access allow non-commercial research and educational use",
+        "dataset_source": "https://image-net.org/download.php",
+        "verdict": "no term forbids this project's non-commercial research use; the owner confirms (open question in the P3 report)"
+      },
+      "input_shape": [
+        1,
+        3,
+        224,
+        224
+      ],
+      "export_sha256": "a3813840f0583758b69017d28bc848124c42d32f57a6b797b164528472018bda"
+    },
+    "mobilenet_v3_small": {
+      "source": "torchvision",
+      "version": "0.29.2",
+      "builder": "mobilenet_v3_small",
+      "weights": {
+        "id": "MobileNet_V3_Small_Weights.IMAGENET1K_V1",
+        "url": "https://download.pytorch.org/models/mobilenet_v3_small-047dcff4.pth",
+        "sha256": "047dcff4addef86ea5bc2eff13c9614dc11f47ab1160d0a71a25e7db994f4e1f",
+        "format": "torch state_dict (torch.load weights_only=True)",
+        "sha256_cross_check": "torchvision names the file by the first 8 hex digits of its sha256; they match"
+      },
+      "reported_accuracy": {
+        "acc@1": 67.668,
+        "acc@5": 87.402
+      },
+      "licence": {
+        "weights": "no licence stated by torchvision for its pre-trained weights",
+        "statement": "The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.",
+        "statement_source": "https://docs.pytorch.org/vision/stable/models.html#general-information-on-pre-trained-weights",
+        "code": "BSD-3-Clause",
+        "code_source": "https://github.com/pytorch/vision/blob/v0.29.2/LICENSE",
+        "dataset": "ImageNet-1K; its terms of access allow non-commercial research and educational use",
+        "dataset_source": "https://image-net.org/download.php",
+        "verdict": "no term forbids this project's non-commercial research use; the owner confirms (open question in the P3 report)"
+      },
+      "input_shape": [
+        1,
+        3,
+        224,
+        224
+      ],
+      "export_sha256": "bb03c41e4d6a4e4cf114f321312b25dc399e2f551390c16c407dd316102c8bf0"
+    },
+    "efficientnet_b0": {
+      "source": "torchvision",
+      "version": "0.29.2",
+      "builder": "efficientnet_b0",
+      "weights": {
+        "id": "EfficientNet_B0_Weights.IMAGENET1K_V1",
+        "url": "https://download.pytorch.org/models/efficientnet_b0_rwightman-7f5810bc.pth",
+        "sha256": "7f5810bc96def8f7552d5b7e68d53c4786f81167d28291b21c0d90e1fca14934",
+        "format": "torch state_dict (torch.load weights_only=True)",
+        "sha256_cross_check": "torchvision names the file by the first 8 hex digits of its sha256; they match"
+      },
+      "reported_accuracy": {
+        "acc@1": 77.692,
+        "acc@5": 93.532
+      },
+      "licence": {
+        "weights": "no licence stated by torchvision for its pre-trained weights",
+        "statement": "The pre-trained models provided in this library may have their own licenses or terms and conditions derived from the dataset used for training. It is your responsibility to determine whether you have permission to use the models for your use case.",
+        "statement_source": "https://docs.pytorch.org/vision/stable/models.html#general-information-on-pre-trained-weights",
+        "code": "BSD-3-Clause",
+        "code_source": "https://github.com/pytorch/vision/blob/v0.29.2/LICENSE",
+        "dataset": "ImageNet-1K; its terms of access allow non-commercial research and educational use",
+        "dataset_source": "https://image-net.org/download.php",
+        "verdict": "no term forbids this project's non-commercial research use; the owner confirms (open question in the P3 report)"
+      },
+      "input_shape": [
+        1,
+        3,
+        224,
+        224
+      ],
+      "export_sha256": "d1fe41ac8cac3a88e591ac734384f164a6721958af7ca878b2e0d54f346a42b9"
+    },
+    "vit_tiny_patch16_224": {
+      "source": "timm",
+      "version": "1.0.32",
+      "builder": "vit_tiny_patch16_224.augreg_in21k_ft_in1k",
+      "weights": {
+        "id": "timm/vit_tiny_patch16_224.augreg_in21k_ft_in1k@7d3afdd0cf93ad84d986eb2d6bcc5812ebd0b106",
+        "url": "https://huggingface.co/timm/vit_tiny_patch16_224.augreg_in21k_ft_in1k/resolve/7d3afdd0cf93ad84d986eb2d6bcc5812ebd0b106/model.safetensors",
+        "sha256": "fecf81b492bd13ee7a5297cb74d1d417aac8bf7e1b7d96aed89c4691984587ed",
+        "format": "safetensors",
+        "sha256_cross_check": "the Hugging Face API's LFS sha256 for model.safetensors at this revision; it matches"
+      },
+      "licence": {
+        "weights": "Apache-2.0",
+        "statement_source": "https://huggingface.co/timm/vit_tiny_patch16_224.augreg_in21k_ft_in1k",
+        "origin": "trained in JAX by the authors of 'How to train your ViT?' (AugReg), released in google-research/vision_transformer, ported to PyTorch by timm",
+        "origin_source": "https://github.com/google-research/vision_transformer/blob/main/LICENSE",
+        "code": "Apache-2.0",
+        "code_source": "https://github.com/huggingface/pytorch-image-models/blob/v1.0.32/LICENSE",
+        "dataset": "pre-trained on ImageNet-21k, fine-tuned on ImageNet-1K; ImageNet's terms of access allow non-commercial research and educational use",
+        "dataset_source": "https://image-net.org/download.php",
+        "verdict": "permitted"
+      },
+      "input_shape": [
+        1,
+        3,
+        224,
+        224
+      ],
+      "export_sha256": "d0e894418659bfd5df9e75f9de450b2f77687f6ccb73d98d0f97821b5b8724a5"
+    }
+  },
+  "synthetic": {
+    "lenet": {
+      "source": "npu_suite.synthetic (v2 model_generator.py at e1a94d3)",
+      "generator_version": "2.0.0",
+      "seed": 20260819,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        1,
+        28,
+        28
+      ],
+      "export_sha256": "35802cb75ccc2034b03f7239970818a840e4fd93873f4ad8ff7ad6d9be3814df"
+    },
+    "depthwise_separable": {
+      "source": "npu_suite.synthetic (v2 model_generator.py at e1a94d3)",
+      "generator_version": "2.0.0",
+      "seed": 20260819,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        8,
+        8,
+        8
+      ],
+      "export_sha256": "cf4be772190fc0026959bf0e96a1f27dd7df880f31e2f60292438bc32f49aaa7"
+    },
+    "resnet_block": {
+      "source": "npu_suite.synthetic (v2 model_generator.py at e1a94d3)",
+      "generator_version": "2.0.0",
+      "seed": 20260819,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        8,
+        8,
+        8
+      ],
+      "export_sha256": "cc04deb7fefd67088e44e5c74021d2b9943641ca8f67268bfe78fb186eebb96e"
+    },
+    "inception_block": {
+      "source": "npu_suite.synthetic (v2 model_generator.py at e1a94d3)",
+      "generator_version": "2.0.0",
+      "seed": 20260819,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        8,
+        8,
+        8
+      ],
+      "export_sha256": "514293f2c4e738839421d19faae0cc9a691da5b5165c7577c66e1a578ee49ba7"
+    },
+    "conv_bn_relu_stack": {
+      "source": "npu_suite.synthetic (v2 model_generator.py at e1a94d3)",
+      "generator_version": "2.0.0",
+      "seed": 20260819,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        3,
+        8,
+        8
+      ],
+      "export_sha256": "ec2a4deef1882493d33631d7b33548142fb1a722f538fe57fc735ad26a504745"
+    },
+    "dilated_stack": {
+      "source": "npu_suite.synthetic (v2 model_generator.py at e1a94d3)",
+      "generator_version": "2.0.0",
+      "seed": 20260819,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        4,
+        12,
+        14
+      ],
+      "export_sha256": "b9bd324e86dba3dacfc197dda658b09fbf3e0bc51a7ff7724ad7453bcec9c9d9"
+    },
+    "lenet_batched": {
+      "source": "npu_suite.synthetic (v2 model_generator.py at e1a94d3)",
+      "generator_version": "2.0.0",
+      "seed": 20260819,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        4,
+        1,
+        28,
+        28
+      ],
+      "export_sha256": "5c64705b269f02806a35391d9f7d8d983dbfb0c8e178cd04d8991553f59d8209"
+    }
+  },
+  "microbenchmarks": {
+    "mb_conv_c64_h56_k3_f32": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "conv",
+      "precision": "f32",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        64,
+        56,
+        56
+      ],
+      "export_sha256": "af5a27a0574cef38788f06e8d90f3f1e875bd4e0ee8161c6186aef2be5b0f365"
+    },
+    "mb_conv_c256_h14_k3_f32": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "conv",
+      "precision": "f32",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        256,
+        14,
+        14
+      ],
+      "export_sha256": "04c2ff815a372d4ff5809e8c9517d783580ef03efebf663e4d161f477e5758d1"
+    },
+    "mb_conv_c24_h56_k1_f32": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "conv",
+      "precision": "f32",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        24,
+        56,
+        56
+      ],
+      "export_sha256": "c38eb458e170767b39138b9cf15defc11a06e1db902d4b5e2ebffc73ba1ab5e2"
+    },
+    "mb_depthwise_c144_h56_s1_f32": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "depthwise",
+      "precision": "f32",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        144,
+        56,
+        56
+      ],
+      "export_sha256": "6f2f157be86d7583a0b023b1fe94c7929d952ffadf671f59a04b016651448c93"
+    },
+    "mb_depthwise_c144_h56_s2_f32": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "depthwise",
+      "precision": "f32",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        144,
+        56,
+        56
+      ],
+      "export_sha256": "32b6ee634177091429e498a7688cd51fac1839b2b4c2a57b9419bbf1c68eed0e"
+    },
+    "mb_matmul_m197_k192_n576_f32": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "matmul",
+      "precision": "f32",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        197,
+        192
+      ],
+      "export_sha256": "03d2e64dead76e7b4095cc47b0a546d0bffbd043bbdbd24ba36040a5fa92dbe5"
+    },
+    "mb_matmul_m197_k768_n192_f32": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "matmul",
+      "precision": "f32",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        197,
+        768
+      ],
+      "export_sha256": "196e976b13119952a813bfadc4dd2c64f350f91692d5c6bfd1621b7a87e2ded1"
+    },
+    "mb_elementwise_add_c64_h56_f32": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "elementwise",
+      "precision": "f32",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        64,
+        56,
+        56
+      ],
+      "export_sha256": "17de4ac85e8f42d4b44faaa1c8fbb719f3e77af641b675534c0fcb8cbcaf0a3a"
+    },
+    "mb_elementwise_mul_c112_h14_channel_f32": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "elementwise",
+      "precision": "f32",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        112,
+        14,
+        14
+      ],
+      "export_sha256": "a2a8d56898621c6efb4713c2b1e0311f72a526c3e674c214bcdf055651690ae7"
+    },
+    "mb_pooling_max_c64_h112_k3s2_f32": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "pooling",
+      "precision": "f32",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        64,
+        112,
+        112
+      ],
+      "export_sha256": "d9da4ba17cfe1e85ca9553dba6991cef2128fd28d07b30fcb9e93488f6241c8d"
+    },
+    "mb_pooling_avg_c64_h56_k2s2_f32": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "pooling",
+      "precision": "f32",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        64,
+        56,
+        56
+      ],
+      "export_sha256": "f9aaa990f2321f3cfb954610f646ca4f6b82b5f5a2f517d135faec3686cbe424"
+    },
+    "mb_conv_c64_h56_k3_f16": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "conv",
+      "precision": "f16",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        64,
+        56,
+        56
+      ],
+      "export_sha256": "2126a5760e34e6bc5fac2174d977d9dd32d4fc3a9cc3d2597efd3c3c33542594"
+    },
+    "mb_conv_c256_h14_k3_f16": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "conv",
+      "precision": "f16",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        256,
+        14,
+        14
+      ],
+      "export_sha256": "770ddade8876bd973161400b36330c3b4f6974419a205f66ed39efc9b1211fa7"
+    },
+    "mb_conv_c24_h56_k1_f16": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "conv",
+      "precision": "f16",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        24,
+        56,
+        56
+      ],
+      "export_sha256": "c37e3a1351d321ea15dcb9341de91a99a8c63c7d442f5e02da0ad90fbd865a30"
+    },
+    "mb_depthwise_c144_h56_s1_f16": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "depthwise",
+      "precision": "f16",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        144,
+        56,
+        56
+      ],
+      "export_sha256": "a14509a43cb830c9be58c5b882fe63a4c7b065e366dc43bc90d646d60476b75e"
+    },
+    "mb_depthwise_c144_h56_s2_f16": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "depthwise",
+      "precision": "f16",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        144,
+        56,
+        56
+      ],
+      "export_sha256": "f855a4f09bee2eb5d657df640f3e45bde4a355bd0f5045c23be4e37d9c04cd81"
+    },
+    "mb_matmul_m197_k192_n576_f16": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "matmul",
+      "precision": "f16",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        197,
+        192
+      ],
+      "export_sha256": "5acb7243332b73f77359da238a602314d3fa4697b5251213cafe69411974c35f"
+    },
+    "mb_matmul_m197_k768_n192_f16": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "matmul",
+      "precision": "f16",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        197,
+        768
+      ],
+      "export_sha256": "2b6af507901660d0c7f78efd2002b6457995a12582c579547c945ba0270a3d27"
+    },
+    "mb_elementwise_add_c64_h56_f16": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "elementwise",
+      "precision": "f16",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        64,
+        56,
+        56
+      ],
+      "export_sha256": "7d5c6e28f30cc6b18c49ea7d4cb6d1e3215fcb7255e3f2247fa10d8d8a62e864"
+    },
+    "mb_elementwise_mul_c112_h14_channel_f16": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "elementwise",
+      "precision": "f16",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        112,
+        14,
+        14
+      ],
+      "export_sha256": "948d15dd295684cb46bc7a23fb8eed18c7fa79e3da61b99c1f006421432e23e3"
+    },
+    "mb_pooling_max_c64_h112_k3s2_f16": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "pooling",
+      "precision": "f16",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        64,
+        112,
+        112
+      ],
+      "export_sha256": "890792456490f47e34024503d2dab0791abc32a942abeacb4ff06233f54bcb2b"
+    },
+    "mb_pooling_avg_c64_h56_k2s2_f16": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "pooling",
+      "precision": "f16",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        64,
+        56,
+        56
+      ],
+      "export_sha256": "42ddb8cfe8b08bd27712f6eb91435a1d4d6935acc2643898793dff5aa6992f8f"
+    },
+    "mb_qdq_conv_per_tensor_i8": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "qdq_conv",
+      "precision": "i8",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        32,
+        28,
+        28
+      ],
+      "export_sha256": "8ffe9791c11e2334e0afa5338576130d4c8cdf9b08de2ec6ac279e693e5b423d"
+    },
+    "mb_qdq_matmul_per_tensor_i8": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "qdq_matmul",
+      "precision": "i8",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        197,
+        192
+      ],
+      "export_sha256": "12161703940bbcde2f0f2c880433bc97368a39a58c16d133fa1cb666c8d5de6a"
+    },
+    "mb_qdq_conv_per_channel_i8": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "qdq_conv",
+      "precision": "i8",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        32,
+        28,
+        28
+      ],
+      "export_sha256": "2c394d5159afae5d8248c888e6c1cbee5292469574f2f2c75537c7ea7fab4b3b"
+    },
+    "mb_qdq_matmul_per_channel_i8": {
+      "source": "npu_suite.microbenchmarks",
+      "kind": "qdq_matmul",
+      "precision": "i8",
+      "generator_version": "1.0.0",
+      "seed": 20261223,
+      "licence": {
+        "weights": "generated by this repository from a seed (MIT)"
+      },
+      "input_shape": [
+        1,
+        197,
+        192
+      ],
+      "export_sha256": "59375243bdf53205f4ef70f5635d8ed256a603da2c26f8c7bae70d2dc14543be"
+    }
+  }
+}
