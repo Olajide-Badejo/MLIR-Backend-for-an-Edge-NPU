@@ -21,6 +21,7 @@
 #include "NPU/GitVersion.h"
 #include "NPU/Runtime/Argument.h"
 #include "NPU/Runtime/Npy.h"
+#include "NPU/Runtime/Profile.h"
 #include "NPU/Runtime/Runtime.h"
 #include "NPU/Runtime/Stats.h"
 #include "NPU/Runtime/Watchdog.h"
@@ -639,10 +640,20 @@ int run(Report &report) {
   if (!profiles.empty()) {
     json::Array layers;
     const auto &last = profiles.back();
-    bool consistent = true;
-    for (const auto &p : profiles)
-      if (p.size() != last.size())
-        consistent = false;
+    // The driver's order changes between runs where branches run side by
+    // side, so every run's layers are lined up with the last run's by name
+    // (D-0086). Position would mix two layers' samples.
+    std::vector<std::vector<std::string>> names;
+    for (const auto &p : profiles) {
+      std::vector<std::string> run;
+      for (const auto &l : p)
+        run.push_back(l.name);
+      names.push_back(std::move(run));
+    }
+    auto aligned = alignLayersByName(names, profiles.size() - 1);
+    std::string alignmentError;
+    if (!aligned)
+      alignmentError = llvm::toString(aligned.takeError());
     for (size_t l = 0; l < last.size(); ++l) {
       json::Object layer{
           {"name", last[l].name},
@@ -658,13 +669,14 @@ int run(Report &report) {
                {"sw_ns", static_cast<int64_t>(last[l].swNs)},
                {"dma_ns", static_cast<int64_t>(last[l].dmaNs)}}},
       };
-      if (consistent) {
+      if (aligned) {
         std::vector<double> dur, dpu, sw, dma;
-        for (const auto &p : profiles) {
-          dur.push_back(static_cast<double>(p[l].durationNs));
-          dpu.push_back(static_cast<double>(p[l].dpuNs));
-          sw.push_back(static_cast<double>(p[l].swNs));
-          dma.push_back(static_cast<double>(p[l].dmaNs));
+        for (size_t r = 0; r < profiles.size(); ++r) {
+          const LayerProfile &run = profiles[r][aligned->index[r][l]];
+          dur.push_back(static_cast<double>(run.durationNs));
+          dpu.push_back(static_cast<double>(run.dpuNs));
+          sw.push_back(static_cast<double>(run.swNs));
+          dma.push_back(static_cast<double>(run.dmaNs));
         }
         layer["duration_ns"] = summaryJson(llvm::cantFail(summarize(dur)), 1.0);
         json::Array samples;
@@ -677,13 +689,20 @@ int run(Report &report) {
       }
       layers.push_back(std::move(layer));
     }
-    report.root["profile"] = json::Object{
+    json::Object profileJson{
         {"level", "layer"},
         {"source", "pfnProfilingQueryGetData(ZE_GRAPH_PROFILING_LAYER_LEVEL)"},
         {"iterations_profiled", static_cast<int64_t>(profiles.size())},
-        {"layer_count_consistent", consistent},
+        {"aligned_by", "name"},
+        {"layers_aligned", static_cast<bool>(aligned)},
         {"layers", std::move(layers)},
     };
+    if (aligned)
+      profileJson["runs_reordered"] =
+          static_cast<int64_t>(aligned->runsReordered);
+    else
+      profileJson["alignment_error"] = alignmentError;
+    report.root["profile"] = std::move(profileJson);
   } else if (profile) {
     report.root["profile"] = nullptr;
   }

@@ -388,13 +388,14 @@ def latency_cell(
             base / entry["profiling_blob"]["file"], feeds, scratch / name / "profiled",
             warmup=warmup, runs=profile_runs, profile=True,
         )  # fmt: skip
+        layer_profile = profiled.get("profile") or {}
         metrics["profile"] = {
             "blob_sha256": entry["profiling_blob"]["sha256"],
             "blob_equals_pinned": entry["profiling_blob"]["equals_pinned_blob"],
             "compile_config": entry["profiling_blob"]["config"],
             "runs": profile_runs,
             "warmup": warmup,
-            "source": (profiled.get("profile") or {}).get("source"),
+            "source": layer_profile.get("source"),
             "device_us_while_profiling": (
                 stats.summary(profiled["timing"]["samples_device_ns"], scale=1e-3)
                 if profiled["timing"]["samples_device_ns"]
@@ -404,6 +405,11 @@ def latency_cell(
                 "samples_device_ns"
             ],
             "samples_idle_ns": profiled["timing"].get("samples_idle_ns"),
+            # npu-run lines up each run's layers by name (D-0086); an
+            # npu-run from before that fix built them by position.
+            "layers_aligned_by": layer_profile.get("aligned_by", "position"),
+            "runs_reordered": layer_profile.get("runs_reordered"),
+            "alignment_error": layer_profile.get("alignment_error"),
             "layers": profile_layers(profiled),
         }
     else:

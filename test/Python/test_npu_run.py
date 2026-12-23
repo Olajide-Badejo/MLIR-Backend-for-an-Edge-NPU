@@ -232,5 +232,8 @@ def test_profile_crosscheck_agrees_on_layers(tmp_path: Path) -> None:
     assert code == 0, output
     model = json.loads(report_path.read_text("utf-8"))["models"]["conv"]
     assert model["names_and_order_agree"] is True
+    # Each layer's samples are its own, lined up by name (D-0086).
+    assert model["npu_run_aligned_by"] == "name"
+    assert isinstance(model["npu_run_runs_reordered"], int)
     assert model["types_agree"] is True
     assert model["exec_types_agree"] is True
