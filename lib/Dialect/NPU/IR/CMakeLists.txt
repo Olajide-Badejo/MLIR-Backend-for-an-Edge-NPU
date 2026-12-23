@@ -10,6 +10,7 @@
 add_mlir_dialect_library(MLIRNPU
   NPUDialect.cpp
   NPUOps.cpp
+  NPUShapeUtils.cpp
 
   ADDITIONAL_HEADER_DIRS
   ${NPU_SOURCE_DIR}/include/NPU/Dialect/NPU
