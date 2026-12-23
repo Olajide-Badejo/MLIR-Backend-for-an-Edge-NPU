@@ -141,7 +141,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if failed else 0
 
     sha = _git("rev-parse", "--short", "HEAD")
-    dirty = bool(_git("status", "--porcelain"))
+    # The outputs of this script are under experiments/ and are rewritten
+    # by it, so they do not make the tree that produced them dirty.
+    dirty = bool(_git("status", "--porcelain", "--", ".", ":!experiments"))
     run_manifest = {
         "git_sha": sha + ("-dirty" if dirty else ""),
         "written": datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds"),

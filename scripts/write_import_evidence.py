@@ -42,7 +42,9 @@ def main() -> int:
         check=False,
     ).stdout.strip()
     dirty = subprocess.run(
-        ["git", "-C", str(REPO), "status", "--porcelain"],
+        # This script's output is under experiments/ and is rewritten by
+        # it, so it does not make the tree that produced it dirty.
+        ["git", "-C", str(REPO), "status", "--porcelain", "--", ".", ":!experiments"],
         capture_output=True,
         text=True,
         check=False,
