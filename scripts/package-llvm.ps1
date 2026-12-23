@@ -116,7 +116,10 @@ $llvmSha = (& git -C $SourceDir rev-parse HEAD).Trim()
 $llvmTag = (& git -C $SourceDir describe --tags --exact-match 2>$null)
 if ($llvmTag) { $llvmTag = $llvmTag.Trim() } else { $llvmTag = "unknown" }
 $configure = ""
-if (Test-Path $BuildScript) { $configure = Get-Content -Raw $BuildScript }
+# ReadAllText rather than Get-Content -Raw: in Windows PowerShell the latter
+# returns a string decorated with PSPath, PSDrive and other note properties,
+# and ConvertTo-Json serialises all of them, local paths included.
+if (Test-Path $BuildScript) { $configure = [System.IO.File]::ReadAllText($BuildScript) }
 
 $manifest = [ordered]@{
     name            = $Name
@@ -127,9 +130,13 @@ $manifest = [ordered]@{
     packaged_utc    = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
     lit             = "share/llvm-lit, copied from llvm/utils/lit; bin/llvm-lit.py runs it"
 }
+New-Item -ItemType Directory -Force $OutDir | Out-Null
 $archive = Join-Path $OutDir "$Name.zip"
 $manifestPath = "$archive.manifest.json"
-$manifest | ConvertTo-Json | Out-File -FilePath $manifestPath -Encoding utf8
+# UTF-8 without a byte order mark, which Out-File -Encoding utf8 would write
+# in Windows PowerShell and which JSON readers and release notes then carry.
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json), $utf8NoBom)
 Copy-Item $manifestPath (Join-Path $Prefix "npu-mlir-toolchain.json")
 
 if (Test-Path $archive) { Remove-Item -Force $archive }
