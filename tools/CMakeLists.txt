@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 #
 # npu-opt from P0; npu-run and npu-objdump from P1 (Sections 9 and 10 of the
-# specification); npu-translate arrives at P4.
+# specification); npu-translate from P4 (Section 7).
 
 # The commit the tools were built from, for the manifests they write. The
 # target runs on every build; the header changes only when the commit or the
@@ -20,3 +20,4 @@ add_custom_target(npu-git-version
 add_subdirectory(npu-objdump)
 add_subdirectory(npu-opt)
 add_subdirectory(npu-run)
+add_subdirectory(npu-translate)

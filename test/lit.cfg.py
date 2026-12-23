@@ -61,6 +61,7 @@ tool_dirs = [config.npu_tools_dir, config.llvm_tools_dir]
 tools = [
     "npu-objdump",
     "npu-opt",
+    "npu-translate",
 ]
 llvm_config.add_tool_substitutions(tools, tool_dirs)
 
