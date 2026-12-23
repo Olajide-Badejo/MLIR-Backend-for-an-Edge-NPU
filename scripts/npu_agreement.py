@@ -30,6 +30,7 @@ Every device wait has a timeout: npu-run's own (``--timeout-ms``,
 device.
 
     python scripts/npu_agreement.py [--members conv,lenet] [--json PATH]
+        [--work DIR] [--inject flip|offset]
 
 Exit status: 0 every check passed; 1 a check failed; 2 no NPU or no tools;
 3 the NPU did not answer within a timeout.
@@ -202,7 +203,9 @@ def agreement(
     }
 
 
-def run_member(name: str, core: Any, work: Path) -> dict[str, Any]:
+def run_member(
+    name: str, core: Any, work: Path, inject: str | None = None
+) -> dict[str, Any]:
     out = work / name
     out.mkdir(parents=True, exist_ok=True)
     model, path, inputs = load_member(name, work)
@@ -216,6 +219,16 @@ def run_member(name: str, core: Any, work: Path) -> dict[str, Any]:
         np.save(feed_paths[key], array)
     npu_outputs, npu_report = run_npu_run(blob_path, feed_paths, out / "npu_run")
     ov_outputs = run_openvino(core, blob, list(inputs.values()))
+    if inject == "flip":
+        # One byte of npu-run's first output changed: the bitwise check fails.
+        raw = bytearray(npu_outputs[0].tobytes())
+        raw[0] ^= 0x01
+        npu_outputs[0] = np.frombuffer(bytes(raw), npu_outputs[0].dtype).reshape(
+            npu_outputs[0].shape
+        )
+    elif inject == "offset":
+        # The NPU's first output moved by 1 everywhere: the tolerance fails.
+        ov_outputs[0] = ov_outputs[0] + np.asarray(1.0, ov_outputs[0].dtype)
     bitwise = len(npu_outputs) == len(ov_outputs) and all(
         a.dtype == b.dtype and a.shape == b.shape and a.tobytes() == b.tobytes()
         for a, b in zip(npu_outputs, ov_outputs, strict=True)
@@ -339,6 +352,12 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--members", default=",".join(MEMBERS))
     parser.add_argument(
+        "--inject",
+        choices=("flip", "offset"),
+        help="prove the checks can fail: flip a byte of npu-run's output, or "
+        "offset the NPU's output by 1 (the result is not written)",
+    )
+    parser.add_argument(
         "--json", type=Path, default=REPO / "experiments" / "p4" / "part-a.json"
     )
     parser.add_argument(
@@ -366,7 +385,7 @@ def main(argv: list[str] | None = None) -> int:
         for name in args.members.split(","):
             start = time.perf_counter()
             try:
-                result = run_member(name, core, work)
+                result = run_member(name, core, work, args.inject)
             except DeviceTimeout as exc:
                 print(
                     f"{name}: the NPU did not answer: {exc}. Stopping; nothing is done to the device.",
@@ -400,6 +419,8 @@ def main(argv: list[str] | None = None) -> int:
         "members": results,
         "passed": all(r["passed"] for r in results),
     }
+    if args.inject:
+        return EXIT_OK if report["passed"] else EXIT_FAILED
     args.json.parent.mkdir(parents=True, exist_ok=True)
     args.json.write_text(
         json.dumps(report, indent=2) + "\n", encoding="utf-8", newline="\n"
