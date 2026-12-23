@@ -2,9 +2,9 @@
 #
 # SPDX-License-Identifier: MIT
 #
-# NPURuntime: the pieces of npu-run's runtime that need no device (the .npy
-# reader and writer, the statistics, the argument descriptors). The Level
-# Zero session and graph join it in the next change.
+# NPURuntime: npu-run's Level Zero runtime (ADR 0019) and the pieces of it
+# that need no device (the .npy reader and writer, the statistics, the
+# argument descriptors), which the unit tests link on their own.
 #
 # Level Zero is not linked: ze_loader.dll is loaded at run time from System32
 # (ADR 0018), so this library builds and links on a machine with no NPU and
@@ -16,7 +16,10 @@
 add_mlir_library(NPURuntime
   Argument.cpp
   Npy.cpp
+  Runtime.cpp
   Stats.cpp
+  Watchdog.cpp
+  ZeApi.cpp
 
   ADDITIONAL_HEADER_DIRS
   ${NPU_SOURCE_DIR}/include/NPU/Runtime
@@ -29,3 +32,9 @@ target_include_directories(NPURuntime SYSTEM PUBLIC
   ${NPU_SOURCE_DIR}/third_party/level-zero/include
   ${NPU_SOURCE_DIR}/third_party/level-zero-npu-extensions/include
   )
+
+# GetFileVersionInfoW and VerQueryValueW, for the loader's and the driver's
+# file versions in the manifest. version.lib is part of the Windows SDK.
+if(WIN32)
+  target_link_libraries(NPURuntime PRIVATE version)
+endif()
