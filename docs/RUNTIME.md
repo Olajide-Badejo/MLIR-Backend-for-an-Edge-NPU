@@ -45,7 +45,7 @@ overhead is host latency minus device time, per run.
 ```
 npu-run <blob> [--input KEY=PATH]... [--zero-inputs]
                [--output KEY=PATH]... [--output-dir DIR]
-               [--warmup N] [--iterations N]
+               [--warmup N] [--iterations N] [--idle-us US]
                [--timeout-ms MS] [--setup-timeout-ms MS]
                [--profile] [--hash-outputs] [--json PATH] [--quiet]
 npu-run --info [--json PATH]
@@ -59,6 +59,7 @@ npu-run --info [--json PATH]
 | `--output-dir DIR` | Write every output into DIR as `output<i>_<name>.npy`, or `.bin` where NumPy has no type for it. |
 | `--warmup N` | Untimed runs first (default 1). |
 | `--iterations N` | Timed runs (default 10, at least 1). |
+| `--idle-us US` | Idle time before each timed run, counted from the return of the previous run, outside the timed region (default 0, back to back). The sleep may overshoot; the idle time each run got is recorded. For the P5 study of what decides the SHAVE mode. |
 | `--timeout-ms MS` | Timeout of every device wait (default 10000). |
 | `--setup-timeout-ms MS` | Watchdog deadline for driver init, graph creation and graph initialisation, which take no timeout of their own (default 120000). |
 | `--profile` | Read the per layer profile after every timed run (blob compiled with `PERF_COUNT`). |
@@ -100,11 +101,12 @@ Object keys are written sorted. Files are named by base name only.
 | `manifest.session.profiling_data_version` | From the profiling extension. |
 | `manifest.session.device` | `name`, `vendor_id`, `device_id`, `architecture` (and where it came from), `num_slices`, `timer_frequency_hz`, `timer_resolution_ns`, `timestamp_valid_bits`, `kernel_timestamp_valid_bits`, `max_mem_alloc_size`, `core_clock_rate_raw`, `uuid`, `queue_ordinal`. |
 | `manifest.session.compiler` | The driver's compiler: `version`, `max_ov_opset_version`, `elf_version`, `runtime_version`, `graph_formats_supported`. |
-| `config` | `warmup`, `iterations`, `timeout_ms`, `profile`, `hash_outputs`. |
+| `config` | `warmup`, `iterations`, `idle_us`, `timeout_ms`, `profile`, `hash_outputs`. |
 | `graph` | `num_args`, `property_flags`, `init_stage_required`, `init_path`, `profiling_query_attached`, and `arguments`: per argument `index`, `kind`, `name`, `debug_friendly_name`, `tensor_names`, `precision`, `layout`, `network_precision`, `network_layout`, `dims`, `ir_shape`, `bytes`. |
 | `inputs` | Per input `index`, `name`, `format` (`npy`, `raw` or `zeros`), `file`, `sha256` of the bytes bound. |
 | `timing.host_latency_us`, `device_us`, `host_overhead_us` | Each a summary: `n`, `min`, `max`, `mean`, `median`, `p5`, `p25`, `p75`, `p95` (NumPy's linear percentiles). |
 | `timing.samples_host_ns`, `samples_device_ns` | Every timed run. |
+| `timing.samples_idle_ns`, `idle_what` | Per timed run, the idle time before its submit: from the return of the previous run (or the last warmup), including the per run profile and hash work. |
 | `timing.device_time_source`, `host_latency_what` | What each number measures, in words. |
 | `profile` | With `--profile`: `level`, `source`, `iterations_profiled`, `layer_count_consistent`, and `layers`: per layer `name`, `layer_type`, `exec_type` (OpenVINO's rule: `Shave` if `sw_ns > 0`, else `DPU` if `dpu_ns > 0`, else `DMA`), `status` and `status_raw` (the driver's), summaries of `duration_ns`, `dpu_ns`, `sw_ns`, `dma_ns`, `samples_duration_ns` (every run), and `last` (the last run's record). |
 | `outputs` | Per output `index`, `name`, `sha256` after the last run, and `file` if written. |

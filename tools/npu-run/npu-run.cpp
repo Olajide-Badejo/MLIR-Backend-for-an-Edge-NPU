@@ -43,6 +43,7 @@
 #include <cstring>
 #include <ctime>
 #include <map>
+#include <thread>
 
 using namespace npu::rt;
 namespace cl = llvm::cl;
@@ -79,6 +80,11 @@ cl::opt<unsigned> warmup("warmup", cl::desc("Untimed runs first (default 1)"),
                          cl::init(1), cl::cat(category));
 cl::opt<unsigned> iterations("iterations", cl::desc("Timed runs (default 10)"),
                              cl::init(10), cl::cat(category));
+cl::opt<unsigned>
+    idleUs("idle-us",
+           cl::desc("Idle time before each timed run, counted from the "
+                    "return of the previous run (default 0: back to back)"),
+           cl::init(0), cl::cat(category));
 cl::opt<unsigned> timeoutMs("timeout-ms",
                             cl::desc("Timeout of each device wait (default "
                                      "10000)"),
@@ -446,6 +452,7 @@ int run(Report &report) {
   report.root["config"] = json::Object{
       {"warmup", static_cast<int64_t>(warmup)},
       {"iterations", static_cast<int64_t>(iterations)},
+      {"idle_us", static_cast<int64_t>(idleUs)},
       {"timeout_ms", static_cast<int64_t>(timeoutMs)},
       {"profile", static_cast<bool>(profile)},
       {"hash_outputs", static_cast<bool>(hashOutputs)},
@@ -529,17 +536,30 @@ int run(Report &report) {
   report.root["inputs"] = std::move(inputRecords);
 
   // Runs.
+  using Clock = std::chrono::steady_clock;
   for (unsigned i = 0; i < warmup; ++i) {
     auto t = g.execute();
     if (!t)
       return deviceFailure(report, t.takeError());
   }
-  std::vector<double> hostNs, deviceNs, overheadNs;
+  std::vector<double> hostNs, deviceNs, overheadNs, idleNs;
   bool deviceComplete = true;
   std::vector<std::vector<LayerProfile>> profiles;
   json::Array hashRuns;
+  // The idle time of each timed run: from the return of the previous run (or
+  // of the last warmup) to this run's submit. With --idle-us it is at least
+  // that long; the sleep may overshoot, so what happened is recorded.
+  Clock::time_point lastReturn = Clock::now();
   for (unsigned i = 0; i < iterations; ++i) {
+    if (idleUs > 0)
+      std::this_thread::sleep_until(lastReturn +
+                                    std::chrono::microseconds(idleUs));
+    idleNs.push_back(static_cast<double>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() -
+                                                             lastReturn)
+            .count()));
     auto t = g.execute();
+    lastReturn = Clock::now();
     if (!t)
       return deviceFailure(report, t.takeError());
     hostNs.push_back(t->hostNs);
@@ -604,6 +624,14 @@ int run(Report &report) {
     hostSamples.push_back(v);
   for (double v : deviceNs)
     deviceSamples.push_back(v);
+  json::Array idleSamples;
+  for (double v : idleNs)
+    idleSamples.push_back(v);
+  timing["samples_idle_ns"] = std::move(idleSamples);
+  timing["idle_what"] =
+      "from the return of the previous run (or the last warmup) to this "
+      "run's submit, steady clock; it includes the per run profile and hash "
+      "work, which is outside the timed region";
   timing["samples_host_ns"] = std::move(hostSamples);
   timing["samples_device_ns"] = std::move(deviceSamples);
   report.root["timing"] = std::move(timing);

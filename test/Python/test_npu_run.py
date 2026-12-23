@@ -126,6 +126,42 @@ def test_runs_the_fixture_blob(npu_run: Path, tmp_path: Path) -> None:
 
 
 @pytest.mark.npu
+def test_idle_time_before_each_timed_run(npu_run: Path, tmp_path: Path) -> None:
+    # --idle-us puts at least that much idle time before every timed run,
+    # outside the timed region, and the report records what each run got.
+    report_path = tmp_path / "idle.json"
+    proc = subprocess.run(
+        [
+            str(npu_run), str(FIXTURE), "--zero-inputs", "--warmup", "1",
+            "--iterations", "4", "--idle-us", "20000", "--json", str(report_path),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )  # fmt: skip
+    assert proc.returncode == 0, proc.stderr
+    report: dict[str, Any] = json.loads(report_path.read_text("utf-8"))
+    assert report["config"]["idle_us"] == 20000
+    idle = report["timing"]["samples_idle_ns"]
+    assert len(idle) == 4 and all(v >= 20_000_000 for v in idle)
+    # Back to back, the idle time is host bookkeeping only.
+    back_to_back = tmp_path / "b2b.json"
+    proc = subprocess.run(
+        [
+            str(npu_run), str(FIXTURE), "--zero-inputs", "--iterations", "4",
+            "--json", str(back_to_back),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )  # fmt: skip
+    assert proc.returncode == 0, proc.stderr
+    report = json.loads(back_to_back.read_text("utf-8"))
+    assert report["config"]["idle_us"] == 0
+    assert all(v < 20_000_000 for v in report["timing"]["samples_idle_ns"])
+
+
+@pytest.mark.npu
 def test_oracle_agrees_bitwise_and_deterministically(tmp_path: Path) -> None:
     npu_run = find_tool("npu-run")
     report_path = tmp_path / "oracle.json"
