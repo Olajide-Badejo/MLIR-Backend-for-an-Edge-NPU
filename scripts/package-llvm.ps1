@@ -130,6 +130,27 @@ $manifest = [ordered]@{
     packaged_utc    = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
     lit             = "share/llvm-lit, copied from llvm/utils/lit; bin/llvm-lit.py runs it"
 }
+
+# The manifest is published twice, as the release notes and inside the zip,
+# and the build script it records names tools under the local Windows profile
+# (its PATH line, for one). Every string field has the profile directory
+# replaced by the literal %USERPROFILE%, matched case insensitively and with
+# either slash style, or a mix of them, between its components.
+function ConvertTo-RedactedText([string]$text) {
+    if (-not $text -or -not $env:USERPROFILE) { return $text }
+    $parts = $env:USERPROFILE -split '[\\/]+' | Where-Object { $_ }
+    $pattern = ($parts | ForEach-Object { [regex]::Escape($_) }) -join '[\\/]+'
+    # Stop at a component boundary, so a profile C:\Users\ab does not eat the
+    # start of C:\Users\abc.
+    $pattern += '(?=$|[\\/;"''\s])'
+    return [regex]::Replace($text, $pattern, '%USERPROFILE%',
+        [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)
+}
+foreach ($key in @($manifest.Keys)) {
+    if ($manifest[$key] -is [string]) {
+        $manifest[$key] = ConvertTo-RedactedText $manifest[$key]
+    }
+}
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 $archive = Join-Path $OutDir "$Name.zip"
 $manifestPath = "$archive.manifest.json"
