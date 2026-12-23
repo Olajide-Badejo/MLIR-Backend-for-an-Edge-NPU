@@ -33,3 +33,4 @@ function(npu_add_unittest test_name)
 endfunction()
 
 add_subdirectory(Registration)
+add_subdirectory(Runtime)
