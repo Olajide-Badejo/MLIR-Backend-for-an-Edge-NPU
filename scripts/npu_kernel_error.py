@@ -12,6 +12,8 @@ npu-run and OpenVINO on the NPU, which must agree bitwise) and records:
   `u * max(|x|, 1)`, which sets `tolerances.NPU_ELEMENTARY_ERROR`;
 - the worst relative error of the softmax inside attention, in units of
   `u * p`, which sets `tolerances.NPU_SOFTMAX_ERROR`;
+- what happens below f16's normal range, from f32 and from f16 inputs,
+  which sets `tolerances.NPU_ENTRY_FLUSH`;
 - the layer norm (MVN) against the reference interpreter's NPU tolerance;
 - the FakeQuantize grid the NPU quantizes on, against ONNX's and the f16
   limit grid's (ADR 0037), and D-0080's standalone reproducer.
@@ -19,7 +21,7 @@ npu-run and OpenVINO on the NPU, which must agree bitwise) and records:
     python scripts/npu_kernel_error.py [--json PATH] [--work DIR] [--check]
 
 With ``--check`` nothing is written: the measurement is compared with the
-constants in `tolerances.py` (what `test_npu_kernel_error.py` runs).
+constants in `tolerances.py` (what `test_tolerance_constants.py` runs on a machine with the NPU).
 
 Exit status: 0 measured, and every measurement is within its constant; 1 a
 constant is exceeded; 2 no NPU or no tools; 3 the NPU did not answer within
@@ -95,6 +97,14 @@ def measure(core: Any, work: Path) -> dict[str, Any]:
     softmax["floor_constant"] = tolerances.NPU_SOFTMAX_FLOOR
     out["softmax"] = softmax
 
+    flushes: dict[str, Any] = {}
+    for element in ("f32", "f16"):
+        model, inputs = kernel_error.underflow_probe(element)
+        y = run(model, inputs, f"underflow_{element}")
+        flushes[element] = kernel_error.underflow(inputs, y)
+    flushes["entry_flush_constant"] = tolerances.NPU_ENTRY_FLUSH
+    out["underflow"] = flushes
+
     model, inputs = kernel_error.layer_norm_probe()
     y = run(model, inputs, "layer_norm")
     imported = import_model(model)
@@ -143,6 +153,17 @@ def within_constants(result: dict[str, Any]) -> list[str]:
         failures.append("softmax")
     if result["softmax"]["max_abs_error_below_normal"] > tolerances.NPU_SOFTMAX_FLOOR:
         failures.append("softmax floor")
+    # The entry Convert may flush below the constant and loses no more; f16
+    # arithmetic keeps gradual underflow, as refexec's UNDERFLOW assumes.
+    underflow = result["underflow"]
+    if underflow["f32"]["max_abs_input_lost"] > tolerances.NPU_ENTRY_FLUSH:
+        failures.append("entry flush")
+    if (
+        underflow["f16"]["subnormal_inputs_flushed"]
+        or underflow["f16"]["max_abs_product_error"] > tolerances.UNDERFLOW["f16"]
+        or underflow["f32"]["max_abs_product_error"] > tolerances.UNDERFLOW["f16"]
+    ):
+        failures.append("gradual underflow")
     if not result["layer_norm"]["vs_npu_tolerance"]["passed"]:
         failures.append("layer_norm")
     for name, case in result["fake_quantize"].items():

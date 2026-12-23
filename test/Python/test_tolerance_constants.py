@@ -62,6 +62,26 @@ def test_the_softmax_constants_are_derived_from_the_measurement(
     )
 
 
+def test_the_entry_flush_is_the_measured_one(kernels: dict[str, Any]) -> None:
+    """The NPU's f32 to f16 entry conversion flushes f16 subnormals (every
+    one of them, losing up to 2^-14); given as f16 none is flushed, and
+    products in the subnormal range round with gradual underflow."""
+    underflow = kernels["underflow"]
+    assert tolerances.NPU_ENTRY_FLUSH == 2.0**-14
+    assert (
+        underflow["f32"]["subnormal_inputs_flushed"]
+        == underflow["f32"]["subnormal_inputs"]
+    )
+    assert underflow["f32"]["max_abs_input_lost"] <= tolerances.NPU_ENTRY_FLUSH
+    assert underflow["f16"]["subnormal_inputs_flushed"] == 0
+    for element in ("f32", "f16"):
+        assert underflow[element]["subnormal_products_flushed"] == 0
+        assert (
+            underflow[element]["max_abs_product_error"] <= tolerances.UNDERFLOW["f16"]
+        )
+    assert tolerances.NPU_O0.entry_flush == tolerances.NPU_ENTRY_FLUSH
+
+
 def test_the_layer_norm_is_within_the_model(kernels: dict[str, Any]) -> None:
     assert kernels["layer_norm"]["vs_npu_tolerance"]["passed"]
 

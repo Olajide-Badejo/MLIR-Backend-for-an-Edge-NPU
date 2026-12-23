@@ -123,8 +123,7 @@ SOFTMAX_ERROR: Final[float] = 64.0
 #: measured at most 2.21 (Gelu). The constant is that maximum, doubled and
 #: rounded up to a power of two, as for `ELEMENTARY_ERROR`.
 #: `test_tolerance_constants.py` checks it against the committed
-#: measurement everywhere, and `test_npu_kernel_error.py` re-measures it on
-#: a machine with the NPU.
+#: measurement everywhere, and re-measures it on a machine with the NPU.
 NPU_ELEMENTARY_ERROR: Final[float] = 8.0
 
 #: Relative error of the NPU's softmax inside ScaledDotProductAttention, in
@@ -140,6 +139,16 @@ NPU_SOFTMAX_ERROR: Final[float] = 32.0
 #: the floor is 2^-14, f16's smallest normal number, where `UNDERFLOW` (half
 #: the smallest subnormal) assumes gradual underflow.
 NPU_SOFTMAX_FLOOR: Final[float] = 2.0**-14
+
+#: The magnitude below which the NPU's conversion of an f32 argument to f16
+#: gives 0. **Measured** (`underflow` in the same file): every f16 subnormal
+#: given as an f32 input to the -O0 lowering became 0, losing up to 6.1e-5,
+#: while the same values given as f16 inputs were kept, and products in the
+#: subnormal range were rounded with gradual underflow. So the flush is the
+#: entry Convert's, and an argument smaller than f16's smallest normal
+#: number, 2^-14, may lose all of itself. Found by the suite run of
+#: mb_elementwise_mul_c112_h14_channel_f32 (ENGINEERING_LOG, ADR 0037).
+NPU_ENTRY_FLUSH: Final[float] = 2.0**-14
 
 #: The type a contraction (`npu.conv2d`, `npu.matmul`, both products of
 #: `npu.scaled_dot_product_attention`) accumulates in, whatever its operand
@@ -183,6 +192,9 @@ class Arithmetic:
     softmax_floor: float | None = None
     """The absolute error of a softmax weight near zero; `None` is the
     compute type's `UNDERFLOW` (gradual underflow)."""
+    entry_flush: float | None = None
+    """An argument converted to `precision` that is smaller in magnitude
+    than this becomes 0; `None` is gradual underflow."""
 
 
 #: onnxruntime on the CPU, the module's own types (P3).
@@ -199,6 +211,7 @@ NPU_O0: Final[Arithmetic] = Arithmetic(
     NPU_SOFTMAX_ERROR,
     "discrete",
     NPU_SOFTMAX_FLOOR,
+    NPU_ENTRY_FLUSH,
 )
 
 

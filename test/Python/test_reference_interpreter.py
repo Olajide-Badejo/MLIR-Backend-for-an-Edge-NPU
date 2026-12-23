@@ -16,6 +16,7 @@ Three things are checked here that the mapping tests do not:
 
 from __future__ import annotations
 
+import dataclasses
 import math
 import re
 from collections.abc import Callable
@@ -350,3 +351,29 @@ def test_an_npu_contraction_accumulates_in_f32(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setattr(tolerances, "CONTRACTION_ACCUMULATOR", "f16")
     (f16_sum,) = refexec.execute(function, arguments, arithmetic=tolerances.NPU_O0)
     assert float(np.mean(f16_sum.error)) > 1.2 * float(np.mean(f32_sum.error))
+
+
+def test_the_npu_bound_covers_the_entry_flush_and_gradual_underflow_does_not() -> None:
+    """The NPU's f32 to f16 entry conversion gives 0 for an argument below
+    2^-14 (ADR 0037, `experiments/p4/kernel_error.json`). The NPU model's
+    bound covers that answer; with gradual underflow at the entry, the model
+    of P3, it does not."""
+    function = read_function(
+        _module(
+            '    %0 = "npu.mul"(%arg0, %arg0) : (tensor<8xf32>, tensor<8xf32>) -> tensor<8xf32> loc("m")\n'
+            '    %1 = "npu.add"(%0, %arg0) : (tensor<8xf32>, tensor<8xf32>) -> tensor<8xf32> loc("a")\n'
+            '    "func.return"(%1) : (tensor<8xf32>) -> () loc("r")\n',
+            "tensor<8xf32>",
+            "tensor<8xf32>",
+        )
+    )
+    x = np.array([3e-5, -4e-5, 1e-6, 5e-5, 1.0, -2.0, 0.5, 3.0], np.float32)
+    flushed = x.astype(np.float16).astype(np.float64)
+    flushed[np.abs(x) < 2.0**-14] = 0.0
+    npu = (flushed * flushed).astype(np.float16).astype(np.float64)
+    npu = (npu + flushed).astype(np.float16).astype(np.float64)
+    (bounded,) = refexec.execute(function, [x], arithmetic=tolerances.NPU_O0)
+    assert tolerances.compare(npu, bounded.value, bounded.error)["passed"]
+    gradual = dataclasses.replace(tolerances.NPU_O0, entry_flush=None)
+    (without,) = refexec.execute(function, [x], arithmetic=gradual)
+    assert not tolerances.compare(npu, without.value, without.error)["passed"]

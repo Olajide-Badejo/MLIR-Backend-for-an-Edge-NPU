@@ -16,6 +16,9 @@ device returns differs from the exact function only by the kernel:
   values (a query and a key that are each zero but in one column, and power
   of two scales) and the identity as values, so the output is the softmax
   itself, in units of `u * p`;
+- **underflow**: a Mul of f16 subnormals by 1.5, and of small normal values
+  into the subnormal range, from f32 inputs (the -O0 lowering's Convert)
+  and from f16 inputs, for what the device does below f16's normal range;
 - **layer_norm**: MVN with its scale and bias, on rows with an offset (the
   hard case for one pass statistics), against the reference interpreter's
   NPU tolerance;
@@ -57,12 +60,13 @@ def _model(
     inputs: dict[str, tuple[int, ...]],
     output: tuple[str, tuple[int, ...]],
     initializers: dict[str, np.ndarray] | None = None,
+    element: int = F32,
 ) -> ModelProto:
     graph = helper.make_graph(
         nodes,
         name,
-        [helper.make_tensor_value_info(n, F32, list(s)) for n, s in inputs.items()],
-        [helper.make_tensor_value_info(output[0], F32, list(output[1]))],
+        [helper.make_tensor_value_info(n, element, list(s)) for n, s in inputs.items()],
+        [helper.make_tensor_value_info(output[0], element, list(output[1]))],
         initializer=[
             numpy_helper.from_array(a, n) for n, a in (initializers or {}).items()
         ],
@@ -195,6 +199,65 @@ def softmax_error(probe: SoftmaxProbe, measured: np.ndarray) -> dict[str, Any]:
         "max_abs_error_below_normal": float(tiny.max()) if tiny.size else 0.0,
         "smallest_weight": float(p.min()),
         "outputs_are_f16": bool(np.all(f16(y) == y)),
+    }
+
+
+# =============================================================================
+# Underflow: f16 values below the normal range.
+# =============================================================================
+
+#: The factor of the second half of the underflow probe: it takes products
+#: of normal f16 inputs into f16's subnormal range.
+UNDERFLOW_SCALE: Final[float] = 2.0**-4
+
+
+def underflow_probe(
+    element: str = "f32",
+) -> tuple[ModelProto, dict[str, np.ndarray]]:
+    """A Mul of two inputs. The first half: every f16 subnormal, both signs,
+    times 1.5, whose product is exact in f32. The second half: normal f16
+    values in [2^-14, 2^-12] times 2^-4, whose products lie in f16's
+    subnormal range. With ``element`` "f32" the model is the -O0 lowering's
+    (each input converted to f16 on the device); with "f16" the inputs
+    reach the Multiply as they are."""
+    subnormal = np.arange(1, 1024, dtype=np.float64) * 2.0**-24
+    normal = f16(np.linspace(2.0**-14, 2.0**-12, 1023))
+    x = np.concatenate([subnormal, -subnormal, normal, -normal])
+    s = np.concatenate(
+        [np.full(2 * subnormal.size, 1.5), np.full(2 * normal.size, UNDERFLOW_SCALE)]
+    )
+    dtype = np.float32 if element == "f32" else np.float16
+    onnx_type = F32 if element == "f32" else TensorProto.FLOAT16
+    model = _model(
+        f"kernel_underflow_{element}",
+        [helper.make_node("Mul", ["x", "s"], ["y"], name="mul")],
+        {"x": (1, x.size), "s": (1, x.size)},
+        ("y", (1, x.size)),
+        element=onnx_type,
+    )
+    return model, {
+        "x": x.astype(dtype).reshape(1, -1),
+        "s": s.astype(dtype).reshape(1, -1),
+    }
+
+
+def underflow(inputs: dict[str, np.ndarray], measured: np.ndarray) -> dict[str, Any]:
+    """What the device did with the subnormal inputs and products."""
+    x = inputs["x"].astype(np.float64).reshape(-1)
+    s = inputs["s"].astype(np.float64).reshape(-1)
+    y = np.asarray(measured, np.float64).reshape(-1)
+    half = x.size // 2
+    sub, products = slice(0, half), slice(half, None)
+    exact = x * s
+    lost = np.abs(y[sub] / s[sub] - x[sub])
+    return {
+        "subnormal_inputs": int(half),
+        "subnormal_inputs_flushed": int(np.sum(y[sub] == 0)),
+        "max_abs_input_lost": float(lost.max()),
+        "subnormal_products": int(x.size - half),
+        "subnormal_products_exact": int(np.sum(y[products] == exact[products])),
+        "subnormal_products_flushed": int(np.sum(y[products] == 0)),
+        "max_abs_product_error": float(np.abs(y[products] - exact[products]).max()),
     }
 
 

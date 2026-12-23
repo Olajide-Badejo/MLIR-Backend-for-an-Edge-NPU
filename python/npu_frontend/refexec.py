@@ -806,11 +806,19 @@ def execute(
             and element_type in tolerances.UNIT_ROUNDOFF
             and element_type != precision
         ):
-            # The Convert at the entry rounds the argument once.
+            # The Convert at the entry rounds the argument once. Where the
+            # implementation flushes (the NPU, below f16's normal range), a
+            # small argument may lose all of itself instead.
             entry = (
                 tolerances.unit_roundoff(precision) * np.abs(exact)
                 + tolerances.UNDERFLOW[precision]
             )
+            if arithmetic.entry_flush is not None:
+                entry = np.where(
+                    np.abs(exact) < arithmetic.entry_flush,
+                    np.maximum(entry, np.abs(exact)),
+                    entry,
+                )
             noise = rng.uniform(-1.0, 1.0, size=(samples, *exact.shape))
             values[name][1:] += noise * entry
     for operation in function.operations:
