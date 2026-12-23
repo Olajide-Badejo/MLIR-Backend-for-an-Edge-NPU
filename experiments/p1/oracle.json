@@ -1,0 +1,1295 @@
+{
+  "schema": "npu-oracle/1",
+  "models": {
+    "conv": {
+      "description": "probe convolution 1x8x32x32, 16 3x3 filters",
+      "compile_ms": 103.3,
+      "blob": {
+        "bytes": 45185,
+        "sha256": "ce74c15b3ced24f0efb6522b371c672c25c030805bbf7c197b68e79acd48d580",
+        "second_compile_sha256": "ce74c15b3ced24f0efb6522b371c672c25c030805bbf7c197b68e79acd48d580",
+        "compile_deterministic": true
+      },
+      "inputs": [
+        {
+          "shape": [
+            1,
+            8,
+            32,
+            32
+          ],
+          "dtype": "float32",
+          "sha256": "8ab5b0fdb7d6e134ddbdd966669b31510226cb165d9edc515f64eb671dbb0118"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "Result_9",
+          "dtype": "float32",
+          "shape": [
+            1,
+            16,
+            32,
+            32
+          ],
+          "same_dtype_and_shape": true,
+          "bitwise_equal": true
+        }
+      ],
+      "openvino": {
+        "determinism": {
+          "sessions": 5,
+          "runs": 50,
+          "distinct_per_session": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "distinct_overall": 1,
+          "run_to_run_identical": true,
+          "session_to_session_identical": true
+        }
+      },
+      "npu_run": {
+        "determinism": {
+          "sessions": 5,
+          "runs": 50,
+          "distinct_per_session": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "distinct_overall": 1,
+          "run_to_run_identical": true,
+          "session_to_session_identical": true
+        },
+        "graph_arguments": [
+          {
+            "bytes": 32768,
+            "debug_friendly_name": "x",
+            "dims": [
+              1,
+              8,
+              32,
+              32
+            ],
+            "index": 0,
+            "ir_shape": [
+              1,
+              8,
+              32,
+              32
+            ],
+            "kind": "input",
+            "layout": "NCHW",
+            "name": "x",
+            "network_layout": "NCHW",
+            "network_precision": "FP32",
+            "precision": "FP32",
+            "tensor_names": [
+              "x"
+            ]
+          },
+          {
+            "bytes": 65536,
+            "debug_friendly_name": "Result_9",
+            "dims": [
+              1,
+              16,
+              32,
+              32
+            ],
+            "index": 1,
+            "ir_shape": [
+              1,
+              16,
+              32,
+              32
+            ],
+            "kind": "output",
+            "layout": "NCHW",
+            "name": "Relu_8",
+            "network_layout": "NCHW",
+            "network_precision": "FP32",
+            "precision": "FP32",
+            "tensor_names": [
+              "Result_9"
+            ]
+          }
+        ],
+        "device_us_median_last_session": 42.21354166666667,
+        "host_latency_us_median_last_session": 133.2
+      },
+      "bitwise_equal_across_paths": true,
+      "output_sha256_openvino": [
+        "52490f2f99d990bae4ed35ccbe9f6eff031aa3b68520b1b27d1906bc3d37e429"
+      ],
+      "output_sha256_npu_run": [
+        "52490f2f99d990bae4ed35ccbe9f6eff031aa3b68520b1b27d1906bc3d37e429"
+      ],
+      "npu_run_manifest": {
+        "blob": {
+          "bytes": 45185,
+          "file": "conv.blob",
+          "sha256": "ce74c15b3ced24f0efb6522b371c672c25c030805bbf7c197b68e79acd48d580"
+        },
+        "git_dirty": "true",
+        "git_sha": "155b7bf930a8490fd15ac89847420e3678a86724",
+        "power_source": "ac",
+        "session": {
+          "compiler": {
+            "elf_version": "2.2.2",
+            "graph_formats_supported": 2,
+            "max_ov_opset_version": 11,
+            "runtime_version": "11.13.0",
+            "version": "8.2"
+          },
+          "device": {
+            "architecture": "5010",
+            "architecture_source": "PCI device id table of the OpenVINO 2026.5.1 NPU plugin",
+            "core_clock_rate_raw": 2050000000,
+            "device_id": "0xb03e",
+            "kernel_timestamp_valid_bits": 0,
+            "max_mem_alloc_size": 17179869184,
+            "name": "Intel(R) AI Boost",
+            "num_slices": 3,
+            "queue_ordinal": 0,
+            "timer_frequency_hz": 19200000,
+            "timer_resolution_ns": 52,
+            "timestamp_valid_bits": 64,
+            "uuid": "80d1d11eb73811eab3de0242ac130004",
+            "vendor_id": "0x8086"
+          },
+          "driver": {
+            "api_version": "1.16",
+            "driver_version_raw": 1004841,
+            "extension_table_query": "pfnGetExtension",
+            "init": "zeInitDrivers(ZE_INIT_DRIVER_TYPE_FLAG_NPU)",
+            "umd_file_version": "32.0.100.4841",
+            "umd_path": "C:\\WINDOWS\\System32\\DriverStore\\FileRepository\\npu.inf_amd64_e993cf2bd2c2f2eb\\npu_level_zero_umd.dll",
+            "uuid": "017de9316b4d4fd4aa9b5bed77fc8e89"
+          },
+          "driver_npu_extension": {
+            "name": "ZE_extension_driver_npu",
+            "table_version": "1.0",
+            "version": "1.0"
+          },
+          "extensions": [
+            {
+              "name": "ZE_extension_graph",
+              "version": "1.18"
+            },
+            {
+              "name": "ZE_extension_profiling_data",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_command_queue_npu",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_context_npu",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_driver_npu",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_experimental_mutable_command_list",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_external_memmap_sysmem",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_driver_ddi_handles",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_device_luid",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_experimental_power_saving_hint",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_graph_1_1",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_graph_1_2",
+              "version": "1.2"
+            },
+            {
+              "name": "ZE_extension_graph_1_3",
+              "version": "1.3"
+            },
+            {
+              "name": "ZE_extension_graph_1_4",
+              "version": "1.4"
+            },
+            {
+              "name": "ZE_extension_graph_1_5",
+              "version": "1.5"
+            },
+            {
+              "name": "ZE_extension_graph_1_6",
+              "version": "1.6"
+            },
+            {
+              "name": "ZE_extension_graph_1_7",
+              "version": "1.7"
+            },
+            {
+              "name": "ZE_extension_graph_1_8",
+              "version": "1.8"
+            }
+          ],
+          "graph_extension": {
+            "name": "ZE_extension_graph",
+            "table_version": "1.18",
+            "version": "1.18"
+          },
+          "graph_table_functions": {
+            "pfnAppendGraphExecute": true,
+            "pfnAppendGraphInitialize": true,
+            "pfnBuildLogDestroy": true,
+            "pfnBuildLogGetString": true,
+            "pfnBuildLogGetString2": true,
+            "pfnCompilerGetSupportedOptions": true,
+            "pfnCompilerIsOptionSupported": true,
+            "pfnCreate": true,
+            "pfnCreate2": true,
+            "pfnCreate3": true,
+            "pfnDestroy": true,
+            "pfnDeviceGetGraphProperties": true,
+            "pfnDeviceGetGraphProperties2": true,
+            "pfnEvict": true,
+            "pfnGetArgumentProperties": true,
+            "pfnGetArgumentProperties2": true,
+            "pfnGetArgumentProperties3": true,
+            "pfnGetNativeBinary": true,
+            "pfnGetNativeBinary2": true,
+            "pfnGetProperties": true,
+            "pfnGetProperties2": true,
+            "pfnGetProperties3": true,
+            "pfnGraphGetArgumentMetadata": true,
+            "pfnGraphInitialize": true,
+            "pfnQueryContextMemory": true,
+            "pfnQueryNetworkCreate": true,
+            "pfnQueryNetworkCreate2": true,
+            "pfnQueryNetworkDestroy": true,
+            "pfnQueryNetworkGetSupportedLayers": true,
+            "pfnSetArgumentValue": true,
+            "pfnSetArgumentValue2": true
+          },
+          "loader": {
+            "components": {
+              "loader": "1.29.0",
+              "tracing layer": "1.29.0"
+            },
+            "file_version": "1.29.0.0",
+            "path": "C:\\WINDOWS\\SYSTEM32\\ze_loader.dll"
+          },
+          "profiling_data_version": "1.0",
+          "profiling_extension": {
+            "name": "ZE_extension_profiling_data",
+            "table_version": "1.0",
+            "version": "1.0"
+          },
+          "profiling_table_functions": {
+            "pfnDeviceGetProfilingDataProperties": true,
+            "pfnProfilingLogGetString": true,
+            "pfnProfilingPoolCreate": true,
+            "pfnProfilingPoolDestroy": true,
+            "pfnProfilingQueryCreate": true,
+            "pfnProfilingQueryDestroy": true,
+            "pfnProfilingQueryGetData": true
+          }
+        },
+        "timestamp_utc": "2026-12-23T01:03:12Z",
+        "tool": "npu-run",
+        "tool_version": "3.0.0-dev"
+      },
+      "pass": true
+    },
+    "matmul": {
+      "description": "matmul [16,64]x[64,32] plus bias",
+      "compile_ms": 83.0,
+      "blob": {
+        "bytes": 61569,
+        "sha256": "d0b0f2f30d6ff29909bda2d726b1671de304804850fa720e93f5396eb97c5d96",
+        "second_compile_sha256": "d0b0f2f30d6ff29909bda2d726b1671de304804850fa720e93f5396eb97c5d96",
+        "compile_deterministic": true
+      },
+      "inputs": [
+        {
+          "shape": [
+            16,
+            64
+          ],
+          "dtype": "float32",
+          "sha256": "dc2a20e4de198bb5d95809747e271d2641d5fa52a2b453d729eb8516f1ddf730"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "Result_67",
+          "dtype": "float32",
+          "shape": [
+            16,
+            32
+          ],
+          "same_dtype_and_shape": true,
+          "bitwise_equal": true
+        }
+      ],
+      "openvino": {
+        "determinism": {
+          "sessions": 5,
+          "runs": 50,
+          "distinct_per_session": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "distinct_overall": 1,
+          "run_to_run_identical": true,
+          "session_to_session_identical": true
+        }
+      },
+      "npu_run": {
+        "determinism": {
+          "sessions": 5,
+          "runs": 50,
+          "distinct_per_session": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "distinct_overall": 1,
+          "run_to_run_identical": true,
+          "session_to_session_identical": true
+        },
+        "graph_arguments": [
+          {
+            "bytes": 4096,
+            "debug_friendly_name": "x",
+            "dims": [
+              16,
+              64
+            ],
+            "index": 0,
+            "ir_shape": [
+              16,
+              64
+            ],
+            "kind": "input",
+            "layout": "NC",
+            "name": "x",
+            "network_layout": "NC",
+            "network_precision": "FP32",
+            "precision": "FP32",
+            "tensor_names": [
+              "x"
+            ]
+          },
+          {
+            "bytes": 2048,
+            "debug_friendly_name": "Result_67",
+            "dims": [
+              16,
+              32
+            ],
+            "index": 1,
+            "ir_shape": [
+              16,
+              32
+            ],
+            "kind": "output",
+            "layout": "NC",
+            "name": "Add_66",
+            "network_layout": "NC",
+            "network_precision": "FP32",
+            "precision": "FP32",
+            "tensor_names": [
+              "Result_67"
+            ]
+          }
+        ],
+        "device_us_median_last_session": 54.34895833333333,
+        "host_latency_us_median_last_session": 110.55
+      },
+      "bitwise_equal_across_paths": true,
+      "output_sha256_openvino": [
+        "e37cca300a82167a522a2e9e458153fc74a7ed77c710c849c818de4059fce5c6"
+      ],
+      "output_sha256_npu_run": [
+        "e37cca300a82167a522a2e9e458153fc74a7ed77c710c849c818de4059fce5c6"
+      ],
+      "npu_run_manifest": {
+        "blob": {
+          "bytes": 61569,
+          "file": "matmul.blob",
+          "sha256": "d0b0f2f30d6ff29909bda2d726b1671de304804850fa720e93f5396eb97c5d96"
+        },
+        "git_dirty": "true",
+        "git_sha": "155b7bf930a8490fd15ac89847420e3678a86724",
+        "power_source": "ac",
+        "session": {
+          "compiler": {
+            "elf_version": "2.2.2",
+            "graph_formats_supported": 2,
+            "max_ov_opset_version": 11,
+            "runtime_version": "11.13.0",
+            "version": "8.2"
+          },
+          "device": {
+            "architecture": "5010",
+            "architecture_source": "PCI device id table of the OpenVINO 2026.5.1 NPU plugin",
+            "core_clock_rate_raw": 2050000000,
+            "device_id": "0xb03e",
+            "kernel_timestamp_valid_bits": 0,
+            "max_mem_alloc_size": 17179869184,
+            "name": "Intel(R) AI Boost",
+            "num_slices": 3,
+            "queue_ordinal": 0,
+            "timer_frequency_hz": 19200000,
+            "timer_resolution_ns": 52,
+            "timestamp_valid_bits": 64,
+            "uuid": "80d1d11eb73811eab3de0242ac130004",
+            "vendor_id": "0x8086"
+          },
+          "driver": {
+            "api_version": "1.16",
+            "driver_version_raw": 1004841,
+            "extension_table_query": "pfnGetExtension",
+            "init": "zeInitDrivers(ZE_INIT_DRIVER_TYPE_FLAG_NPU)",
+            "umd_file_version": "32.0.100.4841",
+            "umd_path": "C:\\WINDOWS\\System32\\DriverStore\\FileRepository\\npu.inf_amd64_e993cf2bd2c2f2eb\\npu_level_zero_umd.dll",
+            "uuid": "017de9316b4d4fd4aa9b5bed77fc8e89"
+          },
+          "driver_npu_extension": {
+            "name": "ZE_extension_driver_npu",
+            "table_version": "1.0",
+            "version": "1.0"
+          },
+          "extensions": [
+            {
+              "name": "ZE_extension_graph",
+              "version": "1.18"
+            },
+            {
+              "name": "ZE_extension_profiling_data",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_command_queue_npu",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_context_npu",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_driver_npu",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_experimental_mutable_command_list",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_external_memmap_sysmem",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_driver_ddi_handles",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_device_luid",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_experimental_power_saving_hint",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_graph_1_1",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_graph_1_2",
+              "version": "1.2"
+            },
+            {
+              "name": "ZE_extension_graph_1_3",
+              "version": "1.3"
+            },
+            {
+              "name": "ZE_extension_graph_1_4",
+              "version": "1.4"
+            },
+            {
+              "name": "ZE_extension_graph_1_5",
+              "version": "1.5"
+            },
+            {
+              "name": "ZE_extension_graph_1_6",
+              "version": "1.6"
+            },
+            {
+              "name": "ZE_extension_graph_1_7",
+              "version": "1.7"
+            },
+            {
+              "name": "ZE_extension_graph_1_8",
+              "version": "1.8"
+            }
+          ],
+          "graph_extension": {
+            "name": "ZE_extension_graph",
+            "table_version": "1.18",
+            "version": "1.18"
+          },
+          "graph_table_functions": {
+            "pfnAppendGraphExecute": true,
+            "pfnAppendGraphInitialize": true,
+            "pfnBuildLogDestroy": true,
+            "pfnBuildLogGetString": true,
+            "pfnBuildLogGetString2": true,
+            "pfnCompilerGetSupportedOptions": true,
+            "pfnCompilerIsOptionSupported": true,
+            "pfnCreate": true,
+            "pfnCreate2": true,
+            "pfnCreate3": true,
+            "pfnDestroy": true,
+            "pfnDeviceGetGraphProperties": true,
+            "pfnDeviceGetGraphProperties2": true,
+            "pfnEvict": true,
+            "pfnGetArgumentProperties": true,
+            "pfnGetArgumentProperties2": true,
+            "pfnGetArgumentProperties3": true,
+            "pfnGetNativeBinary": true,
+            "pfnGetNativeBinary2": true,
+            "pfnGetProperties": true,
+            "pfnGetProperties2": true,
+            "pfnGetProperties3": true,
+            "pfnGraphGetArgumentMetadata": true,
+            "pfnGraphInitialize": true,
+            "pfnQueryContextMemory": true,
+            "pfnQueryNetworkCreate": true,
+            "pfnQueryNetworkCreate2": true,
+            "pfnQueryNetworkDestroy": true,
+            "pfnQueryNetworkGetSupportedLayers": true,
+            "pfnSetArgumentValue": true,
+            "pfnSetArgumentValue2": true
+          },
+          "loader": {
+            "components": {
+              "loader": "1.29.0",
+              "tracing layer": "1.29.0"
+            },
+            "file_version": "1.29.0.0",
+            "path": "C:\\WINDOWS\\SYSTEM32\\ze_loader.dll"
+          },
+          "profiling_data_version": "1.0",
+          "profiling_extension": {
+            "name": "ZE_extension_profiling_data",
+            "table_version": "1.0",
+            "version": "1.0"
+          },
+          "profiling_table_functions": {
+            "pfnDeviceGetProfilingDataProperties": true,
+            "pfnProfilingLogGetString": true,
+            "pfnProfilingPoolCreate": true,
+            "pfnProfilingPoolDestroy": true,
+            "pfnProfilingQueryCreate": true,
+            "pfnProfilingQueryDestroy": true,
+            "pfnProfilingQueryGetData": true
+          }
+        },
+        "timestamp_utc": "2026-12-23T01:03:13Z",
+        "tool": "npu-run",
+        "tool_version": "3.0.0-dev"
+      },
+      "pass": true
+    },
+    "eltwise": {
+      "description": "sigmoid(tanh(x*a+b)*x-c) on 1x16x16x16",
+      "compile_ms": 90.7,
+      "blob": {
+        "bytes": 106625,
+        "sha256": "ab61606cda9d7967e2646a6b182f72f9537a678d284540da5bbdfac92476916b",
+        "second_compile_sha256": "ab61606cda9d7967e2646a6b182f72f9537a678d284540da5bbdfac92476916b",
+        "compile_deterministic": true
+      },
+      "inputs": [
+        {
+          "shape": [
+            1,
+            16,
+            16,
+            16
+          ],
+          "dtype": "float32",
+          "sha256": "c5051b1d3febd43d1179d6b66226a6724c5c51a500f6134fff7af68d63e8575b"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "Result_141",
+          "dtype": "float32",
+          "shape": [
+            1,
+            16,
+            16,
+            16
+          ],
+          "same_dtype_and_shape": true,
+          "bitwise_equal": true
+        }
+      ],
+      "openvino": {
+        "determinism": {
+          "sessions": 5,
+          "runs": 50,
+          "distinct_per_session": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "distinct_overall": 1,
+          "run_to_run_identical": true,
+          "session_to_session_identical": true
+        }
+      },
+      "npu_run": {
+        "determinism": {
+          "sessions": 5,
+          "runs": 50,
+          "distinct_per_session": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "distinct_overall": 1,
+          "run_to_run_identical": true,
+          "session_to_session_identical": true
+        },
+        "graph_arguments": [
+          {
+            "bytes": 16384,
+            "debug_friendly_name": "x",
+            "dims": [
+              1,
+              16,
+              16,
+              16
+            ],
+            "index": 0,
+            "ir_shape": [
+              1,
+              16,
+              16,
+              16
+            ],
+            "kind": "input",
+            "layout": "NCHW",
+            "name": "x",
+            "network_layout": "NCHW",
+            "network_precision": "FP32",
+            "precision": "FP32",
+            "tensor_names": [
+              "x"
+            ]
+          },
+          {
+            "bytes": 16384,
+            "debug_friendly_name": "Result_141",
+            "dims": [
+              1,
+              16,
+              16,
+              16
+            ],
+            "index": 1,
+            "ir_shape": [
+              1,
+              16,
+              16,
+              16
+            ],
+            "kind": "output",
+            "layout": "NCHW",
+            "name": "Sigmoid_140",
+            "network_layout": "NCHW",
+            "network_precision": "FP32",
+            "precision": "FP32",
+            "tensor_names": [
+              "Result_141"
+            ]
+          }
+        ],
+        "device_us_median_last_session": 65.078125,
+        "host_latency_us_median_last_session": 194.05
+      },
+      "bitwise_equal_across_paths": true,
+      "output_sha256_openvino": [
+        "b618cdec7fb19a7ca07cbfbc95f745a8c855787a8a91827e1a7192e0cc443f28"
+      ],
+      "output_sha256_npu_run": [
+        "b618cdec7fb19a7ca07cbfbc95f745a8c855787a8a91827e1a7192e0cc443f28"
+      ],
+      "npu_run_manifest": {
+        "blob": {
+          "bytes": 106625,
+          "file": "eltwise.blob",
+          "sha256": "ab61606cda9d7967e2646a6b182f72f9537a678d284540da5bbdfac92476916b"
+        },
+        "git_dirty": "true",
+        "git_sha": "155b7bf930a8490fd15ac89847420e3678a86724",
+        "power_source": "ac",
+        "session": {
+          "compiler": {
+            "elf_version": "2.2.2",
+            "graph_formats_supported": 2,
+            "max_ov_opset_version": 11,
+            "runtime_version": "11.13.0",
+            "version": "8.2"
+          },
+          "device": {
+            "architecture": "5010",
+            "architecture_source": "PCI device id table of the OpenVINO 2026.5.1 NPU plugin",
+            "core_clock_rate_raw": 2050000000,
+            "device_id": "0xb03e",
+            "kernel_timestamp_valid_bits": 0,
+            "max_mem_alloc_size": 17179869184,
+            "name": "Intel(R) AI Boost",
+            "num_slices": 3,
+            "queue_ordinal": 0,
+            "timer_frequency_hz": 19200000,
+            "timer_resolution_ns": 52,
+            "timestamp_valid_bits": 64,
+            "uuid": "80d1d11eb73811eab3de0242ac130004",
+            "vendor_id": "0x8086"
+          },
+          "driver": {
+            "api_version": "1.16",
+            "driver_version_raw": 1004841,
+            "extension_table_query": "pfnGetExtension",
+            "init": "zeInitDrivers(ZE_INIT_DRIVER_TYPE_FLAG_NPU)",
+            "umd_file_version": "32.0.100.4841",
+            "umd_path": "C:\\WINDOWS\\System32\\DriverStore\\FileRepository\\npu.inf_amd64_e993cf2bd2c2f2eb\\npu_level_zero_umd.dll",
+            "uuid": "017de9316b4d4fd4aa9b5bed77fc8e89"
+          },
+          "driver_npu_extension": {
+            "name": "ZE_extension_driver_npu",
+            "table_version": "1.0",
+            "version": "1.0"
+          },
+          "extensions": [
+            {
+              "name": "ZE_extension_graph",
+              "version": "1.18"
+            },
+            {
+              "name": "ZE_extension_profiling_data",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_command_queue_npu",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_context_npu",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_driver_npu",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_experimental_mutable_command_list",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_external_memmap_sysmem",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_driver_ddi_handles",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_device_luid",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_experimental_power_saving_hint",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_graph_1_1",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_graph_1_2",
+              "version": "1.2"
+            },
+            {
+              "name": "ZE_extension_graph_1_3",
+              "version": "1.3"
+            },
+            {
+              "name": "ZE_extension_graph_1_4",
+              "version": "1.4"
+            },
+            {
+              "name": "ZE_extension_graph_1_5",
+              "version": "1.5"
+            },
+            {
+              "name": "ZE_extension_graph_1_6",
+              "version": "1.6"
+            },
+            {
+              "name": "ZE_extension_graph_1_7",
+              "version": "1.7"
+            },
+            {
+              "name": "ZE_extension_graph_1_8",
+              "version": "1.8"
+            }
+          ],
+          "graph_extension": {
+            "name": "ZE_extension_graph",
+            "table_version": "1.18",
+            "version": "1.18"
+          },
+          "graph_table_functions": {
+            "pfnAppendGraphExecute": true,
+            "pfnAppendGraphInitialize": true,
+            "pfnBuildLogDestroy": true,
+            "pfnBuildLogGetString": true,
+            "pfnBuildLogGetString2": true,
+            "pfnCompilerGetSupportedOptions": true,
+            "pfnCompilerIsOptionSupported": true,
+            "pfnCreate": true,
+            "pfnCreate2": true,
+            "pfnCreate3": true,
+            "pfnDestroy": true,
+            "pfnDeviceGetGraphProperties": true,
+            "pfnDeviceGetGraphProperties2": true,
+            "pfnEvict": true,
+            "pfnGetArgumentProperties": true,
+            "pfnGetArgumentProperties2": true,
+            "pfnGetArgumentProperties3": true,
+            "pfnGetNativeBinary": true,
+            "pfnGetNativeBinary2": true,
+            "pfnGetProperties": true,
+            "pfnGetProperties2": true,
+            "pfnGetProperties3": true,
+            "pfnGraphGetArgumentMetadata": true,
+            "pfnGraphInitialize": true,
+            "pfnQueryContextMemory": true,
+            "pfnQueryNetworkCreate": true,
+            "pfnQueryNetworkCreate2": true,
+            "pfnQueryNetworkDestroy": true,
+            "pfnQueryNetworkGetSupportedLayers": true,
+            "pfnSetArgumentValue": true,
+            "pfnSetArgumentValue2": true
+          },
+          "loader": {
+            "components": {
+              "loader": "1.29.0",
+              "tracing layer": "1.29.0"
+            },
+            "file_version": "1.29.0.0",
+            "path": "C:\\WINDOWS\\SYSTEM32\\ze_loader.dll"
+          },
+          "profiling_data_version": "1.0",
+          "profiling_extension": {
+            "name": "ZE_extension_profiling_data",
+            "table_version": "1.0",
+            "version": "1.0"
+          },
+          "profiling_table_functions": {
+            "pfnDeviceGetProfilingDataProperties": true,
+            "pfnProfilingLogGetString": true,
+            "pfnProfilingPoolCreate": true,
+            "pfnProfilingPoolDestroy": true,
+            "pfnProfilingQueryCreate": true,
+            "pfnProfilingQueryDestroy": true,
+            "pfnProfilingQueryGetData": true
+          }
+        },
+        "timestamp_utc": "2026-12-23T01:03:13Z",
+        "tool": "npu-run",
+        "tool_version": "3.0.0-dev"
+      },
+      "pass": true
+    },
+    "cnn": {
+      "description": "conv-relu-pool x2, fc, softmax on 1x3x32x32",
+      "compile_ms": 93.9,
+      "blob": {
+        "bytes": 102529,
+        "sha256": "544635b01de5776d6f64bb2d1018f95164b4090b0a170fde4daebb8d9dafa5d2",
+        "second_compile_sha256": "544635b01de5776d6f64bb2d1018f95164b4090b0a170fde4daebb8d9dafa5d2",
+        "compile_deterministic": true
+      },
+      "inputs": [
+        {
+          "shape": [
+            1,
+            3,
+            32,
+            32
+          ],
+          "dtype": "float32",
+          "sha256": "0d9f591468227a84086d88fb63350a5775fa93b614c92a5088f9ba55a7d051ba"
+        }
+      ],
+      "outputs": [
+        {
+          "name": "Result_227",
+          "dtype": "float32",
+          "shape": [
+            1,
+            10
+          ],
+          "same_dtype_and_shape": true,
+          "bitwise_equal": true
+        }
+      ],
+      "openvino": {
+        "determinism": {
+          "sessions": 5,
+          "runs": 50,
+          "distinct_per_session": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "distinct_overall": 1,
+          "run_to_run_identical": true,
+          "session_to_session_identical": true
+        }
+      },
+      "npu_run": {
+        "determinism": {
+          "sessions": 5,
+          "runs": 50,
+          "distinct_per_session": [
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "distinct_overall": 1,
+          "run_to_run_identical": true,
+          "session_to_session_identical": true
+        },
+        "graph_arguments": [
+          {
+            "bytes": 12288,
+            "debug_friendly_name": "x",
+            "dims": [
+              1,
+              3,
+              32,
+              32
+            ],
+            "index": 0,
+            "ir_shape": [
+              1,
+              3,
+              32,
+              32
+            ],
+            "kind": "input",
+            "layout": "NCHW",
+            "name": "x",
+            "network_layout": "NCHW",
+            "network_precision": "FP32",
+            "precision": "FP32",
+            "tensor_names": [
+              "x"
+            ]
+          },
+          {
+            "bytes": 40,
+            "debug_friendly_name": "Result_227",
+            "dims": [
+              1,
+              10
+            ],
+            "index": 1,
+            "ir_shape": [
+              1,
+              10
+            ],
+            "kind": "output",
+            "layout": "NC",
+            "name": "Softmax_226",
+            "network_layout": "NC",
+            "network_precision": "FP32",
+            "precision": "FP32",
+            "tensor_names": [
+              "Result_227"
+            ]
+          }
+        ],
+        "device_us_median_last_session": 57.00520833333333,
+        "host_latency_us_median_last_session": 114.85000000000001
+      },
+      "bitwise_equal_across_paths": true,
+      "output_sha256_openvino": [
+        "72ea409783850c9023a367f24a4642579b7deabc867210c33050a4c655d33cea"
+      ],
+      "output_sha256_npu_run": [
+        "72ea409783850c9023a367f24a4642579b7deabc867210c33050a4c655d33cea"
+      ],
+      "npu_run_manifest": {
+        "blob": {
+          "bytes": 102529,
+          "file": "cnn.blob",
+          "sha256": "544635b01de5776d6f64bb2d1018f95164b4090b0a170fde4daebb8d9dafa5d2"
+        },
+        "git_dirty": "true",
+        "git_sha": "155b7bf930a8490fd15ac89847420e3678a86724",
+        "power_source": "ac",
+        "session": {
+          "compiler": {
+            "elf_version": "2.2.2",
+            "graph_formats_supported": 2,
+            "max_ov_opset_version": 11,
+            "runtime_version": "11.13.0",
+            "version": "8.2"
+          },
+          "device": {
+            "architecture": "5010",
+            "architecture_source": "PCI device id table of the OpenVINO 2026.5.1 NPU plugin",
+            "core_clock_rate_raw": 2050000000,
+            "device_id": "0xb03e",
+            "kernel_timestamp_valid_bits": 0,
+            "max_mem_alloc_size": 17179869184,
+            "name": "Intel(R) AI Boost",
+            "num_slices": 3,
+            "queue_ordinal": 0,
+            "timer_frequency_hz": 19200000,
+            "timer_resolution_ns": 52,
+            "timestamp_valid_bits": 64,
+            "uuid": "80d1d11eb73811eab3de0242ac130004",
+            "vendor_id": "0x8086"
+          },
+          "driver": {
+            "api_version": "1.16",
+            "driver_version_raw": 1004841,
+            "extension_table_query": "pfnGetExtension",
+            "init": "zeInitDrivers(ZE_INIT_DRIVER_TYPE_FLAG_NPU)",
+            "umd_file_version": "32.0.100.4841",
+            "umd_path": "C:\\WINDOWS\\System32\\DriverStore\\FileRepository\\npu.inf_amd64_e993cf2bd2c2f2eb\\npu_level_zero_umd.dll",
+            "uuid": "017de9316b4d4fd4aa9b5bed77fc8e89"
+          },
+          "driver_npu_extension": {
+            "name": "ZE_extension_driver_npu",
+            "table_version": "1.0",
+            "version": "1.0"
+          },
+          "extensions": [
+            {
+              "name": "ZE_extension_graph",
+              "version": "1.18"
+            },
+            {
+              "name": "ZE_extension_profiling_data",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_command_queue_npu",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_context_npu",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_driver_npu",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_experimental_mutable_command_list",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_external_memmap_sysmem",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_driver_ddi_handles",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_device_luid",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_experimental_power_saving_hint",
+              "version": "1.0"
+            },
+            {
+              "name": "ZE_extension_graph_1_1",
+              "version": "1.1"
+            },
+            {
+              "name": "ZE_extension_graph_1_2",
+              "version": "1.2"
+            },
+            {
+              "name": "ZE_extension_graph_1_3",
+              "version": "1.3"
+            },
+            {
+              "name": "ZE_extension_graph_1_4",
+              "version": "1.4"
+            },
+            {
+              "name": "ZE_extension_graph_1_5",
+              "version": "1.5"
+            },
+            {
+              "name": "ZE_extension_graph_1_6",
+              "version": "1.6"
+            },
+            {
+              "name": "ZE_extension_graph_1_7",
+              "version": "1.7"
+            },
+            {
+              "name": "ZE_extension_graph_1_8",
+              "version": "1.8"
+            }
+          ],
+          "graph_extension": {
+            "name": "ZE_extension_graph",
+            "table_version": "1.18",
+            "version": "1.18"
+          },
+          "graph_table_functions": {
+            "pfnAppendGraphExecute": true,
+            "pfnAppendGraphInitialize": true,
+            "pfnBuildLogDestroy": true,
+            "pfnBuildLogGetString": true,
+            "pfnBuildLogGetString2": true,
+            "pfnCompilerGetSupportedOptions": true,
+            "pfnCompilerIsOptionSupported": true,
+            "pfnCreate": true,
+            "pfnCreate2": true,
+            "pfnCreate3": true,
+            "pfnDestroy": true,
+            "pfnDeviceGetGraphProperties": true,
+            "pfnDeviceGetGraphProperties2": true,
+            "pfnEvict": true,
+            "pfnGetArgumentProperties": true,
+            "pfnGetArgumentProperties2": true,
+            "pfnGetArgumentProperties3": true,
+            "pfnGetNativeBinary": true,
+            "pfnGetNativeBinary2": true,
+            "pfnGetProperties": true,
+            "pfnGetProperties2": true,
+            "pfnGetProperties3": true,
+            "pfnGraphGetArgumentMetadata": true,
+            "pfnGraphInitialize": true,
+            "pfnQueryContextMemory": true,
+            "pfnQueryNetworkCreate": true,
+            "pfnQueryNetworkCreate2": true,
+            "pfnQueryNetworkDestroy": true,
+            "pfnQueryNetworkGetSupportedLayers": true,
+            "pfnSetArgumentValue": true,
+            "pfnSetArgumentValue2": true
+          },
+          "loader": {
+            "components": {
+              "loader": "1.29.0",
+              "tracing layer": "1.29.0"
+            },
+            "file_version": "1.29.0.0",
+            "path": "C:\\WINDOWS\\SYSTEM32\\ze_loader.dll"
+          },
+          "profiling_data_version": "1.0",
+          "profiling_extension": {
+            "name": "ZE_extension_profiling_data",
+            "table_version": "1.0",
+            "version": "1.0"
+          },
+          "profiling_table_functions": {
+            "pfnDeviceGetProfilingDataProperties": true,
+            "pfnProfilingLogGetString": true,
+            "pfnProfilingPoolCreate": true,
+            "pfnProfilingPoolDestroy": true,
+            "pfnProfilingQueryCreate": true,
+            "pfnProfilingQueryDestroy": true,
+            "pfnProfilingQueryGetData": true
+          }
+        },
+        "timestamp_utc": "2026-12-23T01:03:14Z",
+        "tool": "npu-run",
+        "tool_version": "3.0.0-dev"
+      },
+      "pass": true
+    }
+  },
+  "manifest": {
+    "timestamp_utc": "2026-12-23T01:03:12+00:00",
+    "git_sha": "38af8ff159ed65026d0207438724ce038268e15a",
+    "git_dirty": false,
+    "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+    "numpy_version": "2.5.5",
+    "python": "3.12.10",
+    "os": "Windows-11-10.0.26300-SP0",
+    "npu_properties": {
+      "FULL_DEVICE_NAME": "Intel(R) AI Boost",
+      "DEVICE_ARCHITECTURE": "5010",
+      "NPU_DRIVER_VERSION": 1004841,
+      "NPU_COMPILER_VERSION": 524293,
+      "NPU_COMPILER_TYPE": "PREFER_PLUGIN"
+    },
+    "compile_config": {
+      "NPU_COMPILER_TYPE": "PLUGIN"
+    },
+    "windows_build": 26300
+  },
+  "config": {
+    "sessions": 5,
+    "runs_per_session": 10,
+    "inject_flip": false,
+    "models": [
+      "conv",
+      "matmul",
+      "eltwise",
+      "cnn"
+    ]
+  },
+  "result": "pass"
+}
