@@ -639,6 +639,10 @@ int run(Report &report) {
           dma.push_back(static_cast<double>(p[l].dmaNs));
         }
         layer["duration_ns"] = summaryJson(llvm::cantFail(summarize(dur)), 1.0);
+        json::Array samples;
+        for (double v : dur)
+          samples.push_back(static_cast<int64_t>(v));
+        layer["samples_duration_ns"] = std::move(samples);
         layer["dpu_ns"] = summaryJson(llvm::cantFail(summarize(dpu)), 1.0);
         layer["sw_ns"] = summaryJson(llvm::cantFail(summarize(sw)), 1.0);
         layer["dma_ns"] = summaryJson(llvm::cantFail(summarize(dma)), 1.0);
