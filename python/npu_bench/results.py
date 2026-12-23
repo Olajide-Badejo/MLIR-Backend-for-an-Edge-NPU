@@ -597,19 +597,22 @@ def field_at(result: dict[str, Any], path: str) -> Any:
 
 
 def values_of(results: list[dict[str, Any]], path: str) -> list[float]:
-    """One field across results, refusing a null instead of reading it as 0."""
+    """One field across results, refusing a null (the field's or a parent's)
+    instead of reading it as 0."""
     values = []
     for result in results:
-        value = field_at(result, path)
-        if value is None:
-            parent, _, leaf = path.rpartition(".")
-            reason = field_at(
-                result,
-                f"{parent}.{leaf}_null_reason" if parent else f"{leaf}_null_reason",
-            )
-            raise ResultSchemaError(
-                f"{result['cell']['name']} records {path} as null ({reason}); a "
-                "null cannot go into an aggregate"
-            )
-        values.append(float(value))
+        block: Any = result
+        parts = path.split(".")
+        for index, part in enumerate(parts):
+            if not isinstance(block, dict) or part not in block:
+                raise ResultSchemaError(f"{path!r} is not a field of this result")
+            if block[part] is None:
+                reason = block.get(f"{part}_null_reason", "no reason recorded")
+                where = ".".join(parts[: index + 1])
+                raise ResultSchemaError(
+                    f"{result['cell']['name']} records {where} as null ({reason}); "
+                    "a null cannot go into an aggregate"
+                )
+            block = block[part]
+        values.append(float(block))
     return values

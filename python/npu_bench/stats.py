@@ -13,9 +13,14 @@ Percentiles are NumPy's ``linear`` method, the one npu-run uses (ADR 0019),
 so a quartile computed here and one in an npu-run report agree.
 
 `bimodality` splits a sample in two where the within group variance is
-smallest (Otsu's threshold in one dimension) and reports how far apart the
-two groups are (Ashman's D). It is what the variance study uses to say
-whether a layer's or a model's times have two modes.
+smallest (Otsu's threshold in one dimension) and asks whether the two
+groups are far apart compared with their own spread: the distance of their
+medians over the larger of their robust standard deviations (1.4826 times
+the median absolute deviation). A hard split of one normal sample puts that
+ratio near 2.7, whatever its size, so modes need more than 4. It is what the
+variance study uses to say whether a layer's or a model's times have two
+modes. Ashman's D is reported beside it, but not used to decide, because on
+a hard split of one normal sample it is about 2.7 too.
 """
 
 from __future__ import annotations
@@ -29,9 +34,8 @@ import numpy as np
 BOOTSTRAP_RESAMPLES: Final[int] = 2000
 BOOTSTRAP_SEED: Final[int] = 20261223
 
-#: Ashman's D above which two groups count as separate modes. Two normal
-#: components of equal weight are visibly separate from D = 2.
-BIMODAL_D: Final[float] = 2.0
+#: The robust separation above which two groups count as separate modes.
+BIMODAL_SEPARATION: Final[float] = 4.0
 
 #: The smaller group must hold at least this share of the samples to be a
 #: mode rather than a handful of outliers.
@@ -124,42 +128,49 @@ def otsu_split(data: np.ndarray) -> int:
     return best_k
 
 
+def robust_sd(data: np.ndarray) -> float:
+    return float(1.4826 * np.median(np.abs(data - np.median(data))))
+
+
 def bimodality(samples: Sequence[float] | np.ndarray) -> dict[str, Any]:
     """Whether ``samples`` have two modes, and where they are.
 
-    Splits at Otsu's threshold, then Ashman's D of the two groups,
-    ``sqrt(2) * |m1 - m2| / sqrt(s1^2 + s2^2)``. Bimodal means D above
-    `BIMODAL_D` and the smaller group holding at least `BIMODAL_MINOR_SHARE`
-    of the samples; a D that high with a smaller group is reported as
-    outliers. Each group's median is reported, which is what a reader needs
-    to see the two modes.
+    Splits at Otsu's threshold; the robust separation is the distance of the
+    two groups' medians over the larger of their robust standard deviations.
+    Bimodal means a separation above `BIMODAL_SEPARATION` and the smaller
+    group holding at least `BIMODAL_MINOR_SHARE` of the samples; a
+    separation that high with a smaller group is reported as outliers.
     """
     data = np.asarray(samples, dtype=np.float64)
-    if data.size < 4:
-        return {
-            "n": int(data.size),
-            "bimodal": False,
-            "verdict": "too few samples",
-            "ashman_d": None,
-            "threshold": None,
-            "low_median": None,
-            "high_median": None,
-            "high_share": None,
-        }
+    empty: dict[str, Any] = {
+        "n": int(data.size),
+        "bimodal": False,
+        "verdict": "too few samples",
+        "separation": None,
+        "ashman_d": None,
+        "threshold": None,
+        "low_median": None,
+        "high_median": None,
+        "high_share": None,
+    }
+    if data.size < 4 or float(data.max()) == float(data.min()):
+        if data.size >= 4:
+            empty["verdict"] = "unimodal"
+        return empty
     ordered = np.sort(data)
     k = otsu_split(ordered)
     low, high = ordered[:k], ordered[k:]
+    gap = float(np.median(high) - np.median(low))
+    scale = max(robust_sd(low), robust_sd(high))
+    separation = gap / scale if scale > 0 else float("inf")
     spread = float(np.sqrt(low.var() + high.var()))
-    gap = float(high.mean() - low.mean())
-    d = (
-        float("inf")
-        if spread == 0.0 and gap > 0
-        else (0.0 if spread == 0.0 else float(np.sqrt(2.0) * gap / spread))
+    ashman = (
+        float(np.sqrt(2.0) * (high.mean() - low.mean()) / spread) if spread else None
     )
     minor = min(low.size, high.size) / data.size
-    if d > BIMODAL_D and minor >= BIMODAL_MINOR_SHARE:
+    if separation > BIMODAL_SEPARATION and minor >= BIMODAL_MINOR_SHARE:
         verdict = "bimodal"
-    elif d > BIMODAL_D:
+    elif separation > BIMODAL_SEPARATION:
         verdict = "unimodal with outliers"
     else:
         verdict = "unimodal"
@@ -167,7 +178,8 @@ def bimodality(samples: Sequence[float] | np.ndarray) -> dict[str, Any]:
         "n": int(data.size),
         "bimodal": verdict == "bimodal",
         "verdict": verdict,
-        "ashman_d": None if np.isinf(d) else d,
+        "separation": None if np.isinf(separation) else float(separation),
+        "ashman_d": ashman,
         "threshold": float((low[-1] + high[0]) / 2.0),
         "low_median": float(np.median(low)),
         "high_median": float(np.median(high)),
