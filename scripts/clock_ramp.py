@@ -7,18 +7,20 @@
 The variance study's sessions show device time falling through the 200 timed
 runs of the large members (``resnet18`` from about 810 us to about 520 us),
 with a lag one autocorrelation near 1: a trend, not noise. This runs every
-member once, in a fresh npu-run process with no warmup, for about
-``--seconds`` of back to back execution (at most ``--max-runs`` runs), and
-reports how the device time moves:
+member once, in a fresh npu-run process with no warmup, for between
+``--seconds`` and twice that of back to back execution (at most
+``--max-runs`` runs), and reports how the device time moves:
 
 - the median of the first 20 runs, and of the last tenth of the runs;
-- when it settles: the first run after which every rolling median of 20
-  runs stays within ``SETTLE_BAND`` of the last tenth's median, in runs and
-  in milliseconds of elapsed host time since the first submit;
-- the lag one autocorrelation, and every sample.
+- when it settles: the first run after which the median of every block of
+  ``WINDOW`` runs stays within ``SETTLE_BAND`` of the last tenth's median,
+  in runs and in milliseconds of wall time since the first submit;
+- the lag one autocorrelation; the first ``FIRST`` samples as measured,
+  and the median of every block of ``WINDOW`` runs with the wall time at
+  its end (a long run has tens of thousands of samples).
 
     python scripts/clock_ramp.py --work DIR [--members a,b]
-        [--seconds 2] [--max-runs 30000] [--json experiments/p5/clock_ramp.json]
+        [--seconds 4] [--max-runs 100000] [--json experiments/p5/clock_ramp.json]
 
 Exit status: 0 measured; 2 no NPU, no tools, not on AC power; 3 the NPU did
 not answer.
@@ -48,26 +50,32 @@ SCHEMA = "npu-clock-ramp/1"
 WINDOW = 20
 SETTLE_BAND = 0.03
 MIN_RUNS = 200
+FIRST = 400
 
 
-def settle(device: np.ndarray, host: np.ndarray) -> dict[str, Any]:
-    """Where the rolling median of ``WINDOW`` runs enters, and stays in, the
-    band around the median of the last tenth of the runs."""
-    tail = device[-max(WINDOW, len(device) // 10) :]
-    final = float(np.median(tail))
-    rolling = np.array(
-        [np.median(device[i : i + WINDOW]) for i in range(len(device) - WINDOW + 1)]
-    )
-    outside = np.nonzero(np.abs(rolling - final) > SETTLE_BAND * final)[0]
-    index = 0 if len(outside) == 0 else int(outside[-1]) + 1
-    elapsed_ms = np.concatenate([[0.0], np.cumsum(host) * 1e-6])
+def settle(device: np.ndarray, elapsed_ms: np.ndarray) -> dict[str, Any]:
+    """Where the medians of consecutive blocks of ``WINDOW`` runs enter, and
+    stay in, the band around the median of the last tenth of the runs.
+    ``elapsed_ms[i]`` is the wall time from the first submit to the return
+    of run ``i``."""
+    tail = max(WINDOW, len(device) // 10)
+    final = float(np.median(device[-tail:]))
+    blocks = len(device) // WINDOW
+    medians = np.median(device[: blocks * WINDOW].reshape(blocks, WINDOW), axis=1)
+    outside = np.nonzero(np.abs(medians - final) > SETTLE_BAND * final)[0]
+    block = 0 if len(outside) == 0 else int(outside[-1]) + 1
+    run = block * WINDOW
     return {
         "final_median_us": final,
-        "first_window_median_us": float(np.median(device[:WINDOW])),
-        "first_over_final": float(np.median(device[:WINDOW]) / final),
-        "settled_at_run": index,
-        "settled_after_ms": float(elapsed_ms[index]),
-        "settled_within_run": index + WINDOW <= len(device) - len(tail),
+        "first_window_median_us": float(medians[0]),
+        "first_over_final": float(medians[0] / final),
+        "settled_at_run": run,
+        "settled_after_ms": float(elapsed_ms[run - 1]) if run else 0.0,
+        "settled_before_the_last_tenth": run + WINDOW <= len(device) - tail,
+        "block_median_device_us": [round(float(v), 2) for v in medians],
+        "block_end_elapsed_ms": [
+            round(float(elapsed_ms[(i + 1) * WINDOW - 1]), 2) for i in range(blocks)
+        ],
     }
 
 
@@ -75,8 +83,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--work", type=Path, required=True)
     parser.add_argument("--members", type=harness.csv)
-    parser.add_argument("--seconds", type=float, default=2.0)
-    parser.add_argument("--max-runs", type=int, default=30000)
+    parser.add_argument("--seconds", type=float, default=4.0)
+    parser.add_argument("--max-runs", type=int, default=100000)
     parser.add_argument(
         "--json", type=Path, default=REPO / "experiments" / "p5" / "clock_ramp.json"
     )
@@ -100,26 +108,31 @@ def main(argv: list[str] | None = None) -> int:
                     blob, feeds, Path(temporary) / name / "probe", warmup=0, runs=20
                 )
                 per_run_s = float(np.median(probe["timing"]["samples_host_ns"])) * 1e-9
+                # The device can get up to twice as fast as the probe saw.
                 runs = min(
-                    args.max_runs, max(MIN_RUNS, math.ceil(args.seconds / per_run_s))
+                    args.max_runs,
+                    max(MIN_RUNS, math.ceil(args.seconds / (0.5 * per_run_s))),
                 )
                 time.sleep(harness.DEFAULT_COOLDOWN_S)
                 report = harness.npu_run(
                     blob, feeds, Path(temporary) / name / "ramp", warmup=0, runs=runs
                 )
-                device = np.asarray(report["timing"]["samples_device_ns"]) * 1e-3
-                host = np.asarray(report["timing"]["samples_host_ns"], dtype=np.float64)
+                timing = report["timing"]
+                device = np.asarray(timing["samples_device_ns"]) * 1e-3
+                wall = np.asarray(timing["samples_host_ns"], dtype=np.float64)
+                wall += np.asarray(timing["samples_idle_ns"], dtype=np.float64)
+                elapsed_ms = np.cumsum(wall) * 1e-6
                 record = {
                     "blob_sha256": entry["blob"]["sha256"],
                     "runs": runs,
                     "warmup": 0,
-                    "elapsed_ms": float(host.sum() * 1e-6),
+                    "elapsed_ms": float(elapsed_ms[-1]),
                     "lag1_autocorrelation": float(
                         np.corrcoef(device[:-1], device[1:])[0, 1]
                     ),
                     "device_us": stats.summary(device),
-                    "samples_device_ns": report["timing"]["samples_device_ns"],
-                    **settle(device, host),
+                    "samples_device_ns_first": timing["samples_device_ns"][:FIRST],
+                    **settle(device, elapsed_ms),
                 }
                 members[name] = record
                 print(
@@ -146,6 +159,7 @@ def main(argv: list[str] | None = None) -> int:
         ),  # fmt: skip
         "content_hash": results.content_hash(),
         "window": WINDOW,
+        "first_samples_kept": FIRST,
         "settle_band": SETTLE_BAND,
         "seconds_target": args.seconds,
         "max_runs": args.max_runs,
