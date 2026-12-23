@@ -12,9 +12,9 @@ member once, in a fresh npu-run process with no warmup, for between
 ``--max-runs`` runs), and reports how the device time moves:
 
 - the median of the first 20 runs, and of the last tenth of the runs;
-- when it settles: the first run after which the median of every block of
-  ``WINDOW`` runs stays within ``SETTLE_BAND`` of the last tenth's median,
-  in runs and in milliseconds of wall time since the first submit;
+- when it settles: the start of the first 100 ms window of wall time whose
+  median is within ``SETTLE_BAND`` of the last tenth's median, and the
+  share of later windows outside that band;
 - the lag one autocorrelation; the first ``FIRST`` samples as measured,
   and the median of every block of ``WINDOW`` runs with the wall time at
   its end (a long run has tens of thousands of samples).
@@ -48,31 +48,43 @@ from npu_compile.device import DeviceTimeout  # noqa: E402
 
 SCHEMA = "npu-clock-ramp/1"
 WINDOW = 20
-SETTLE_BAND = 0.03
+SETTLE_BAND = 0.05
+WINDOW_MS = 100.0
 MIN_RUNS = 200
 FIRST = 400
 
 
 def settle(device: np.ndarray, elapsed_ms: np.ndarray) -> dict[str, Any]:
-    """Where the medians of consecutive blocks of ``WINDOW`` runs enter, and
-    stay in, the band around the median of the last tenth of the runs.
-    ``elapsed_ms[i]`` is the wall time from the first submit to the return
-    of run ``i``."""
+    """When the device time reaches its steady level. ``elapsed_ms[i]`` is
+    the wall time from the first submit to the return of run ``i``.
+
+    The steady level is the median of the last tenth of the runs. The runs
+    are grouped into windows of ``WINDOW_MS`` of wall time; the device time
+    has settled at the start of the first window whose median is within
+    ``SETTLE_BAND`` of the steady level. Small members keep moving by a
+    few percent after that, so the share of later windows outside the band
+    is reported beside it rather than folded into the definition."""
     tail = max(WINDOW, len(device) // 10)
     final = float(np.median(device[-tail:]))
+    index = (elapsed_ms // WINDOW_MS).astype(np.int64)
+    windows = np.unique(index)
+    medians = np.array([np.median(device[index == w]) for w in windows])
+    inside = np.abs(medians - final) <= SETTLE_BAND * final
+    first = int(np.argmax(inside)) if inside.any() else None
     blocks = len(device) // WINDOW
-    medians = np.median(device[: blocks * WINDOW].reshape(blocks, WINDOW), axis=1)
-    outside = np.nonzero(np.abs(medians - final) > SETTLE_BAND * final)[0]
-    block = 0 if len(outside) == 0 else int(outside[-1]) + 1
-    run = block * WINDOW
+    block_medians = np.median(device[: blocks * WINDOW].reshape(blocks, WINDOW), axis=1)
     return {
         "final_median_us": final,
-        "first_window_median_us": float(medians[0]),
-        "first_over_final": float(medians[0] / final),
-        "settled_at_run": run,
-        "settled_after_ms": float(elapsed_ms[run - 1]) if run else 0.0,
-        "settled_before_the_last_tenth": run + WINDOW <= len(device) - tail,
-        "block_median_device_us": [round(float(v), 2) for v in medians],
+        "first_window_median_us": float(block_medians[0]),
+        "first_over_final": float(block_medians[0] / final),
+        "settled_after_ms": (
+            None if first is None else float(windows[first] * WINDOW_MS)
+        ),
+        "windows_outside_after_settling": (
+            None if first is None else float(np.mean(~inside[first + 1 :]))
+        ),
+        "window_median_device_us": [round(float(v), 2) for v in medians],
+        "block_median_device_us": [round(float(v), 2) for v in block_medians],
         "block_end_elapsed_ms": [
             round(float(elapsed_ms[(i + 1) * WINDOW - 1]), 2) for i in range(blocks)
         ],
@@ -138,8 +150,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(
                     f"{name}: {runs} runs over {record['elapsed_ms']:.0f} ms; first 20 "
                     f"{record['first_window_median_us']:.1f} us, last tenth "
-                    f"{record['final_median_us']:.1f} us; settled at run "
-                    f"{record['settled_at_run']} ({record['settled_after_ms']:.0f} ms)",
+                    f"{record['final_median_us']:.1f} us; settled after "
+                    f"{record['settled_after_ms']} ms, then "
+                    f"{record['windows_outside_after_settling']} of windows outside",
                     flush=True,
                 )
     except harness.EnvironmentRefusal as exc:
@@ -161,6 +174,7 @@ def main(argv: list[str] | None = None) -> int:
         "window": WINDOW,
         "first_samples_kept": FIRST,
         "settle_band": SETTLE_BAND,
+        "window_ms": WINDOW_MS,
         "seconds_target": args.seconds,
         "max_runs": args.max_runs,
         "members": members,
