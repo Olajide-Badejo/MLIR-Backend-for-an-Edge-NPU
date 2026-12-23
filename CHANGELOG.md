@@ -4,7 +4,44 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to follow
 Semantic Versioning once a release is tagged.
 
-## [Unreleased]
+## Unreleased (3.0.0)
+
+Release 3.0.0 rebuilds the compiler from scratch for the Intel NPU 5010 in
+place of the simulated edge NPU. The repository is renamed
+`MLIR-Backend-for-an-Edge-NPU`. The section headed `[2.0.0]` below holds the
+v2 line's entries, which shipped as `v2.0.0` (tag at e1a94d3); they are left as
+written.
+
+### Phase P0: foundations
+
+- **Removed:** the v2 source tree (0f25cf1). v2 stays at tag `v2.0.0` and on
+  the branch `v2`. See `docs/BREAKING_CHANGES.md`.
+- **Build:** an out of tree MLIR project against upstream LLVM 23.1.8, built
+  natively with MSVC (ADR 0015). C++20, MSVC conformance flags, compile
+  commands exported.
+- **Tools:** `npu-opt`, MlirOptMain over the upstream dialects, extensions and
+  passes, registered through the `NPURegistration` library the unit tests
+  share.
+- **Tests:** `check-npu` runs lit on Windows (smoke tests through FileCheck, an
+  MLIR Python bindings test) and the GoogleTest suite through a nested lit
+  suite. pytest covers the NPU probe, offline and on device.
+- **NPU probe:** `scripts/probe_npu.py` records the NPU's properties, checks a
+  convolution on the NPU against the CPU under a derived error bound, and
+  summarises the compiled blob's ELF sections. `--offline` compiles for
+  platform 5010 without the device (`NPU_PLATFORM=5010`,
+  `NPU_COMPILER_TYPE=PLUGIN`).
+- **CI:** lint, pytest on Windows and Linux (including the offline compile),
+  and build-and-test against a prebuilt LLVM release asset, which fails when
+  the asset is missing (ADR 0016). `scripts/package-llvm.ps1` produces the
+  asset.
+- **Ported from v2 at e1a94d3:** the dash lint and its fixture, the REUSE
+  setup, the pre-commit hooks and `.clang-format` (ADR 0017).
+
+## [2.0.0] - 2026-12-22
+
+The simulated edge NPU line, phases P0 to P13 and P13b of the v2 rebuild,
+tagged at e1a94d3. Phase P14 (INT8) was not completed; its work stays on the
+branch `phase/p14-int8` and is not part of this release.
 
 ### Interphase P13b: the nightly suite, red on main for twelve days
 

@@ -2,32 +2,13 @@
 #
 # SPDX-License-Identifier: MIT
 #
-# The target shape here follows mlir/examples/standalone/standalone-opt/
-# CMakeLists.txt from the LLVM project.
-#
-# MLIRNPU and MLIRNPUTilingInterfaceImpl are named explicitly below rather than
-# left to the MLIR_DIALECT_LIBS global property. They do land in that property,
-# because add_mlir_dialect_library appends to it, but the property is read here
-# before lib/ has been processed on a clean configure, so relying on it would
-# make the link line depend on subdirectory order.
-
-get_property(dialect_libs GLOBAL PROPERTY MLIR_DIALECT_LIBS)
-get_property(conversion_libs GLOBAL PROPERTY MLIR_CONVERSION_LIBS)
-get_property(extension_libs GLOBAL PROPERTY MLIR_EXTENSION_LIBS)
+# The target shape follows mlir/examples/standalone/standalone-opt/
+# CMakeLists.txt from the LLVM project. The dialect and pass libraries come
+# through NPURegistration's PUBLIC link interface.
 
 set(LIBS
-    ${dialect_libs}
-    ${conversion_libs}
-    ${extension_libs}
     MLIROptLib
-    MLIRRegisterAllDialects
-    MLIRRegisterAllExtensions
-    MLIRRegisterAllPasses
-    MLIRNPU
-    MLIRNPUTransforms
-    MLIRNPUISA
-    MLIRNPUISATransforms
-    MLIRNPUPipeline
+    NPURegistration
   )
 
 add_llvm_executable(npu-opt npu-opt.cpp)

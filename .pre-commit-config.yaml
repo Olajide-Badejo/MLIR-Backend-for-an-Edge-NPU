@@ -2,11 +2,13 @@
 #
 # SPDX-License-Identifier: MIT
 #
-# Ground rule 3 wants the dash linter wired into pre-commit from P0, and this
-# is that wiring. Two of the hooks are deliberately local rather than pulled
-# from a remote repository: dash-lint is this project's own script and pinning
-# a copy of it somewhere else would let the two drift, and its self test has
-# to run against the fixture in this tree.
+# Adapted from v2 at e1a94d3 (docs/adr/0017). The hook revisions match the
+# versions pinned in requirements-lock.txt, so a hook and the CI lint job
+# never disagree about formatting. The dash lint and REUSE hooks are local:
+# dash-lint is this project's own script and pinning a copy of it elsewhere
+# would let the two drift, and its self test has to run against the fixture in
+# this tree. The local hooks need bash, which Git Bash provides on Windows,
+# and reuse from the project venv on PATH.
 
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
@@ -23,9 +25,11 @@ repos:
         args: [--maxkb=2048]
       - id: mixed-line-ending
         args: [--fix=lf]
+        # Batch files keep CRLF on purpose; see .gitattributes.
+        exclude: \.(cmd|bat)$
 
   - repo: https://github.com/psf/black
-    rev: 26.5.1
+    rev: 26.12.0
     hooks:
       - id: black
         # The fixture files are pinned content: they exist to prove what the
@@ -34,10 +38,9 @@ repos:
         exclude: ^scripts/testdata/
 
   # ruff lints; black formats. Running ruff-format as well would mean two
-  # formatters with two opinions on the same files, and the disagreement shows
-  # up as a hook that reformats on every run.
+  # formatters with two opinions on the same files.
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.15.21
+    rev: v0.17.8
     hooks:
       - id: ruff
         args: [--fix]

@@ -16,20 +16,18 @@ needs one.
 Encoding the exemption here rather than remembering it is the point. A linter
 that everyone has to remember to override is a linter that gets overridden.
 
-**This module runs on whatever `python3` is nearest and it may not be a recent
-one.** ``dash-lint.sh`` prefers the project venv and falls back to `python3` on
-`PATH`, deliberately, because CI calls this before any venv exists and the
-linter has no third party dependencies to need one. So the interpreter here is
-the *lowest* in the project, not the highest: it is Ubuntu 24.04's 3.12 inside
-the CI container and 3.14 in the venv. `requires-python` in `pyproject.toml`
-says 3.11 and this file is held to it.
+**This module runs on whatever Python is nearest and it may not be a recent
+one.** ``dash-lint.sh`` prefers the project venv and falls back to the first
+working ``python3`` or ``python`` on ``PATH``, deliberately, because CI calls
+this before any venv exists and the linter has no third party dependencies to
+need one. ``requires-python`` in ``pyproject.toml`` says 3.12 and this file is
+held to it by ruff's ``target-version``. That is v2's D-0038: syntax legal only
+in a newer interpreter once made the whole linter fail to parse on the older
+one CI used.
 
-That is not a style preference, it is D-0038: two unparenthesised `except A, B:`
-clauses, which PEP 758 made legal in 3.14 and which are a `SyntaxError`
-everywhere below it, made the whole linter fail to parse in the container the
-first time anything ran it there. `[tool.ruff] target-version` is now `py311`
-rather than `py314`, so the tool catches the next one instead of a CI run three
-phases later.
+Ported from v2 at e1a94d3 (docs/adr/0017). The rules and the self test are
+unchanged; the list of scanned file types gained the Windows script types and
+the dotfiles this tree carries.
 """
 
 from __future__ import annotations
@@ -69,9 +67,21 @@ TEXT_SUFFIXES = {
     ".toml",
     ".cfg",
     ".json",
+    ".ps1",
+    ".cmd",
+    ".bat",
 }
 # Files without a suffix that are still worth scanning.
-TEXT_NAMES = {"CMakeLists.txt", "Makefile", "Dockerfile", "LICENSE"}
+TEXT_NAMES = {
+    "CMakeLists.txt",
+    "Makefile",
+    "Dockerfile",
+    "LICENSE",
+    ".gitattributes",
+    ".gitignore",
+    ".clang-format",
+    "lit.local.cfg",
+}
 
 # Directories never scanned: build output, caches, and the licence texts, which
 # are verbatim third party documents that this project may not rewrite.

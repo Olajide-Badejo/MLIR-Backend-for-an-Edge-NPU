@@ -6,6 +6,7 @@
 build/
 build-*/
 cmake-build-*/
+out/
 compile_commands.json
 
 # Python
@@ -21,36 +22,15 @@ htmlcov/
 venv/
 .venv/
 
-# Generated models and traces. Regenerated from a seed, never committed.
+# Generated NPU artefacts. A blob is the output of a compile, the probe writes
+# one on every run, and OpenVINO IR pairs are regenerated from models. None of
+# them belong in history; a blob that a test needs as an input is added with
+# an explicit negation and its reason, as v2 did for its fuzz corpus.
+*.blob
 *.onnx
-*.nbin
+/probe_npu.json
 
-# The model IR that scripts/check-reachability.py reads for the model layer of
-# law 2, written by scripts/build-model-ir.py. A build artifact in exactly the
-# way an .onnx is, regenerated from the same seed, and never committed. The
-# whole directory rather than a suffix, because what it holds is .mlir and
-# .mlir is a source extension everywhere else in this tree.
-experiments/models/
-
-# Except the fuzz seed corpus, which is committed on purpose.
-#
-# *.nbin above is right for the compiler's output: a binary regenerated from a
-# model is a build artifact and belongs nowhere near history. The eight files in
-# fuzz/corpus/ are the opposite. They are inputs, three of them differ from a
-# valid file by one byte, and a coverage guided run that had to start from
-# nothing would spend its first minutes rediscovering the magic word.
-#
-# This exception exists because the rule above silently swallowed them once.
-# `git add fuzz` reported nothing, committed nothing, and the corpus was absent
-# from a commit whose message described it. An ignore rule that hides a file
-# somebody meant to add is the quietest kind of mistake there is, which is why
-# the negation is here with its reason rather than as a bare line.
-!fuzz/corpus/
-!fuzz/corpus/*.nbin
-
-# LaTeX intermediates. report/generated/ is deliberately NOT ignored: Section
-# 6 of the build specification makes it tracked, because that is what lets a
-# test assert the sha in macros.tex resolves to the committed results.
+# LaTeX intermediates.
 *.aux
 *.bbl
 *.blg
@@ -64,5 +44,7 @@ experiments/models/
 # Editors and OS
 .vscode/
 .idea/
+.vs/
 *.swp
 .DS_Store
+Thumbs.db

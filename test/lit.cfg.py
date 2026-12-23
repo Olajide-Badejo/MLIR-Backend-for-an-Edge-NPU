@@ -11,10 +11,12 @@ import os
 import lit.formats
 from lit.llvm import llvm_config
 
-# Configuration file for the 'lit' test runner.
-
 config.name = "NPU"
 
+# On Windows there is no bash, so llvm_config.use_lit_shell is true and lit
+# runs RUN lines with its own internal shell. That shell understands pipes,
+# redirection, `not` and `env`, and nothing more, which is why RUN lines in
+# this suite stay within that subset rather than reaching for shell builtins.
 config.test_format = lit.formats.ShTest(not llvm_config.use_lit_shell)
 
 config.suffixes = [".mlir"]
@@ -34,32 +36,45 @@ llvm_config.with_system_environment(["HOME", "INCLUDE", "LIB", "TMP", "TEMP"])
 
 llvm_config.use_default_substitutions()
 
-# Inputs directories hold auxiliary files for the tests beside them and are not
-# tests themselves.
-config.excludes = ["Inputs", "Examples", "CMakeLists.txt", "README.txt", "LICENSE.txt"]
+# Inputs directories hold auxiliary files for the tests beside them. Python is
+# the pytest tree, which pytest runs, not lit.
+config.excludes = [
+    "Inputs",
+    "Python",
+    "CMakeLists.txt",
+    "README.txt",
+    "LICENSE.txt",
+]
+
+# Unit is a nested suite with its own site config, found by lit's suite
+# discovery. When the unit tests are configured off there is no site config
+# for it in the build tree, and lit would then load Unit/lit.cfg.py from the
+# source tree alone and fail on the paths only the site config provides.
+if not config.npu_enable_unittests:
+    config.excludes.append("Unit")
 
 llvm_config.with_environment("PATH", config.llvm_tools_dir, append_path=True)
 
 tool_dirs = [config.npu_tools_dir, config.llvm_tools_dir]
 tools = [
-    "mlir-opt",
     "npu-opt",
-    "npu-translate",
-    "npu-objdump",
-    "npu-sim",
 ]
-
 llvm_config.add_tool_substitutions(tools, tool_dirs)
 
-# The MLIR Python bindings resolve only out of the LLVM build tree; they are
-# not pip installed and lit does not inherit the developer's shell. Section 3.3
-# of the build specification names this one of the three places the wiring has
-# to exist, the others being pyproject.toml and the pytest configuration. A
-# missing entry here surfaces as `ModuleNotFoundError: mlir` inside a test that
-# has nothing to do with the bindings, which is why it is set explicitly rather
-# than left to the environment.
-python_path = [config.mlir_python_packages_dir]
-if "PYTHONPATH" in os.environ:
-    python_path += [os.environ["PYTHONPATH"]]
+# %python is the interpreter CMake found, which is the one lit itself runs on.
+# Quoted, because on a machine where it lives under "Program Files" the
+# internal shell would otherwise split the path at the space.
+python_exe = config.python_executable
+if " " in python_exe:
+    python_exe = f'"{python_exe}"'
+config.substitutions.append(("%python", python_exe))
 
-llvm_config.with_environment("PYTHONPATH", python_path, append_path=True)
+# The MLIR Python bindings resolve only out of the LLVM tree; they are not pip
+# installed and lit does not inherit the developer's shell. The feature is set
+# only when CMake found them, and test/Bindings requires it.
+if config.npu_have_mlir_python_bindings:
+    config.available_features.add("mlir-python-bindings")
+    python_path = [config.mlir_python_packages_dir]
+    if "PYTHONPATH" in os.environ:
+        python_path += [os.environ["PYTHONPATH"]]
+    llvm_config.with_environment("PYTHONPATH", python_path, append_path=True)

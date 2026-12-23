@@ -4407,3 +4407,68 @@ the one minute number alone is what three of these four reds have in common.
   treated as exact, where the channel is a list of paths and the loss is every
   path after the first. **Silence and success looked alike**, which Section 19.0
   forbids for a step and which nobody had checked for an artifact.
+
+## Release 3.0.0 (from 2026-12-22)
+
+Entries from here on belong to release 3.0.0, the Intel NPU rebuild. They
+start at **D-0073**, because D-0066 to D-0072 are taken on `phase/p14-int8`.
+The Open and Resolved lists above are the v2 line's and stay as they were.
+
+### D-0073 the probe's ELF reader rejected a real NPU blob
+
+- **Found:** 2026-12-22, P0, by running `scripts/probe_npu.py` on the device.
+- **Reproduce:** at the first version of the reader, compile the probe model
+  for the NPU and summarise the exported blob; it failed with "section
+  'program.metadata.cmx' lies outside the file".
+- **What was wrong:** the reader bounds checked every section except NOBITS.
+  The NPU compiler writes on-chip memory allocations as vendor section types
+  (0x8aaaaaac, 0x8aaaaaad) with a size, no file bytes, and offset 0, so their
+  sizes (51200, 135936, 133888) exceed the 45185 byte file.
+- **Resolved:** 2026-12-22, before the probe was first committed (508da26). A
+  section at offset 0, or of type NULL or NOBITS, is an allocation with no file
+  bytes; every other section is still bounds checked.
+  `test_elf_summary_reads_sections_and_allocations` and
+  `test_elf_summary_refuses_a_section_past_the_end` pin both halves.
+
+### D-0074 a backslashed Python path was written into lit's site config as a Python string
+
+- **Found:** 2026-12-23, P0, by replaying the CI `build-and-test` steps locally
+  against the packaged LLVM.
+- **Reproduce:** at cfbe423, configure with
+  `-DPython3_EXECUTABLE=C:\dev\npu-mlir\.venv\Scripts\python.exe` and run
+  `check-npu`; lit prints `SyntaxWarning: invalid escape sequence '\d'` from
+  `build/test/lit.site.cfg.py`.
+- **What was wrong:** `test/lit.site.cfg.py.in` substituted
+  `@Python3_EXECUTABLE@` and `@MLIR_PYTHON_PACKAGES_DIR@` as given into Python
+  string literals. A backslashed path is read with escape sequences, and the
+  path `actions/setup-python` reports on a hosted runner contains `\x64`, which
+  becomes `d`: CI's lit would have run a nonexistent interpreter.
+- **Resolved:** 2026-12-23, cab316a. Both paths are converted to CMake form
+  (forward slashes) before substitution. The replay with backslashed input
+  writes forward slashes and passes 7 of 7.
+
+### D-0075 the offline compile test assumed every OpenVINO wheel ships the NPU compiler
+
+- **Found:** 2026-12-23, P0, by CI run 51205942782, job `python
+  (ubuntu-latest)`.
+- **Reproduce:** at 857e261, run `python -m pytest` on Linux with the lock
+  file installed. `test_offline_compile_for_platform_5010` fails with result
+  `fail` and `Cannot load library
+  ".../openvino/libs/libopenvino_intel_npu_compiler_loader.so": ... cannot open
+  shared object file: No such file or directory`.
+- **What was wrong:** the gap is in the dependency, and the defect is this
+  project's assumption about it. The openvino 2026.5.1 Linux x86_64 wheel
+  (manylinux_2_28, sha256 e5861b1d6cc8ad19..., the digest PyPI lists) has 979
+  entries and exactly one NPU library, `openvino/libs/libopenvino_intel_npu_plugin.so`;
+  its RECORD names no `npu_compiler` file. The Windows wheel installed in the
+  project venv carries the plugin, `openvino_intel_npu_compiler.dll`,
+  `openvino_intel_npu_compiler_loader.dll` and
+  `openvino_intel_npu_vm_runtime.dll`. The probe reported the missing library
+  as an ordinary failed compile, and the test had no way to tell the two
+  apart.
+- **Resolved:** 2026-12-23, fba1413. The probe classifies a load failure of an
+  `npu_compiler` library as `compiler-unavailable` (exit status 3) and names
+  the library. The offline test fails on Windows for any result but pass, and
+  elsewhere skips, with the library quoted, only on that result. The same CI
+  run verified offline compilation on windows-latest, which is now CI's
+  offline proof (ADR 0016).
