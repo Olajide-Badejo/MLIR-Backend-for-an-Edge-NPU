@@ -130,7 +130,8 @@ cmake --build build --target check-npu
   project links the debug C++ runtime against an LLVM built with the release
   runtime, and MSVC refuses the mix (`_ITERATOR_DEBUG_LEVEL` and
   `RuntimeLibrary` mismatches).
-- `check-npu` runs lit over `test/`. That covers the `npu-opt` smoke tests, the
+- `check-npu` runs lit over `test/`. That covers the `npu-opt` smoke tests,
+  the `npu-objdump` tests on the committed blob in `test/ObjDump`, the
   MLIR Python bindings test in `test/Bindings`, and, through the nested suite
   in `test/Unit`, every GoogleTest binary under `build/unittests`. lit comes
   from the LLVM build tree (`build/bin/llvm-lit.py`) and FileCheck from its
@@ -177,7 +178,49 @@ second compiles for NPU platform 5010 without using the device
 (`NPU_PLATFORM=5010`, `NPU_COMPILER_TYPE=PLUGIN`); it is what CI runs. See
 [ADR 0016](adr/0016-ci-prebuilt-llvm-and-offline-npu-compile.md).
 
-## 6. Publishing the LLVM package for CI
+## 6. The runtime tools, the oracle and the profile cross-check (P1)
+
+The build in section 3 also produces `build/bin/npu-run.exe` and
+`build/bin/npu-objdump.exe`. `docs/RUNTIME.md` has their command lines and
+JSON schemas. Neither links a Level Zero library: npu-run loads
+`ze_loader.dll` from System32 at run time (ADR 0018), so it builds on a
+machine with no NPU and exits 2 there; npu-objdump needs no device at all.
+
+```
+build\bin\npu-run.exe --info
+build\bin\npu-objdump.exe test\ObjDump\Inputs\probe_conv.blob
+build\bin\npu-run.exe test\ObjDump\Inputs\probe_conv.blob --zero-inputs --iterations 20 --json run.json
+```
+
+The oracle compiles four reference models, runs each blob through OpenVINO
+and through npu-run (5 sessions of 10 runs each by default), and compares
+the outputs bit for bit and run to run (ADR 0021). The cross-check profiles
+the same `PERF_COUNT` blob with both tools and compares layer by layer.
+Both need the NPU; both exit 0 on agreement, 1 on disagreement and 2 when
+the environment cannot run them.
+
+```
+.venv\Scripts\python scripts\oracle_run.py --json experiments\p1\oracle.json
+.venv\Scripts\python scripts\profile_crosscheck.py --samples 20 --json experiments\p1\profile_crosscheck.json
+```
+
+`oracle_run.py --inject-flip` flips one bit of npu-run's output before the
+comparison and must exit 1: it is how to see the gate go red. `--models`
+selects models, `--work DIR` keeps the blobs and outputs.
+
+The pytest suite finds the tools in `build/bin`, or in `NPU_TOOLS_DIR`.
+Where they are not built their tests skip with the path looked at;
+`NPU_REQUIRE_TOOLS=1`, which CI's build-and-test job sets, makes that a
+failure. The npu-objdump fuzz test runs 400 cases per blob;
+`NPU_FUZZ_CASES=5000` runs a longer campaign.
+
+No device hang or timeout has happened in P1, so there is no recovery
+procedure here yet. If npu-run ever exits 3 or 4, record the command, the
+JSON report and the time, and do not reset or reconfigure the device from
+a script; spec Section 9 says the procedure is written here the first time
+it is needed.
+
+## 7. Publishing the LLVM package for CI
 
 CI does not build LLVM. It downloads the release asset
 `llvm-23.1.8-msvc-x64.zip` from the GitHub release
@@ -195,7 +238,7 @@ relocatable `bin\llvm-lit.py`, checks the prefix holds what the project needs,
 and writes the archive and its SHA-256. GitHub refuses assets of 2 GiB or
 more, and the script fails if the archive is over that.
 
-## 7. pre-commit (optional)
+## 8. pre-commit (optional)
 
 `.pre-commit-config.yaml` runs the same checks on commit. pre-commit is not in
 the lock file; install it into the venv if wanted. The local hooks need Git

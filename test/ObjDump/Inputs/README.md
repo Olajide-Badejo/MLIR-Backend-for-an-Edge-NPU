@@ -34,7 +34,9 @@ open("probe_conv.blob", "wb").write(stream.getvalue())
 
 The same SHA-256 is in `experiments/p1/oracle.json`, where two compiles of
 this model gave this blob both times and it ran bitwise equal through
-npu-run and OpenVINO.
+npu-run and OpenVINO. Compiling the same model offline, without the device
+(`python scripts/probe_npu.py --offline`, `NPU_PLATFORM=5010`), gave the
+same bytes on 2026-12-23.
 
 Why a committed blob rather than one compiled at test time: lit and the
 GoogleTest suites run in `check-npu`, which must not need OpenVINO, and a
