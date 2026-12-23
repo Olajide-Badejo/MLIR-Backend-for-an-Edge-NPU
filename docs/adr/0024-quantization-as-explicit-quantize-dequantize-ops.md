@@ -193,10 +193,15 @@ verifier rule either, because it is a property of the uses, not of the op.
   constraints keep an 8 bit tensor from reaching a compute op without a
   dequantize: the type check is what enforces the QDQ form.
 - `npu.quantize` and `npu.dequantize` are imported computation for law 2:
-  importable from ONNX `QuantizeLinear` and `DequantizeLinear`, lowered to
-  the patterns above, exercised by a suite model once P7 quantizes the
-  CNNs. Until then they are exempted in `docs/EXEMPTIONS.md`, resolving at
-  P7; see that file for how this meets the P4 deadline for the block.
+  importable from ONNX `QuantizeLinear` and `DequantizeLinear`, and
+  lowered to the patterns above. No FP32 suite model contains them, so the
+  `model` layer needs a quantized suite member before P7 quantizes the CNNs:
+  an INT8 QDQ convolution microbenchmark, which P4 builds alongside the
+  lowering (the microbenchmarks sweep precisions, spec Section 12). That is
+  what lets their `docs/EXEMPTIONS.md` entries name P4 and meet the P4
+  deadline for an empty block. If P4 does not build it, the entries move to
+  P7 and become the one stated exception to that deadline, an owner
+  decision.
 - P7 adds calibration, the pass that inserts the pairs, and the bias scale
   rule, without changing these two ops.
 - The upstream `quant` dialect stays registered (for its own tests and for
