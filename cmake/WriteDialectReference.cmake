@@ -15,9 +15,13 @@
 # Determinism matters here more than it looks. This file's whole purpose is to
 # be diffed by CI, so anything in it that varies between two runs on the same
 # input turns the staleness gate into a coin toss. Nothing below depends on the
-# clock, the path, or the filesystem's iteration order, and carriage returns are
-# dropped because mlir-tblgen on Windows may write CRLF while .gitattributes
-# stores LF.
+# clock, the path, or the filesystem's iteration order.
+#
+# Line endings are the one platform difference, and file(WRITE) is not
+# neutral: CMake on Windows writes it in text mode, so every LF becomes CRLF.
+# file(CONFIGURE ... NEWLINE_STYLE UNIX) is the one CMake writer that fixes
+# the line ending, at the price of being a template engine; the two escapes
+# below make it copy the text verbatim instead.
 
 if(NOT EXISTS "${GENERATED}")
   message(FATAL_ERROR
@@ -28,6 +32,13 @@ endif()
 
 file(READ "${GENERATED}" body)
 string(REPLACE "\r\n" "\n" body "${body}")
+# configure would rewrite a #cmakedefine line, and no escape stops it. The
+# reference has no reason to contain one, so refuse rather than corrupt.
+if(body MATCHES "#cmakedefine")
+  message(FATAL_ERROR
+    "The generated dialect reference contains #cmakedefine, which the "
+    "NEWLINE_STYLE write below would rewrite. Reword the ODS description.")
+endif()
 
 set(header "<!--
 SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
@@ -50,5 +61,9 @@ NPUTypes.td.
 
 ")
 
-file(WRITE "${OUTPUT}" "${header}${body}")
+# With @ONLY, configure expands @NAME@ and nothing else, so turning every @
+# into @AT@ (which expands back to @) makes the expansion the identity.
+set(AT "@")
+string(REPLACE "@" "@AT@" text "${header}${body}")
+file(CONFIGURE OUTPUT "${OUTPUT}" CONTENT "${text}" @ONLY NEWLINE_STYLE UNIX)
 message(STATUS "Wrote ${OUTPUT}")
