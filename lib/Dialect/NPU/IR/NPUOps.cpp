@@ -30,6 +30,7 @@
 #include "llvm/ADT/STLExtras.h"
 
 #include <cmath>
+#include <string>
 
 using namespace mlir;
 using namespace mlir::npu;
@@ -488,4 +489,129 @@ LogicalResult ScaledDotProductAttentionOp::verify() {
                             "sequence length, the third extent, but they are "
                          << k[2] << " and " << v[2];
   return verifyResultShape(*this, {q[0], q[1], q[2], v[3]});
+}
+
+//===----------------------------------------------------------------------===//
+// Data movement.
+//===----------------------------------------------------------------------===//
+
+LogicalResult ReshapeOp::verify() {
+  if (failed(verifySameElementType(
+          *this, {{"input", getInput()}, {"result", getResult()}})))
+    return failure();
+  RankedTensorType input = tensorType(getInput());
+  RankedTensorType result = tensorType(getResult());
+  const int64_t inputCount = elementCount(input.getShape());
+  const int64_t resultCount = elementCount(result.getShape());
+  if (inputCount != resultCount)
+    return emitOpError() << "expects the element count to be unchanged, but "
+                            "the input "
+                         << input << " has " << inputCount
+                         << " elements and the result " << result << " has "
+                         << resultCount;
+  return success();
+}
+
+OpFoldResult ReshapeOp::fold(FoldAdaptor) {
+  if (getInput().getType() == getType())
+    return getInput();
+  // A reshape keeps the row major order, so a reshape of a reshape is the
+  // outer reshape applied to the inner one's input.
+  if (auto inner = getInput().getDefiningOp<ReshapeOp>()) {
+    getInputMutable().assign(inner.getInput());
+    return getResult();
+  }
+  return {};
+}
+
+LogicalResult TransposeOp::verify() {
+  if (failed(verifySameElementType(
+          *this, {{"input", getInput()}, {"result", getResult()}})))
+    return failure();
+  RankedTensorType input = tensorType(getInput());
+  ArrayRef<int64_t> permutation = getPermutation();
+  if (!isPermutation(permutation, input.getRank()))
+    return emitOpError() << "expects the permutation to hold every axis from "
+                            "0 to rank - 1 exactly once, for rank "
+                         << input.getRank() << ", but it is "
+                         << formatShape(permutation);
+  return verifyResultShape(*this, permuteShape(input.getShape(), permutation));
+}
+
+OpFoldResult TransposeOp::fold(FoldAdaptor) {
+  ArrayRef<int64_t> permutation = getPermutation();
+  for (auto [position, axis] : llvm::enumerate(permutation))
+    if (axis != static_cast<int64_t>(position))
+      return {};
+  return getInput();
+}
+
+LogicalResult ConcatOp::verify() {
+  if (getInputs().empty())
+    return emitOpError() << "expects at least one input to concatenate, but "
+                            "got none";
+
+  // Names for the shared element type rule, built here because the input
+  // count is only known now.
+  SmallVector<std::string> names;
+  for (size_t i = 0; i < getInputs().size(); ++i)
+    names.push_back("input " + std::to_string(i));
+  SmallVector<std::pair<StringRef, Value>> named;
+  for (auto [name, value] : llvm::zip_equal(names, getInputs()))
+    named.push_back({name, value});
+  named.push_back({"result", getResult()});
+  if (failed(verifySameElementType(*this, named)))
+    return failure();
+
+  RankedTensorType first = tensorType(getInputs().front());
+  const int64_t rank = first.getRank();
+  const int64_t axis = getAxis();
+  if (axis < 0 || axis >= rank)
+    return emitOpError() << "expects a concatenation axis in the range 0 to "
+                            "rank - 1 of the inputs, for rank "
+                         << rank << ", but the axis is " << axis;
+
+  SmallVector<int64_t> shape(first.getShape());
+  for (auto [index, value] : llvm::enumerate(getInputs().drop_front())) {
+    RankedTensorType type = tensorType(value);
+    if (type.getRank() != rank)
+      return emitOpError() << "expects every input to have the rank of input "
+                              "0, "
+                           << rank << ", but input " << index + 1
+                           << " has rank " << type.getRank();
+    for (int64_t dim = 0; dim < rank; ++dim) {
+      if (dim == axis || type.getDimSize(dim) == first.getDimSize(dim))
+        continue;
+      return emitOpError()
+             << "expects every input to match input 0 on every axis but the "
+                "concatenation axis "
+             << axis << ", but input " << index + 1 << " is "
+             << formatShape(type.getShape()) << " and input 0 is "
+             << formatShape(first.getShape());
+    }
+    shape[axis] += type.getDimSize(axis);
+  }
+  return verifyResultShape(*this, shape);
+}
+
+LogicalResult SliceOp::verify() {
+  if (failed(verifySameElementType(
+          *this, {{"input", getInput()}, {"result", getResult()}})))
+    return failure();
+  RankedTensorType input = tensorType(getInput());
+  ArrayRef<int64_t> offsets = getOffsets();
+  ArrayRef<int64_t> sizes = getSizes();
+  const auto rank = static_cast<size_t>(input.getRank());
+  if (offsets.size() != rank || sizes.size() != rank)
+    return emitOpError() << "expects one offset and one size per input axis, "
+                         << rank << ", but got " << offsets.size()
+                         << " offsets and " << sizes.size() << " sizes";
+  if (std::optional<unsigned> axis =
+          firstSliceOutOfBounds(input.getShape(), offsets, sizes))
+    return emitOpError() << "expects the slice to lie inside the input with "
+                            "sizes of at least 1, but on axis "
+                         << *axis << " the offset is " << offsets[*axis]
+                         << " and the size " << sizes[*axis]
+                         << " against an extent of " << input.getDimSize(*axis);
+  return verifyResultShape(*this, sizes);
 }

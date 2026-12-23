@@ -503,4 +503,121 @@ def NPU_ScaledDotProductAttentionOp
   let hasVerifier = 1;
 }
 
+//===----------------------------------------------------------------------===//
+// Data movement.
+//===----------------------------------------------------------------------===//
+
+def NPU_ReshapeOp : NPU_Op<"reshape", [Pure]> {
+  let summary = "Gives a tensor new extents, keeping its elements in order.";
+  let description = [{
+    Census: Reshape, Flatten, Squeeze, Gather.
+    Reachability: imported computation.
+
+    ```mlir
+    %r = npu.reshape %x : tensor<1x512x1x1xf32> to tensor<1x512xf32>
+    ```
+
+    The element count and the element type are unchanged; the row major
+    order of the elements is unchanged. `Reshape` is in seven suite models
+    (the flatten before every classifier, and 25 in ViT-Tiny), and three
+    other census entries are the same computation: `Flatten`
+    (`conv_bn_relu_stack`), `Squeeze` (36 in ViT-Tiny, after the qkv
+    slices), and `Gather` with a constant scalar index (ViT-Tiny's class
+    token), which imports as `npu.slice` then this op dropping the unit
+    axis.
+
+    Folds: to its input when the types are equal, and a reshape of a
+    reshape to one reshape. Both are exact.
+  }];
+  let arguments = (ins NPU_AnyTensor:$input);
+  let results = (outs NPU_AnyTensor:$result);
+  let assemblyFormat = "$input attr-dict `:` type($input) `to` type($result)";
+  let hasVerifier = 1;
+  let hasFolder = 1;
+}
+
+def NPU_TransposeOp : NPU_Op<"transpose", [Pure]> {
+  let summary = "Permutes a tensor's axes.";
+  let description = [{
+    Census: Transpose.
+    Reachability: imported computation.
+
+    ```mlir
+    %t = npu.transpose %x {permutation = array<i64: 2, 0, 3, 1, 4>}
+        : (tensor<1x197x3x3x64xf32>) -> tensor<3x1x3x197x64xf32>
+    ```
+
+    Result axis `i` is input axis `permutation[i]`. `Transpose` is in
+    ViT-Tiny (25: ranks 3, 4 and 5) and `dilated_stack` (NCHW to NHWC). The
+    permutation holds every axis exactly once.
+
+    Folds to its input when the permutation is the identity.
+  }];
+  let arguments = (ins NPU_AnyTensor:$input, DenseI64ArrayAttr:$permutation);
+  let results = (outs NPU_AnyTensor:$result);
+  let assemblyFormat = [{
+    $input attr-dict `:` functional-type(operands, results)
+  }];
+  let hasVerifier = 1;
+  let hasFolder = 1;
+}
+
+def NPU_ConcatOp : NPU_Op<"concat", [Pure]> {
+  let summary = "Joins tensors along one axis.";
+  let description = [{
+    Census: Concat.
+    Reachability: imported computation.
+
+    ```mlir
+    %c = npu.concat %a, %b, %c {axis = 1 : i64}
+        : (tensor<1x4x8x8xf32>, tensor<1x6x8x8xf32>, tensor<1x2x8x8xf32>)
+        -> tensor<1x12x8x8xf32>
+    ```
+
+    `Concat` is in `inception_block` (three branches, axis 1) and ViT-Tiny
+    (the class token before the patch tokens, axis 1). Every input has the
+    rank and element type of the first and matches it on every axis but
+    `axis`, which is in `[0, rank)`: the importer resolves a negative ONNX
+    axis so no later phase has to. The result extent on `axis` is the sum.
+  }];
+  let arguments = (ins Variadic<NPU_AnyTensor>:$inputs, I64Attr:$axis);
+  let results = (outs NPU_AnyTensor:$result);
+  let assemblyFormat = [{
+    $inputs attr-dict `:` functional-type($inputs, results)
+  }];
+  let hasVerifier = 1;
+}
+
+def NPU_SliceOp : NPU_Op<"slice", [Pure]> {
+  let summary = "A static, unit stride sub-tensor.";
+  let description = [{
+    Census: Slice, Gather.
+    Reachability: imported computation.
+
+    ```mlir
+    %s = npu.slice %x {offsets = array<i64: 2, 0, 0, 0, 0>,
+                       sizes = array<i64: 1, 1, 3, 197, 64>}
+        : (tensor<3x1x3x197x64xf32>) -> tensor<1x1x3x197x64xf32>
+    ```
+
+    One offset and one size per axis; the result shape is `sizes`. `Slice`
+    is 36 times in ViT-Tiny, splitting the fused qkv projection, every one
+    with constant starts and ends on one axis and no steps, so the op has
+    unit strides only. A `Gather` of a constant scalar index (ViT-Tiny's
+    class token, `x[:, 0]`) is the same computation followed by
+    `npu.reshape`. Every slice lies inside the input with sizes of at
+    least 1.
+  }];
+  let arguments = (ins
+      NPU_AnyTensor:$input,
+      DenseI64ArrayAttr:$offsets,
+      DenseI64ArrayAttr:$sizes
+  );
+  let results = (outs NPU_AnyTensor:$result);
+  let assemblyFormat = [{
+    $input attr-dict `:` functional-type(operands, results)
+  }];
+  let hasVerifier = 1;
+}
+
 #endif // NPU_OPS
