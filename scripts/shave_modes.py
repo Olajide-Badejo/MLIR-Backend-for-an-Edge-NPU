@@ -2,22 +2,27 @@
 # SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
 #
 # SPDX-License-Identifier: MIT
-"""What decides the mode of the bimodal SHAVE layer times (P5, ADR 0041).
+"""Which layers have bimodal times, and what decides the mode (P5, ADR 0041).
 
 P1 found SHAVE layer times in two modes, about 6 us and 28 to 40 us, and
-guessed that run history decides which (``experiments/p1``). This runs the
-members the variance study found bimodal layers in under controlled run
-histories and reports, per condition, the share of runs in the high mode of
-every bimodal layer and the whole model's device time:
+guessed that run history decides which (``experiments/p1``). The variance
+study's per layer samples cannot answer it: the npu-run that recorded them
+built a layer's samples by position, and the driver's order changes between
+runs (D-0086). This measures it again with layers lined up by name:
 
-- **idle time before each run** (``npu-run --idle-us``): 0 (back to back,
-  as the study ran), then increasing gaps up to 100 ms;
-- **warmup**: none, or the study's 20 runs, at no idle time.
+1. **Survey.** Every member's profiling blob in three fresh npu-run
+   processes (the study's warmup, 60 runs each), pooled per layer by name:
+   which layers are bimodal, their execution unit, the layer that starts
+   just before each in the last run, and how many runs listed the layers in
+   another order than the last.
+2. **Conditions.** Every member with a bimodal layer, under controlled run
+   histories, reporting per condition the share of runs in the high mode of
+   each bimodal layer (by the survey's threshold) and the whole model's
+   device time on the pinned blob:
 
-Each condition is a fresh npu-run process on the profiling blob (layers)
-and one on the pinned blob (device time without the profiler). The mode
-threshold of each layer is the variance study's (``experiments/p5/variance``),
-so a run is called high or low by the same line everywhere.
+   - **idle time before each run** (``npu-run --idle-us``): 0 (back to
+     back, as the study ran), then increasing gaps up to 100 ms;
+   - **warmup**: none, or the study's 20 runs, at no idle time.
 
     python scripts/shave_modes.py --work DIR
         [--members a,b] [--runs 60] [--json experiments/p5/shave_modes.json]
@@ -46,31 +51,84 @@ from npu_bench import environment, results, stats  # noqa: E402
 from npu_compile.device import DeviceTimeout  # noqa: E402
 
 SCHEMA = "npu-shave-modes/1"
-VARIANCE = REPO / "experiments" / "p5" / "variance"
 IDLE_US = (0, 200, 1000, 5000, 20000, 100000)
 WARMUPS = (0, harness.DEFAULT_WARMUP)
 
 
-def bimodal_members() -> dict[str, dict[str, Any]]:
-    """Per member with a bimodal layer in the study: each bimodal layer's
-    threshold, and the whole model's device time threshold if bimodal."""
-    found: dict[str, dict[str, Any]] = {}
-    for path in sorted(VARIANCE.glob("*-variance.json")):
-        document = results.load_result(path)
-        layers = {
-            layer["name"]: layer["modes"]["threshold"]
-            for layer in document["metrics"]["bimodality"]["layers"]
-            if layer["modes"]["bimodal"]
-        }
-        if layers:
-            device = document["metrics"]["bimodality"]["device_us_pooled"]
-            found[document["cell"]["member"]] = {
-                "layers": layers,
-                "device_threshold_us": (
-                    device["threshold"] if device["bimodal"] else None
+SURVEY_PROCESSES = 3
+VARIANCE = REPO / "experiments" / "p5" / "variance"
+
+
+def whole_model_threshold(member: str, precision: str) -> float | None:
+    """The variance study's split of the member's pooled device time, if
+    the study found it bimodal (device time is unaffected by D-0086)."""
+    path = VARIANCE / f"{member}-O0-{precision}-variance.json"
+    if not path.exists():
+        return None
+    device = results.load_result(path)["metrics"]["bimodality"]["device_us_pooled"]
+    return float(device["threshold"]) if device["bimodal"] else None
+
+
+def survey(
+    work: Path, name: str, entry: dict[str, Any], *, runs: int, scratch: Path
+) -> dict[str, Any]:
+    """Profiles the member in fresh processes and pools each layer by name."""
+    base = work / name
+    feeds = {key: base / v["file"] for key, v in entry["inputs"].items()}
+    pooled: dict[str, list[float]] = {}
+    reordered = []
+    last_profile: dict[str, Any] = {}
+    for process in range(SURVEY_PROCESSES):
+        time.sleep(1.0)
+        report = harness.npu_run(
+            base / entry["profiling_blob"]["file"], feeds, scratch / f"s{process}",
+            warmup=harness.DEFAULT_WARMUP, runs=runs, profile=True,
+        )  # fmt: skip
+        last_profile = report["profile"]
+        if last_profile.get("aligned_by") != "name" or not last_profile.get(
+            "layers_aligned"
+        ):
+            raise RuntimeError(
+                f"{name}: npu-run did not line the layers up by name: "
+                f"{last_profile.get('alignment_error', 'an npu-run before D-0086')}"
+            )
+        reordered.append(last_profile["runs_reordered"])
+        for layer in last_profile["layers"]:
+            pooled.setdefault(layer["name"], []).extend(
+                v * 1e-3 for v in layer["samples_duration_ns"]
+            )
+    by_start = sorted(
+        last_profile["layers"], key=lambda layer: layer["last"]["start_ns"]
+    )
+    before = {
+        later["name"]: earlier
+        for earlier, later in zip(by_start, by_start[1:], strict=False)
+    }
+    layers = []
+    for layer in last_profile["layers"]:
+        samples = pooled[layer["name"]]
+        previous = before.get(layer["name"])
+        layers.append(
+            {
+                "name": layer["name"],
+                "layer_type": layer["layer_type"],
+                "exec_type": layer["exec_type"],
+                "starts_after": None if previous is None else previous["name"],
+                "starts_after_exec_type": (
+                    None if previous is None else previous["exec_type"]
                 ),
+                "duration_us": stats.summary(samples),
+                "modes": stats.bimodality(np.asarray(samples)),
             }
-    return found
+        )
+    return {
+        "processes": SURVEY_PROCESSES,
+        "runs_per_process": runs,
+        "warmup": harness.DEFAULT_WARMUP,
+        "runs_reordered_per_process": reordered,
+        "layers": layers,
+        "bimodal_layers": [x["name"] for x in layers if x["modes"]["bimodal"]],
+    }
 
 
 def high_share(samples: list[float], threshold: float) -> float:
@@ -139,17 +197,42 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    known = bimodal_members()
-    names = args.members or sorted(known)
     try:
-        prepared = harness.load_prepared(args.work, names)
+        prepared = harness.load_prepared(args.work, args.members)
+        names = args.members or sorted(prepared["members"])
         state = environment.snapshot(cpu_interval_s=1.0)
         harness.require_ac(state)
         npu = results.npu_environment(harness.openvino_core())
+        surveyed = {}
         members = {}
         with tempfile.TemporaryDirectory(prefix="npu-shave-") as temporary:
             for name in names:
                 entry = prepared["members"][name]
+                surveyed[name] = survey(
+                    args.work, name, entry, runs=args.runs,
+                    scratch=Path(temporary) / name / "survey",
+                )  # fmt: skip
+                found = surveyed[name]["bimodal_layers"]
+                print(
+                    f"{name}: runs reordered "
+                    f"{surveyed[name]['runs_reordered_per_process']}, bimodal "
+                    f"layers {found}",
+                    flush=True,
+                )
+            for name in names:
+                if not surveyed[name]["bimodal_layers"]:
+                    continue
+                entry = prepared["members"][name]
+                known = {
+                    "layers": {
+                        layer["name"]: layer["modes"]["threshold"]
+                        for layer in surveyed[name]["layers"]
+                        if layer["modes"]["bimodal"]
+                    },
+                    "device_threshold_us": whole_model_threshold(
+                        name, entry["precision"]
+                    ),
+                }
                 conditions = []
                 plan = [(w, 0) for w in WARMUPS] + [
                     (harness.DEFAULT_WARMUP, idle) for idle in IDLE_US if idle
@@ -158,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
                     time.sleep(harness.DEFAULT_COOLDOWN_S)
                     conditions.append(
                         condition(
-                            args.work, name, entry, known[name],
+                            args.work, name, entry, known,
                             warmup=warmup, idle_us=idle, runs=args.runs,
                             scratch=Path(temporary) / name,
                         )
@@ -176,7 +259,8 @@ def main(argv: list[str] | None = None) -> int:
                 members[name] = {
                     "blob_sha256": entry["blob"]["sha256"],
                     "profiling_blob_sha256": entry["profiling_blob"]["sha256"],
-                    "bimodal_layers_in_study": known[name]["layers"],
+                    "thresholds_us": known["layers"],
+                    "device_threshold_us": known["device_threshold_us"],
                     "conditions": conditions,
                 }
     except harness.EnvironmentRefusal as exc:
@@ -195,9 +279,13 @@ def main(argv: list[str] | None = None) -> int:
             blob=None, pins=harness.pins_record(),
         ),  # fmt: skip
         "content_hash": results.content_hash(),
-        "thresholds_from": "experiments/p5/variance (each bimodal layer's pooled threshold)",
+        "thresholds_from": (
+            "the survey: each bimodal layer's split of its pooled durations; "
+            "the whole model's from experiments/p5/variance"
+        ),
         "idle_us": list(IDLE_US),
         "warmups": list(WARMUPS),
+        "survey": surveyed,
         "members": members,
     }
     args.json.parent.mkdir(parents=True, exist_ok=True)

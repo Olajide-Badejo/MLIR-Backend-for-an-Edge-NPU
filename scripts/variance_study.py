@@ -226,25 +226,33 @@ def runs_needed(
     return record
 
 
-def layer_modes(sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Every profiled layer's durations, pooled over sessions, with the
-    bimodality verdict, and per session the share of runs in the high mode."""
-    first = sessions[0]["profile"]
-    if first is None:
+LAYERS_BY_POSITION = (
+    "the sessions were profiled by an npu-run that built each layer's samples "
+    "by position in the driver's list, whose order changes from run to run "
+    "where branches run side by side, so a sample can mix two layers "
+    "(D-0086); the per layer modes are measured again, by name, in "
+    "experiments/p5/shave_modes.json"
+)
+
+
+def layer_modes(sessions: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
+    """Every profiled layer's durations, pooled over sessions by layer name,
+    with the bimodality verdict, and per session the share of runs in the
+    high mode. None when a session's layers were lined up by position
+    (``LAYERS_BY_POSITION``)."""
+    profiles = [session["profile"] for session in sessions]
+    if profiles[0] is None:
         return []
+    if any(p.get("layers_aligned_by") != "name" for p in profiles):
+        return None
+    by_name = [{layer["name"]: layer for layer in p["layers"]} for p in profiles]
+    names = [layer["name"] for layer in profiles[-1]["layers"]]
+    if any(set(layers) != set(names) for layers in by_name):
+        raise ValueError("the sessions profiled different sets of layers")
     out = []
-    for index, layer in enumerate(first["layers"]):
-        pooled: list[float] = []
-        per_session = []
-        for session in sessions:
-            layers = session["profile"]["layers"]
-            if index >= len(layers) or layers[index]["name"] != layer["name"]:
-                raise ValueError(
-                    f"the profiled layers differ between sessions at {layer['name']}"
-                )
-            samples = layers[index]["samples_duration_ns"] or []
-            pooled += samples
-            per_session.append(samples)
+    for name in names:
+        per_session = [layers[name]["samples_duration_ns"] or [] for layers in by_name]
+        pooled = [v for samples in per_session for v in samples]
         verdict = stats.bimodality(np.asarray(pooled) * 1e-3)
         if verdict["bimodal"]:
             threshold = verdict["threshold"]
@@ -252,11 +260,12 @@ def layer_modes(sessions: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 float(np.mean(np.asarray(s) * 1e-3 > threshold)) if s else None
                 for s in per_session
             ]
+        last = by_name[-1][name]
         out.append(
             {
-                "name": layer["name"],
-                "layer_type": layer["layer_type"],
-                "exec_type": layer["exec_type"],
+                "name": name,
+                "layer_type": last["layer_type"],
+                "exec_type": last["exec_type"],
                 "duration_us_pooled": (
                     stats.summary(np.asarray(pooled) * 1e-3) if pooled else None
                 ),
@@ -328,6 +337,7 @@ def summarise(args: argparse.Namespace) -> int:
         across_device = across([s["device_us"]["median"] for s in sessions])
         across_host = across([s["host_us"]["median"] for s in sessions])
         pooled_device = np.concatenate(device_samples)
+        layers = layer_modes(sessions)
         metrics: dict[str, Any] = {
             "sessions": sessions,
             "within_session": {
@@ -348,7 +358,7 @@ def summarise(args: argparse.Namespace) -> int:
                 "device_us_sessions_bimodal": sum(
                     s["device_modes"]["bimodal"] for s in sessions
                 ),
-                "layers": layer_modes(sessions),
+                "layers": layers,
             },
             "runs_per_cell": {
                 "device_us": runs_needed(
@@ -377,12 +387,14 @@ def summarise(args: argparse.Namespace) -> int:
             "prediction_id": args.prediction,
             "prediction_sha": prediction_sha,
         }
+        if layers is None:
+            metrics["bimodality"]["layers_null_reason"] = LAYERS_BY_POSITION
         results.write_result(document, args.out)
-        shave = [
-            layer["name"]
-            for layer in metrics["bimodality"]["layers"]
-            if layer["modes"]["bimodal"]
-        ]
+        bimodal = (
+            None
+            if layers is None
+            else [layer for layer in layers if layer["modes"]["bimodal"]]
+        )
         summary_rows.append(
             {
                 "member": member,
@@ -407,13 +419,13 @@ def summarise(args: argparse.Namespace) -> int:
                 "device_sessions_bimodal": metrics["bimodality"][
                     "device_us_sessions_bimodal"
                 ],
-                "bimodal_layers": shave,
-                "bimodal_layer_exec_types": sorted(
-                    {
-                        layer["exec_type"]
-                        for layer in metrics["bimodality"]["layers"]
-                        if layer["modes"]["bimodal"]
-                    }
+                "bimodal_layers": (
+                    None if bimodal is None else [layer["name"] for layer in bimodal]
+                ),
+                "bimodal_layer_exec_types": (
+                    None
+                    if bimodal is None
+                    else sorted({layer["exec_type"] for layer in bimodal})
                 ),
                 "blob_identical": len(blobs) == 1,
                 "output_identical": len(outputs) == 1,
