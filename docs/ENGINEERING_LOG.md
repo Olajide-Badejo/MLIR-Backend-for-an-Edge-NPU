@@ -7060,3 +7060,69 @@ quantized microbenchmark; that is an open question for the owner.
 of the committed reference; reachability with one exemption removed;
 coverage with one expected-error removed. Each exit 1 with the cause
 named.
+
+## 2026-12-23 Phase v3 P3: the ONNX frontend and the model suite
+
+**What P3 built.** The ONNX importer for the 28 census op types, the numpy
+reference interpreter with a tolerance derived from the computation, the
+model suite as a hashed manifest with a fetch and export script, the
+reachability evidence for the import and model layers, CI for all of it,
+and the evaluation dataset loader. ADRs 0026 to 0031.
+
+**Analytic error bounds could not be made to fail and pass at once.** The
+first tolerance propagated a worst case bound, `|W| |error|`, layer by
+layer. On LeNet it gave 0.0155 for an output of 0.177, and on ResNet-18 it
+passed 1e22 for outputs of magnitude 23: a bound that cannot fail. The
+second propagated a standard deviation, with independent and shared terms
+through each linear map: 309 on ResNet-18, and NaN on ViT-Tiny, where every
+LayerNorm amplified the upstream bound about tenfold. Both were linear
+models of a nonlinear graph and both ignored cancellation. The chosen fix
+runs the graph 16 more times in the same pass, each op's result perturbed
+by a uniform fraction of its own rounding scale, and takes the spread
+(Monte Carlo arithmetic, ADR 0029). On the census models with random
+weights the worst ratio of error to tolerance was 0.083; with real weights
+the whole suite stays at or below 0.42, and injected faults (transposed
+pads, an epsilon off by ten, an f16 rounded answer) fail it.
+
+**A quadratic scan in the verifier round trip.** The first import of
+ResNet-18 took 12 to 23 s. `reject_discardable_attributes` sliced the
+remaining module text at every match, quadratic in a 93 MB module; a first
+fix with the regex `"(?:[^"\\]|\\.)*"` for string literals was still slow,
+because the alternation backtracks per character. Scanning line by line,
+with the unrolled `"[^"\\]*(?:\\.[^"\\]*)*"`, brought ResNet-18 to 3.3 s.
+
+**A constructor that was in the wrong class.** `ONNXImportError.__init__`,
+which stores the rule, had been placed under `VerificationError` during the
+port. Every refusal still raised, so nothing failed until the refusal tests
+read `.rule`; it would also have broken every one argument
+`VerificationError`. The constructor now refuses a rule outside the
+catalogue, and a test reads the package source so no rule escapes it.
+
+**The exporter writes the exporting machine's paths into the model.** Each
+node of a dynamo export carries `pkg.torch.onnx.stack_trace` metadata with
+absolute paths into site-packages, under the user's profile. A hash of the
+raw file would pin a venv path, and the file would leak it into any
+artefact. The manifest hashes the canonical form, with every doc string and
+metadata entry cleared; with that, two exports in fresh processes into
+empty caches gave identical hashes for all 38 members.
+
+**The wnid table from memory was wrong.** The Imagenette label table was
+first written with `n03888605` for the parachute. Checked against timm's
+ImageNet synset list, that wnid is "parallel bars" (index 702); the
+archive's folder and the list say `n03888257` (701). The table is now a
+test against timm's list and torchvision's names. A 1 in 10 smoke run of
+the five trained models on Imagenette gave top-1 between 0.79 and 0.88.
+
+**The QDQ microbenchmarks closed a P4 gap at P3.** The INT8 QDQ
+microbenchmarks import with explicit `npu.quantize` and `npu.dequantize`,
+so the model evidence covers both ops, and the checker refuses an
+exemption whose gap has closed: their `model` entries, planned for P4 in
+ADR 0024, were deleted with the P3 entries. Running them on the NPU stays
+P4's.
+
+**Gates shown red.** clang-format on an appended misformatted line (exit
+123); a tampered weight file (renamed `.rejected`, exit 1); an export hash
+changed in the manifest (exit 1); a tampered cached export (the suite test
+fails on the hash); the P2 exemptions against the P3 evidence (44 stale
+entries); a P3 entry under `--due P3`; the reference tolerance on three
+injected importer faults and an f16 answer.
