@@ -5,8 +5,8 @@
 # The CI skeleton of release 3.0.0 (spec Section 17, docs/adr/0016).
 #
 #   lint            dash lint and its self test, reuse lint, ruff, black, mypy,
-#                   the law 2 reachability check and the dialect coverage
-#                   check (docs/EXEMPTIONS.md, docs/adr/0025)
+#                   clang-format, the law 2 reachability check and the
+#                   dialect coverage check (docs/EXEMPTIONS.md, docs/adr/0025)
 #   python          pytest on Windows and Linux, which includes compiling a
 #                   blob for NPU platform 5010 on a runner with no NPU; the
 #                   Windows job is the offline proof, because the Linux
@@ -18,7 +18,14 @@
 #                   docs/DIALECT_REFERENCE.md, then the pytest suite again
 #                   with the built tools required, which runs npu-objdump and
 #                   its fuzz test on the committed fixture and on a blob
-#                   compiled offline on the runner
+#                   compiled offline on the runner, and the ONNX frontend's
+#                   mapping and reference interpreter tests against the
+#                   built npu-opt
+#   suite           the model suite (docs/adr/0030): install the export
+#                   stack from requirements-suite.txt, fetch and export every
+#                   member into a cache keyed on models/suite.json, fail on
+#                   any hash mismatch, and run the suite tests against the
+#                   npu-opt that build-and-test built
 #
 # A step that cannot do its job fails. Nothing here skips quietly: a missing
 # LLVM package is a red build-and-test, not a green one with nothing tested,
@@ -92,6 +99,16 @@ jobs:
 
       - name: mypy
         run: mypy
+
+      # The C++ formatting, with the clang-format of the lock (19.1.5, the
+      # pip wheel), so the version is the same here and on every laptop. The
+      # vendored third_party headers keep their upstream formatting.
+      - name: clang-format
+        run: |
+          set -euo pipefail
+          clang-format --version
+          git ls-files -z -- '*.cpp' '*.h' ':!:third_party/**' \
+            | xargs -0 clang-format --dry-run --Werror
 
       # Law 2. Every op of the npu dialect meets each of the six layers, by
       # an evidence file the phase that builds the layer writes, or carries a
@@ -284,11 +301,81 @@ jobs:
           NPU_REQUIRE_TOOLS: "1"
           NPU_TOOLS_DIR: ${{ github.workspace }}/build/bin
         run: |
-          foreach ($tool in "npu-run", "npu-objdump") {
+          foreach ($tool in "npu-run", "npu-objdump", "npu-opt") {
             if (-not (Test-Path "build/bin/$tool.exe")) {
               Write-Output "::error::build/bin/$tool.exe was not built."
               exit 1
             }
           }
-          python -m pytest test/Python/test_npu_objdump.py test/Python/test_npu_run.py
+          python -m pytest test/Python/test_npu_objdump.py test/Python/test_npu_run.py `
+            test/Python/test_frontend_mapping.py test/Python/test_reference_interpreter.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      # The suite job runs the suite tests against this npu-opt.
+      - name: Keep npu-opt for the suite job
+        uses: actions/upload-artifact@v7
+        with:
+          name: npu-opt
+          path: build/bin/npu-opt.exe
+          if-no-files-found: error
+
+  # The model suite (docs/adr/0030). Separate from build-and-test so the
+  # export stack (torch is about 200 MB) never enters the build's Python, and
+  # so its cache is its own. Measured on the owner's laptop: fetch_suite.py
+  # takes about 25 s with a warm download cache and the suite tests about
+  # 70 s; on a hosted runner, with the wheels to install and the weights to
+  # download on a cold cache, expect about 5 to 8 minutes.
+  suite:
+    needs: build-and-test
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      # Hash checked: every line of requirements-suite.txt carries its
+      # sha256, so pip refuses any wheel that differs from the one locked.
+      - name: Install the suite lock
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --require-hashes -r requirements-suite.txt
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Fetch npu-opt
+        uses: actions/download-artifact@v8
+        with:
+          name: npu-opt
+          path: build/bin
+
+      # Keyed on the manifest: a changed pin is a new cache, so a stale
+      # weight or export can never be restored for a manifest that no longer
+      # names it. fetch_suite.py re-verifies every file either way.
+      - name: Restore the suite cache
+        uses: actions/cache@v6
+        with:
+          path: .suite-cache
+          key: suite-${{ runner.os }}-${{ hashFiles('models/suite.json') }}
+
+      # Downloads what the cache lacks, checks every weight's sha256 before
+      # reading it, re-exports every member and fails on any export hash
+      # that is not the manifest's: the determinism check on a second machine.
+      - name: Fetch and export the suite
+        run: |
+          python -I scripts/fetch_suite.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Suite tests
+        env:
+          NPU_REQUIRE_TOOLS: "1"
+          NPU_TOOLS_DIR: ${{ github.workspace }}/build/bin
+        run: |
+          python -m pytest -m suite test/Python/test_suite.py
           if ($LASTEXITCODE -ne 0) { exit 1 }
