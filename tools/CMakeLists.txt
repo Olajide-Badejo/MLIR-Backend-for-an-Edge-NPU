@@ -17,5 +17,6 @@ add_custom_target(npu-git-version
   COMMENT "Recording the git commit for the tool manifests"
   VERBATIM)
 
+add_subdirectory(npu-objdump)
 add_subdirectory(npu-opt)
 add_subdirectory(npu-run)

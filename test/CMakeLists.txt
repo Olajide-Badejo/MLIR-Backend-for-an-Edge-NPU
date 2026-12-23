@@ -21,7 +21,7 @@ configure_lit_site_cfg(
 
 set(NPU_TEST_DEPENDS
         FileCheck count not
-        npu-opt
+        npu-objdump npu-opt
         )
 
 if(NPU_ENABLE_UNITTESTS)

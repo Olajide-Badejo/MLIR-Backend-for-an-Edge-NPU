@@ -280,7 +280,9 @@ def main(argv: list[str]) -> int:
     print(f"result: {report['result']}")
     if args.json:
         Path(args.json).parent.mkdir(parents=True, exist_ok=True)
-        Path(args.json).write_text(json.dumps(report, indent=2) + "\n", "utf-8")
+        Path(args.json).write_text(
+            json.dumps(report, indent=2) + "\n", "utf-8", newline="\n"
+        )
     return 0 if ok else 1
 
 
