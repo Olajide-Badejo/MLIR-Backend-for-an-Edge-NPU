@@ -33,8 +33,12 @@ func.func @binary(%x: tensor<1x64x56x56xf32>, %seq: tensor<1x197x192xf32>,
 // CHECK: npu.hard_sigmoid %{{.*}} {alpha = 0.166666672 : f32, beta = 5.000000e-01 : f32} : (tensor<1x64x1x1xf32>) -> tensor<1x64x1x1xf32>
 // CHECK: npu.hard_swish %{{.*}} : (tensor<1x1024xf16>) -> tensor<1x1024xf16>
 // CHECK: npu.gelu %{{.*}} : (tensor<1x197x192xf32>) -> tensor<1x197x192xf32>
+// GENERIC: "npu.relu"(%{{.*}}) : (tensor<1x64x56x56xf32>) -> tensor<1x64x56x56xf32>
 // GENERIC: "npu.clamp"(%{{.*}}) <{max = 6.000000e+00 : f32, min = 0.000000e+00 : f32}> : (tensor<1x64x56x56xf32>) -> tensor<1x64x56x56xf32>
+// GENERIC: "npu.sigmoid"(%{{.*}}) : (tensor<1x64x56x56xf32>) -> tensor<1x64x56x56xf32>
 // GENERIC: "npu.hard_sigmoid"(%{{.*}}) <{alpha = 0.166666672 : f32, beta = 5.000000e-01 : f32}>
+// GENERIC: "npu.hard_swish"(%{{.*}}) : (tensor<1x1024xf16>) -> tensor<1x1024xf16>
+// GENERIC: "npu.gelu"(%{{.*}}) : (tensor<1x197x192xf32>) -> tensor<1x197x192xf32>
 func.func @unary(%x: tensor<1x64x56x56xf32>, %s: tensor<1x64x1x1xf32>,
                  %h: tensor<1x1024xf16>, %seq: tensor<1x197x192xf32>) {
   %0 = npu.relu %x : (tensor<1x64x56x56xf32>) -> tensor<1x64x56x56xf32>

@@ -115,3 +115,12 @@ func.func @hard_sigmoid_changes_type(%a: tensor<4xf32>) {
   %0 = npu.hard_sigmoid %a {alpha = 0.2 : f32, beta = 0.5 : f32} : (tensor<4xf32>) -> tensor<2xf32>
   return
 }
+
+// -----
+
+// Every npu tensor has a static shape: shapes are resolved at import (P3).
+func.func @dynamic_shape(%a: tensor<?x4xf32>) {
+  // expected-error @+1 {{'npu.relu' op operand #0 must be static shape tensor without encoding of 32-bit float or 16-bit float values, but got 'tensor<?x4xf32>'}}
+  %0 = npu.relu %a : (tensor<?x4xf32>) -> tensor<?x4xf32>
+  return
+}
