@@ -60,9 +60,10 @@ legal spill, because its view rule was wider than its reason. Tiling is in the
 suite now and the trade it makes is a table rather than an argument.
 
 **D-0080 is upstream and open.** The Intel NPU compiler (OpenVINO 2026.5.1,
-PLUGIN and DRIVER) drops a standalone per tensor FakeQuantize, and passes
-values outside the range unclamped through one that feeds an identity int8
-convolution. No suite member is affected; the entry has the reproducer.
+PLUGIN and DRIVER) drops a standalone per tensor FakeQuantize whose input and
+output ranges match, and PLUGIN also drops one that feeds an int8
+convolution. It is openvinotoolkit/openvino issue #40750, which predates the
+finding. No suite member is affected; the entry has the reproducer.
 
 ## Resolved
 
@@ -4581,9 +4582,31 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
 - **What was wrong:** not this project's code; recorded as the stop and
   report rule asks, because it is the Intel compiler's treatment of IR this
   project emits. The IR is what the specification describes, and the CPU
-  plugin reads it so. A search of the OpenVINO issue tracker and the Intel
-  community forum found no matching report; nothing has been filed
-  upstream, which is the owner's call.
+  plugin reads it so. The P4 search of the OpenVINO issue tracker and the
+  Intel community forum missed the matching report below.
+- **Upstream:** openvinotoolkit/openvino issue #40750, "[NPU] FakeQuantize
+  with matching in/out ranges silently drops saturation and preceding
+  Clamp/ReLU", opened 2026-12-08 on NPU 3720 with OpenVINO 2026.4.1, before
+  this finding. An Intel support engineer reproduced it on NPU 3, 4 and 5
+  and escalated it to the development team. The owner's account added this
+  project's data on 2026-12-23:
+  https://github.com/openvinotoolkit/openvino/issues/40750#issuecomment-8010752396
+- **Measured again (2026-12-23):** on the NPU 5010 (OpenVINO 2026.5.1,
+  driver 32.0.100.4841), with a reproducer written against the OpenVINO API
+  alone, no code of this project:
+  1. A FakeQuantize whose input range equals its output range, at 256
+     levels, is removed entirely on the NPU, with no clamping and no
+     rounding: the output equals the input. This holds with
+     `NPU_COMPILER_TYPE=DRIVER` (`NPU_COMPILER_VERSION` 524290) and with
+     `PLUGIN` (524293). The CPU plugin applies it.
+  2. A FakeQuantize whose ranges differ (input -2 to 2, output -1 to 1) is
+     applied correctly by both compilers.
+  3. When the FakeQuantize feeds a 1x1 convolution with int8 weights (an i8
+     Constant, Convert, Multiply), DRIVER applies it exactly and PLUGIN
+     still drops it, deterministically over 3 compiles of each. The offline
+     path of this project pins PLUGIN (ADR 0034), so this matters for P7.
+  4. Relu then FakeQuantize with range 0 to 1, the case of #40750, also
+     reproduces: the NPU returns negative values.
 - **Effect:** none on the suite. The four QDQ members quantize a
   convolution's or a matmul's input with int8 weights, and on the NPU their
   out of range inputs are clamped (checked with inputs to plus and minus
