@@ -555,6 +555,11 @@ int run(Report &report) {
       if (!layers)
         return deviceFailure(report, layers.takeError());
       profiles.push_back(std::move(*layers));
+      // A query reports the first execution it was attached to and repeats
+      // it on every later read (D-0076), so each profiled run gets a fresh
+      // query. Done here, outside the timed region.
+      if (auto err = g.renewProfilingQuery())
+        return deviceFailure(report, std::move(err));
     }
     if (hashOutputs) {
       json::Array hashes;
@@ -615,6 +620,8 @@ int run(Report &report) {
           {"name", last[l].name},
           {"layer_type", last[l].layerType},
           {"status", last[l].status},
+          {"status_raw", last[l].statusRaw},
+          {"exec_type", last[l].execType},
           {"last",
            json::Object{
                {"start_ns", static_cast<int64_t>(last[l].startNs)},

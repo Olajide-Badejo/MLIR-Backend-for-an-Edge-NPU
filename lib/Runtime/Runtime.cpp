@@ -892,6 +892,25 @@ llvm::Error Graph::buildCommandList() {
   return zeCheck("zeCommandListClose", api.zeCommandListClose(list_));
 }
 
+llvm::Error Graph::renewProfilingQuery() {
+  const auto *prof = session_.profilingTable();
+  if (!profilingQuery_ || !prof)
+    return runtimeError("no profiling query is attached to this graph");
+  if (auto err = zeCheck("zeCommandListDestroy",
+                         session_.ze().zeCommandListDestroy(list_)))
+    return err;
+  list_ = nullptr;
+  if (auto err = graphCall("pfnProfilingQueryDestroy",
+                           prof->pfnProfilingQueryDestroy(profilingQuery_)))
+    return err;
+  profilingQuery_ = nullptr;
+  if (auto err = graphCall(
+          "pfnProfilingQueryCreate",
+          prof->pfnProfilingQueryCreate(profilingPool_, 0, &profilingQuery_)))
+    return err;
+  return buildCommandList();
+}
+
 llvm::MutableArrayRef<uint8_t> Graph::buffer(size_t position) {
   return {static_cast<uint8_t *>(buffers_[position]),
           static_cast<size_t>(bufferSizes_[position])};
@@ -995,6 +1014,8 @@ llvm::Expected<std::vector<LayerProfile>> Graph::layerProfile() {
     default:
       p.status = std::to_string(static_cast<int>(l.status));
     }
+    p.statusRaw = static_cast<int>(l.status);
+    p.execType = l.sw_ns > 0 ? "Shave" : (l.dpu_ns > 0 ? "DPU" : "DMA");
     p.startNs = l.start_time_ns;
     p.durationNs = l.duration_ns;
     p.dpuNs = l.dpu_ns;

@@ -196,7 +196,16 @@ struct IterationTiming {
 struct LayerProfile {
   std::string name;
   std::string layerType;
-  std::string status; // NOT_RUN, OPTIMIZED_OUT, EXECUTED, or a number
+  /// The driver's ze_layer_status_t, named by the vendored header
+  /// (NOT_RUN = 1, OPTIMIZED_OUT = 2, EXECUTED = 3), and its raw value.
+  /// Driver 32.0.100.4841 reports 2 for layers that plainly ran, and
+  /// OpenVINO ignores the field, so it is recorded, never relied on.
+  std::string status;
+  int statusRaw = 0;
+  /// The execution unit by OpenVINO's rule (profiling.hpp in its NPU
+  /// plugin): "Shave" if any SHAVE time, else "DPU" if any DPU time, else
+  /// "DMA".
+  std::string execType;
   uint64_t startNs = 0;
   uint64_t durationNs = 0;
   uint64_t dpuNs = 0, swNs = 0, dmaNs = 0;
@@ -228,6 +237,10 @@ public:
 
   /// The layer level profile of the most recent execution.
   llvm::Expected<std::vector<LayerProfile>> layerProfile();
+
+  /// Replaces the profiling query with a fresh one from the pool and
+  /// rebuilds the command list around it.
+  llvm::Error renewProfilingQuery();
 
 private:
   Graph(Session &session) : session_(session) {}

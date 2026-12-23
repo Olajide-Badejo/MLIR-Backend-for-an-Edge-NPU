@@ -4472,3 +4472,28 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
   elsewhere skips, with the library quoted, only on that result. The same CI
   run verified offline compilation on windows-latest, which is now CI's
   offline proof (ADR 0016).
+
+### D-0076 npu-run's per layer profile repeated the first run's numbers on every later run
+
+- **Found:** 2026-12-23, P1, by checking that a distribution over 50
+  profiled runs had any spread at all.
+- **Reproduce:** at f5c46d5, compile the probe convolution with `PERF_COUNT=YES`, export the blob and
+  run `npu-run <blob> --input x=<x.npy> --iterations 50 --profile`. Every
+  layer's `duration_ns` has min equal to max (2656 and 5572 ns in one
+  process, 3020 and 5676 ns in another), while the timestamp device time of
+  the same runs spreads over tens of microseconds.
+- **What was wrong:** the runtime attached one profiling query to the
+  command list and read it after every run. The driver fills a query on the
+  first execution it is attached to and returns that same record on every
+  later read. Measured: with the query reused, 50 runs give one value per
+  layer; with a fresh query from the pool before each run, the same 30 runs
+  in one process give `x` 2552 to 3749 ns and `Convolution_4` 5520 to 6145
+  ns. OpenVINO 2026.5.1 shows the same thing from the outside: 30 `infer`
+  calls on one request return the identical profile (2 and 5 us real time)
+  every time. So the summary's spread was not measured, it was one sample
+  repeated.
+- **Resolved:** 2026-12-23. After each profiled run, outside the timed
+  region, npu-run destroys the query, takes a fresh one from the pool and
+  rebuilds the command list around it (`Graph::renewProfilingQuery`). The
+  profile cross-check (`scripts/profile_crosscheck.py`) creates a new
+  OpenVINO infer request per sample for the same reason.
