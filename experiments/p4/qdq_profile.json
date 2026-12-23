@@ -1,0 +1,256 @@
+{
+ "schema": "npu-qdq-profile/1",
+ "timestamp_utc": "2026-12-23T20:25:59+00:00",
+ "git_sha": "bceffe57053a204ccc19ef458eef85bf73ec025f",
+ "git_dirty": false,
+ "environment": {
+  "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+  "onnx_version": "1.24.0",
+  "python": "3.12.10",
+  "os": "Windows-11-10.0.26300-SP0",
+  "npu_device_present": true,
+  "compiler_type": "PLUGIN",
+  "compiler_version": 524293,
+  "driver_version": 1004841,
+  "device_architecture": "5010",
+  "full_device_name": "Intel(R) AI Boost",
+  "compile_cache": {
+   "cache_dir": "",
+   "npu_bypass_umd_caching": false
+  }
+ },
+ "samples": 10,
+ "notes": [
+  "exec_type names the NPU unit a layer ran on (DPU, SHAVE, DMA); it does not name the arithmetic. Whether the DPU computes int8 products is not observable from this profile and is not claimed (P7, TO VERIFY).",
+  "Layer names are the compiler's, after its own fusion; a QDQ member whose quantizers were folded into the convolution or matmul shows no separate FakeQuantize or weight Convert layer.",
+  "Times are medians over fresh infer requests, in whole microseconds as OpenVINO reports them; they are observations, not gated."
+ ],
+ "members": {
+  "mb_qdq_conv_per_tensor_i8": {
+   "qdq": {
+    "blob_bytes": 73857,
+    "blob_sha256": "73958c9c62c5f8d3ce2fe7f5104a4e375d09c8befd1fa54e2ab8d95437da0b71",
+    "ovir_ops": [
+     "ovir.Add",
+     "ovir.Constant",
+     "ovir.Convert",
+     "ovir.Convolution",
+     "ovir.FakeQuantize",
+     "ovir.Multiply"
+    ],
+    "layers": [
+     {
+      "name": "dequantize_x",
+      "type": "FakeQuantize",
+      "exec_type": "DPU",
+      "real_time_us_median": 12.0
+     },
+     {
+      "name": "conv",
+      "type": "Convolution",
+      "exec_type": "DPU",
+      "real_time_us_median": 21.0
+     }
+    ],
+    "units": [
+     "DPU"
+    ],
+    "total_us_median": 33.0
+   },
+   "float": {
+    "blob_bytes": 86145,
+    "blob_sha256": "b2e8d6463119072fe3152651229253b6f6efd325cc729e9b0c228dfb6d6c98a4",
+    "ovir_ops": [
+     "ovir.Add",
+     "ovir.Constant",
+     "ovir.Convert",
+     "ovir.Convolution"
+    ],
+    "layers": [
+     {
+      "name": "conv",
+      "type": "Convolution",
+      "exec_type": "DPU",
+      "real_time_us_median": 27.5
+     }
+    ],
+    "units": [
+     "DPU"
+    ],
+    "total_us_median": 27.5
+   }
+  },
+  "mb_qdq_matmul_per_tensor_i8": {
+   "qdq": {
+    "blob_bytes": 213121,
+    "blob_sha256": "b00ed47a010345911c19bad9500bc932b4f7a9575f00085dd888c455ddd1bcaf",
+    "ovir_ops": [
+     "ovir.Constant",
+     "ovir.Convert",
+     "ovir.FakeQuantize",
+     "ovir.MatMul",
+     "ovir.Multiply"
+    ],
+    "layers": [
+     {
+      "name": "dequantize_x",
+      "type": "FakeQuantize",
+      "exec_type": "DPU",
+      "real_time_us_median": 8.0
+     },
+     {
+      "name": "matmul",
+      "type": "MatMul",
+      "exec_type": "DPU",
+      "real_time_us_median": 38.0
+     }
+    ],
+    "units": [
+     "DPU"
+    ],
+    "total_us_median": 46.0
+   },
+   "float": {
+    "blob_bytes": 356481,
+    "blob_sha256": "ecc2f235c66a3cb3ce00bf6dda411b7e54824f733299c79c7dcb75e4e46346a1",
+    "ovir_ops": [
+     "ovir.Constant",
+     "ovir.Convert",
+     "ovir.MatMul"
+    ],
+    "layers": [
+     {
+      "name": "matmul",
+      "type": "MatMul",
+      "exec_type": "DPU",
+      "real_time_us_median": 38.0
+     },
+     {
+      "name": "input0/to_f16",
+      "type": "Convert",
+      "exec_type": "DMA",
+      "real_time_us_median": 5.0
+     }
+    ],
+    "units": [
+     "DMA",
+     "DPU"
+    ],
+    "total_us_median": 43.0
+   }
+  },
+  "mb_qdq_conv_per_channel_i8": {
+   "qdq": {
+    "blob_bytes": 73857,
+    "blob_sha256": "62fb48ddbcf6f9bd6087c36847e6b3f3c274367afdb1e82eb4908337bb6d5ac3",
+    "ovir_ops": [
+     "ovir.Add",
+     "ovir.Constant",
+     "ovir.Convert",
+     "ovir.Convolution",
+     "ovir.FakeQuantize",
+     "ovir.Multiply"
+    ],
+    "layers": [
+     {
+      "name": "dequantize_x",
+      "type": "FakeQuantize",
+      "exec_type": "DPU",
+      "real_time_us_median": 12.0
+     },
+     {
+      "name": "conv",
+      "type": "Convolution",
+      "exec_type": "DPU",
+      "real_time_us_median": 21.0
+     }
+    ],
+    "units": [
+     "DPU"
+    ],
+    "total_us_median": 33.0
+   },
+   "float": {
+    "blob_bytes": 86145,
+    "blob_sha256": "c5fe75b2f9febc0a8a2168f60dcd70c591e00e39f198d51dc927862b946d7506",
+    "ovir_ops": [
+     "ovir.Add",
+     "ovir.Constant",
+     "ovir.Convert",
+     "ovir.Convolution"
+    ],
+    "layers": [
+     {
+      "name": "conv",
+      "type": "Convolution",
+      "exec_type": "DPU",
+      "real_time_us_median": 27.0
+     }
+    ],
+    "units": [
+     "DPU"
+    ],
+    "total_us_median": 27.0
+   }
+  },
+  "mb_qdq_matmul_per_channel_i8": {
+   "qdq": {
+    "blob_bytes": 213121,
+    "blob_sha256": "2d0fbec4697a20cff39e83771b174957baade26e143e057e99c2f0315bcfd24d",
+    "ovir_ops": [
+     "ovir.Constant",
+     "ovir.Convert",
+     "ovir.FakeQuantize",
+     "ovir.MatMul",
+     "ovir.Multiply"
+    ],
+    "layers": [
+     {
+      "name": "dequantize_x",
+      "type": "FakeQuantize",
+      "exec_type": "DPU",
+      "real_time_us_median": 8.0
+     },
+     {
+      "name": "matmul",
+      "type": "MatMul",
+      "exec_type": "DPU",
+      "real_time_us_median": 38.0
+     }
+    ],
+    "units": [
+     "DPU"
+    ],
+    "total_us_median": 46.0
+   },
+   "float": {
+    "blob_bytes": 356481,
+    "blob_sha256": "d6dcff821a3f62bba2526017b8601d9469e41ce1c4814a0535fe6676a13c54bc",
+    "ovir_ops": [
+     "ovir.Constant",
+     "ovir.Convert",
+     "ovir.MatMul"
+    ],
+    "layers": [
+     {
+      "name": "matmul",
+      "type": "MatMul",
+      "exec_type": "DPU",
+      "real_time_us_median": 38.0
+     },
+     {
+      "name": "input0/to_f16",
+      "type": "Convert",
+      "exec_type": "DMA",
+      "real_time_us_median": 5.0
+     }
+    ],
+    "units": [
+     "DMA",
+     "DPU"
+    ],
+    "total_us_median": 43.0
+   }
+  }
+ }
+}
