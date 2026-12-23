@@ -6,14 +6,17 @@
 #
 #   lint            dash lint and its self test, reuse lint, ruff, black, mypy
 #   python          pytest on Windows and Linux, which includes compiling a
-#                   blob for NPU platform 5010 on a runner with no NPU: the
-#                   first real proof that offline compilation works
+#                   blob for NPU platform 5010 on a runner with no NPU; the
+#                   Windows job is the offline proof, because the Linux
+#                   OpenVINO wheel ships no NPU compiler (D-0075)
 #   build-and-test  configure against the prebuilt LLVM 23.1.8 release asset,
 #                   build, and run check-npu (lit plus the GoogleTest suite)
 #
 # A step that cannot do its job fails. Nothing here skips quietly: a missing
 # LLVM package is a red build-and-test, not a green one with nothing tested,
-# and the on-device pytest is the only skip, printed with its reason.
+# and the only skips are printed with their reason: the on-device pytest
+# everywhere, and the offline compile on Linux when the OpenVINO install has
+# no NPU compiler library. On Windows that same condition is a failure.
 
 name: ci
 
@@ -106,9 +109,12 @@ jobs:
           python -m pip install -r requirements-lock.txt
 
       # test_offline_compile_for_platform_5010 runs here on a machine with no
-      # NPU. If OpenVINO cannot compile for platform 5010 without the device,
-      # this step is red, which is the answer the spec asks P0 to find out.
-      # The on-device test is skipped and -ra prints why.
+      # NPU. On windows-latest any offline compile that does not pass is red;
+      # run 51205942782 proved it passes there (docs/adr/0016). On Linux the
+      # wheel has no libopenvino_intel_npu_compiler_loader.so, so the probe
+      # reports compiler-unavailable and the test skips, naming the missing
+      # library. A compiler that loads and then fails is red on both. The
+      # on-device test is skipped and -ra prints why.
       - name: pytest
         shell: bash
         run: python -m pytest
