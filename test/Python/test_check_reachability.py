@@ -228,9 +228,16 @@ def test_the_committed_tree_passes() -> None:
         [sys.executable, str(SCRIPT)], capture_output=True, text=True, check=False
     )
     assert result.returncode == 0, result.stdout
-    # At P2 nothing has evidence, so every op is held by exemptions alone, and
-    # every one of them must be gone by the P4 gate.
-    assert "layers with an evidence file: none." in result.stdout
+    # From P3 the import and model layers have evidence; the four P4 layers
+    # are held by exemptions alone, and every one must be gone by the P4 gate.
+    assert "layers with an evidence file: import, model." in result.stdout
+    p3 = subprocess.run(
+        [sys.executable, str(SCRIPT), "--due", "P3"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert p3.returncode == 0, p3.stdout
     due = subprocess.run(
         [sys.executable, str(SCRIPT), "--due", "P4"],
         capture_output=True,
