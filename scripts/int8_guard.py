@@ -6,6 +6,7 @@
 
     python scripts/int8_guard.py --work DIR [--members a,b] [--configs c,d]
         [--compiler-type PLUGIN|DRIVER] [--jobs N] [--out experiments/p7/guard]
+        [--stage all|differential]
 
 For each member and calibration configuration: build the quantized model
 with npu-compile's pipeline and the committed statistics file, compute the
@@ -14,6 +15,13 @@ on the NPU run the model on the guard's regular and stressed inputs, the
 weights only (doctored) model on the stressed inputs, and the profiling
 blob once per fresh request; and write one report per model,
 `<member>-<config>-<compiler>.json`, with every check (`npu_quant.guard`).
+
+`--stage differential` then adds checks 2 and 3 of guard schema 2 to an
+existing report: per activation quantizer, the model without it compiled
+and run on the stressed inputs, and the model with a planted quantizer on
+its output, which must look dropped. It recompiles the model and refuses
+if the blob is not the one the report names, and it sets the report's
+`passed` from the schema 2 gate.
 
 The report names the blob by sha256: the accuracy and latency scripts run
 an INT8 blob only if a report with that sha256 passed. Blobs are kept in
@@ -31,7 +39,7 @@ import os
 import subprocess
 import sys
 import time
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -41,13 +49,19 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO / "python")]
 
 from npu_compile.device import DeviceTimeout  # noqa: E402
-from npu_compile.pipeline import Quantization, build_ir, sha256_file  # noqa: E402
+from npu_compile.pipeline import (  # noqa: E402
+    Quantization,
+    build_ir,
+    lower,
+    serialize,
+    sha256_file,
+)
 from npu_frontend.mlir_reader import read_function  # noqa: E402
 from npu_frontend.verify import verify  # noqa: E402
 from npu_quant import device, feeds, guard, methods  # noqa: E402
 from npu_suite import manifest as suite  # noqa: E402
 
-SCHEMA = "npu-int8-guard/1"
+SCHEMA = "npu-int8-guard/2"
 TRAINED = ("resnet18", "mobilenet_v2", "mobilenet_v3_small", "efficientnet_b0")
 SYNTHETIC = (
     "lenet",
@@ -174,7 +188,8 @@ def guard_model(
             {k: (round(v, 6) if isinstance(v, float) else v) for k, v in r.items()}
             for r in block["rows"]
         ]
-    passed = bool(
+    # Evidence, not the gate (guard schema 2): see npu_quant.guard.
+    attribution_gate = bool(
         bound["passed"]
         and attribution["passed"]
         and doctored_failed
@@ -232,8 +247,96 @@ def guard_model(
         "doctored": {**doctored, "failed_as_required": bool(doctored_failed)},
         "profile": profile,
         "profile_layers": layers,
-        "passed": passed,
+        "attribution_and_doctored_passed": attribution_gate,
+        "gate": "pending: the differential stage sets passed",
+        "passed": False,
     }
+
+
+def stress_outputs(runner: device.Runner, stress: list[list[np.ndarray]]) -> np.ndarray:
+    return guard.flatten([runner.run(feed) for feed in stress])
+
+
+def differential_stage(
+    core: Any, member: str, config: str, compiler: str, work: Path, out: Path
+) -> dict[str, Any]:
+    """Checks 2 and 3 of guard schema 2, added to the report in `out`."""
+    path = out / f"{member}-{config}-{compiler}.json"
+    report: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    ir = build(member, config, work)
+    text = ir.npu.read_text(encoding="utf-8")
+    if sha256_file(ir.npu) != report["ir"]["npu_mlir_sha256"]:
+        raise guard.GuardError(f"{path.name}: the module is not the one checked")
+    refs = load_references(ir.npu.parent / "attribution.npz", sha256_file(ir.npu))
+    stress = feeds.stressed(regular_feeds(member), guard.STRESS_GAIN)
+    blob = device.compile_ir(core, ir.xml, compiler)
+    if blob.sha256 != report["blob"]["sha256"]:
+        raise guard.GuardError(
+            f"{path.name}: the blob compiled now is not the one checked"
+        )
+    base = stress_outputs(device.Runner(core, blob.data), stress)
+
+    folder = ir.npu.parent / "differential"
+    folder.mkdir(parents=True, exist_ok=True)
+    scale = float(np.max(np.abs(refs.reference))) / 64.0
+    planted_text = guard.plant(text, scale)
+    variants = [
+        (q.location, guard.remove_pair(text, q.location)) for q in refs.quantizers
+    ]
+    variants.append((guard.PLANTED, planted_text))
+
+    def lowered(item: tuple[int, tuple[str, str]]) -> Path:
+        index, (_, npu_text) = item
+        xml = folder / f"v{index}.xml"
+        serialize(lower(npu_text), xml, xml.with_suffix(".bin"))
+        return xml
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        xmls = list(pool.map(lowered, enumerate(variants)))
+    changes = []
+    for xml in xmls:
+        variant_blob = device.compile_ir(core, xml, compiler)
+        changes.append(
+            stress_outputs(device.Runner(core, variant_blob.data), stress) - base
+        )
+    references = [refs.directions[:, i] for i in range(len(refs.quantizers))]
+    differential = guard.differential_check(
+        [q.location for q in refs.quantizers], references, changes[:-1]
+    )
+    function = read_function(verify(text).generic)
+    planted_fn = read_function(verify(planted_text).generic)
+    planted_ref = guard.exact_outputs(planted_fn, stress) - guard.exact_outputs(
+        function, stress
+    )
+    planted = guard.planted_check(planted_ref, changes[-1])
+    planted["scale"] = scale
+    for row in differential["rows"]:
+        for k, v in row.items():
+            if isinstance(v, float):
+                row[k] = round(v, 6)
+    report["schema"] = SCHEMA
+    report["differential"] = differential
+    report["planted"] = planted
+    report["differential_at"] = {
+        "git_sha": git("rev-parse", "HEAD"),
+        "git_dirty": bool(git("status", "--porcelain", "--untracked-files=no")),
+        "timestamp_utc": datetime.datetime.now(datetime.UTC).isoformat(
+            timespec="seconds"
+        ),
+        "thresholds": {
+            "ratio": guard.DIFFERENTIAL_RATIO,
+            "cos": guard.DIFFERENTIAL_COS,
+        },
+    }
+    report["gate"] = "bound, differential, planted fails, profile (schema 2)"
+    report["passed"] = bool(
+        report["bound"]["passed"]
+        and differential["passed"]
+        and planted["failed_as_required"]
+        and report["profile"]["passed"]
+    )
+    path.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8", newline="\n")
+    return report
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -248,6 +351,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--out", type=Path, default=REPO / "experiments" / "p7" / "guard"
     )
+    parser.add_argument("--stage", choices=("all", "differential"), default="all")
     args = parser.parse_args(argv)
 
     import openvino as ov
@@ -259,6 +363,8 @@ def main(argv: list[str] | None = None) -> int:
     members = args.members.split(",")
     configs = args.configs.split(",")
     jobs = [(m, c, str(args.work)) for m in members for c in configs]
+    if args.stage == "differential":
+        return run_differential(core, jobs, args)
     os.environ.setdefault("OMP_NUM_THREADS", "2")
     start = time.perf_counter()
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
@@ -268,7 +374,6 @@ def main(argv: list[str] | None = None) -> int:
                 flush=True,
             )
     args.out.mkdir(parents=True, exist_ok=True)
-    status = EXIT_OK
     for member, config, _ in jobs:
         try:
             report = guard_model(core, member, config, args.compiler_type, args.work)
@@ -284,11 +389,38 @@ def main(argv: list[str] | None = None) -> int:
         )
         a, d = report["attribution"], report["doctored"]
         print(
-            f"{member} {config} {args.compiler_type}: passed {report['passed']}; bound "
+            f"{member} {config} {args.compiler_type}: attribution gate "
+            f"{report['attribution_and_doctored_passed']}; bound "
             f"{max(report['bound']['max_ratio_per_input']):.3g}; attribution max |c| "
             f"{a['max_abs_c']:.3f} max std {a['max_std']:.3f} ({a['quantizers']}); "
             f"doctored min c {d['min_c']:.3f}; profile "
             f"{report['profile']['present_on_dpu']}/{report['profile']['quantized_ops']}",
+            flush=True,
+        )
+    return run_differential(core, jobs, args)
+
+
+def run_differential(core: Any, jobs: list[tuple[str, str, str]], args: Any) -> int:
+    status = EXIT_OK
+    for member, config, _ in jobs:
+        start = time.perf_counter()
+        try:
+            report = differential_stage(
+                core, member, config, args.compiler_type, args.work, args.out
+            )
+        except DeviceTimeout as exc:
+            print(
+                f"the NPU did not answer: {exc}. Stopping; nothing is done to the device.",
+                file=sys.stderr,
+            )
+            return EXIT_TIMEOUT
+        d, p = report["differential"], report["planted"]
+        print(
+            f"{member} {config} {args.compiler_type}: passed {report['passed']}; "
+            f"differential ratio {d['min_ratio']} to {d['max_ratio']}, min cos "
+            f"{d['min_cos']}, dropped {d['dropped']}, inert {len(d['inert'])}; planted "
+            f"ratio {p['ratio']:.3g} (red {p['failed_as_required']}) "
+            f"({time.perf_counter() - start:.0f} s)",
             flush=True,
         )
         if not report["passed"]:

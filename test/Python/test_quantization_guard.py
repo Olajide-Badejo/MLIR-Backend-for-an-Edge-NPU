@@ -294,3 +294,99 @@ def test_the_bound_check_passes_the_exact_reference(quantized: Any) -> None:
         [r.value for r in refexec.execute(function, feed, samples=0)] for feed in feeds
     ]
     assert guard.bound_check(function, feeds, device)["passed"]
+
+
+# =============================================================================
+# Checks 2 and 3: the differential and the planted quantizer.
+# =============================================================================
+
+
+def test_the_differential_passes_quantizers_whose_removal_shows() -> None:
+    rng = np.random.default_rng(4)
+    refs = [rng.normal(size=50) for _ in range(3)]
+    device = [r * 0.95 + rng.normal(scale=0.05, size=50) for r in refs]
+    result = guard.differential_check(["a", "b", "c"], refs, device)
+    assert result["passed"] and result["dropped"] == []
+    assert 0.8 < result["min_ratio"] <= result["max_ratio"] < 1.1
+
+
+def test_the_differential_names_a_dropped_quantizer() -> None:
+    rng = np.random.default_rng(5)
+    refs = [rng.normal(size=50) for _ in range(3)]
+    device = [refs[0], np.zeros(50), refs[2]]  # b's removal changes nothing
+    result = guard.differential_check(["a", "b", "c"], refs, device)
+    assert not result["passed"] and result["dropped"] == ["b"]
+
+
+def test_the_differential_refuses_a_change_the_wrong_way() -> None:
+    rng = np.random.default_rng(6)
+    ref = rng.normal(size=50)
+    result = guard.differential_check(["a"], [ref], [-ref])
+    assert not result["passed"] and result["rows"][0]["cos"] < 0
+
+
+def test_an_inert_quantizer_is_listed_not_failed() -> None:
+    rng = np.random.default_rng(7)
+    live = rng.normal(size=20)
+    result = guard.differential_check(
+        ["dead", "live"], [np.zeros(20), live], [np.zeros(20), live]
+    )
+    assert result["passed"] and result["inert"] == ["dead"]
+    only_dead = guard.differential_check(["dead"], [np.zeros(20)], [np.zeros(20)])
+    assert not only_dead["passed"]  # nothing shown at all
+
+
+def test_the_planted_check_is_red_only_on_a_dropped_quantizer() -> None:
+    rng = np.random.default_rng(8)
+    ref = rng.normal(size=30)
+    assert guard.planted_check(ref, np.zeros(30))["failed_as_required"]
+    assert not guard.planted_check(ref, ref)["failed_as_required"]
+
+
+MODULE = """module {
+  func.func @main(%arg0: tensor<1x4xf32> loc("x")) -> tensor<1x4xf32> {
+    %0 = npu.quantize %arg0 {scales = array<f32: 0.1>, zero_points = array<i64: 0>} : tensor<1x4xf32> to tensor<1x4xi8> loc(#loc1)
+    %1 = npu.dequantize %0 {scales = array<f32: 0.1>, zero_points = array<i64: 0>} : tensor<1x4xi8> to tensor<1x4xf32> loc(#loc2)
+    %2 = npu.relu %1 : (tensor<1x4xf32>) -> tensor<1x4xf32> loc(#loc3)
+    return %2 : tensor<1x4xf32> loc(#loc4)
+  } loc(#loc)
+} loc(#loc)
+#loc = loc(unknown)
+#loc1 = loc("input0/quantize")
+#loc2 = loc("input0/dequantize")
+#loc3 = loc("r")
+#loc4 = loc("ret")
+"""
+
+
+def test_remove_pair_rewires_the_uses_to_the_quantize_input() -> None:
+    text = guard.remove_pair(MODULE, "input0/dequantize")
+    assert "npu.quantize" not in text and "npu.dequantize" not in text
+    assert "%2 = npu.relu %arg0 " in text
+    with pytest.raises(guard.GuardError, match="no quantizer"):
+        guard.remove_pair(MODULE, "other/dequantize")
+    with pytest.raises(guard.GuardError, match="not a dequantize"):
+        guard.remove_pair(MODULE, "input0/quantize")
+
+
+def test_plant_adds_a_pair_on_the_result() -> None:
+    text = guard.plant(MODULE, 0.25)
+    assert "%planted_q = npu.quantize %2 {scales = array<f32: 0.25>" in text
+    assert "return %planted_d : tensor<1x4xf32>" in text
+    assert text.count("npu.quantize") == 2
+
+
+def test_the_text_edits_parse(monkeypatch: pytest.MonkeyPatch) -> None:
+    from npu_frontend.mlir_reader import read_function
+    from npu_frontend.verify import verify
+
+    monkeypatch.setenv("NPU_OPT", str(find_tool("npu-opt")))
+    removed = read_function(
+        verify(guard.remove_pair(MODULE, "input0/dequantize")).generic
+    )
+    assert guard.activation_quantizers(removed) == []
+    planted = read_function(verify(guard.plant(MODULE, 0.5)).generic)
+    assert [q.location for q in guard.activation_quantizers(planted)] == [
+        "input0/dequantize",
+        "planted/dequantize",
+    ]

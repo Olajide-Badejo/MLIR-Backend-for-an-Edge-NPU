@@ -8,7 +8,8 @@ D-0080 is the Intel compiler silently dropping a per tensor FakeQuantize
 whose input and output ranges are equal, which is the form every activation
 quantizer of this project takes (ADR 0038). A dropped quantizer gives a
 model that is not INT8, and that may score better than the INT8 model
-would. So no INT8 model is reported until four checks pass on it:
+would. So no INT8 model is reported until these checks pass on it (guard
+schema 2; the gate is checks 1, 2, 3 and 5):
 
 1. **The bound check** (ADR 0037): on `regular` inputs, every output element
    of the device is within the INT8 aware tolerance of the reference
@@ -16,47 +17,54 @@ would. So no INT8 model is reported until four checks pass on it:
    network the discrete part of that bound grows layer by layer until it is
    larger than the outputs themselves, so the check is honest and weak, and
    a model with every activation quantizer removed passes it too. It is
-   kept, because a device that fails it is wrong, and it is not what makes
-   the guard able to fail.
+   kept, because a device that fails it is wrong.
 
-2. **The attribution check**, which is. On `stress` inputs (the regular
-   ones times `STRESS_GAIN`, so that every quantizer clamps), the reference
-   computes the quantized module's output `q`, and for each activation
-   quantizer `i` the output `q_i` of the same module with only that
-   quantizer removed; `u_i = q_i - q` is what dropping it would do to the
-   output. The device's deviation `r = npu - q` is regressed on all the
-   `u_i` at once (least squares), giving one coefficient `c_i` per
-   quantizer with its standard error from the residual. A device that
-   applied quantizer `i` has `c_i` near 0; one that dropped it has `c_i`
-   near 1. The check passes when every `|c_i| < ATTRIBUTION_THRESHOLD`
-   (0.5) and every standard error is below `OBSERVABLE_STD` (0.125, so that
-   0 and 1 are each four standard errors from the threshold). A quantizer
-   whose removal the outputs cannot show (`std >= OBSERVABLE_STD`) fails
-   the check: it cannot be shown applied.
+2. **The differential check**, the one that decides. On `stress` inputs
+   (the regular ones times `STRESS_GAIN`, so that every quantizer clamps),
+   for each activation quantizer `i` the module without that one quantizer
+   is compiled and run on the device too. If the compiler applied `i`,
+   removing it changes the device's output the way it changes the
+   reference's: `ratio_i = |npu - npu_i| / |q - q_i|` near 1 and the two
+   changes pointing the same way (`cos_i` near 1). If the compiler dropped
+   `i`, the two blobs compute the same thing and `ratio_i` is 0. The check
+   passes when every `ratio_i >= DIFFERENTIAL_RATIO` (0.5) and every
+   `cos_i >= DIFFERENTIAL_COS` (0.5). A quantizer whose removal leaves the
+   reference's output exactly unchanged (`|q - q_i| = 0`, a quantizer
+   behind a branch that is 0 on every input) is **inert**: applied or not,
+   the device computes the quantized model, and it is listed as such.
 
-3. **The doctored model fails.** The same model built with
-   `activations=false` (weights and biases quantized as before, every
-   activation quantizer gone), compiled and run on the device, must fail
-   check 2. This is the proof, on every model, that the guard can go red on
-   it. Its coefficients are near 1 when the quantizers' effects add up
-   linearly; where they do not (removing all of them is not the sum of
-   removing each), the fit leaves a large residual and the standard errors
-   grow, and the check fails on those instead. Either way the doctored
-   output's distance to the all removed reference is reported beside its
-   distance to the quantized one.
+3. **The planted quantizer fails check 2.** A quantize and dequantize pair
+   planted on the first output, feeding no int8 op, is the shape the
+   compiler drops (D-0080, ADR 0053's control). Compiled into the same
+   model, it must show `ratio < DIFFERENTIAL_RATIO`: the proof, on every
+   model and on the device, that check 2 goes red on a quantizer the
+   compiler drops.
 
-4. **The profile**: every op the pass quantized (by its ONNX node name) is a
+4. **The attribution check and the doctored model**, reported, not gated
+   on. The device's deviation `npu - q` is regressed on all the `u_i = q_i
+   - q` at once; a dropped quantizer has a coefficient near 1. The model
+   built with `activations=false` (every activation quantizer gone) is run
+   too and must fail it. P7 found this check unreliable for a quantizer
+   whose effect is small next to the device's f16 arithmetic: on
+   `resnet18` at `entropy-symmetric` it gave the classifier's input
+   quantizer a coefficient of 0.62, while removing that quantizer changes
+   the device's output by 0.95 of the reference's change (applied); and it
+   is singular when a quantizer is inert. It is kept as evidence.
+
+5. **The profile**: every op the pass quantized (by its ONNX node name) is a
    layer the device executed, on the DPU. The NPU's profile names each
    layer's type and unit and has no precision field (driver 32.0.100.4841,
    OpenVINO 2026.5.1), so whether the DPU multiplied int8 is not read from
    it; that the quantizers were applied is what checks 2 and 3 show.
 
-This module is the arithmetic; `scripts/int8_guard.py` compiles and runs.
+This module is the arithmetic and the text edits; `scripts/int8_guard.py`
+compiles and runs.
 """
 
 from __future__ import annotations
 
 import dataclasses
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any, Final
@@ -68,6 +76,8 @@ from npu_frontend.mlir_reader import Function, Operation
 STRESS_GAIN: Final[float] = 4.0
 ATTRIBUTION_THRESHOLD: Final[float] = 0.5
 OBSERVABLE_STD: Final[float] = 0.125
+DIFFERENTIAL_RATIO: Final[float] = 0.5
+DIFFERENTIAL_COS: Final[float] = 0.5
 #: The profile layer types an INT8 op of the pass may lower to.
 QUANTIZED_LAYER_TYPES: Final[frozenset[str]] = frozenset(
     {"Convolution", "GroupConvolution", "MatMul"}
@@ -332,3 +342,139 @@ def profile_check(
         "rows": rows,
         "passed": not missing and not off_dpu,
     }
+
+
+# =============================================================================
+# Check 2: the differential, and check 3: the planted quantizer.
+# =============================================================================
+
+
+_LOC = re.compile(r'^(#loc\d+) = loc\("([^"]+)"\)$', re.M)
+
+
+def _locations(text: str) -> dict[str, str]:
+    """The `#locN` alias of every named location of a printed module."""
+    return {name: alias for alias, name in _LOC.findall(text)}
+
+
+def remove_pair(text: str, location: str) -> str:
+    """The printed module `text` without the activation quantizer whose
+    dequantize is named `location` (`<producer>/dequantize`): the
+    dequantize's uses read the quantize's input. The text form of `without`,
+    for compiling."""
+    if not location.endswith("/dequantize"):
+        raise GuardError(f"{location} is not a dequantize")
+    aliases = _locations(text)
+    base = location.removesuffix("/dequantize")
+    try:
+        qloc, dloc = aliases[f"{base}/quantize"], aliases[location]
+    except KeyError as exc:
+        raise GuardError(f"no quantizer named {base} in the module") from exc
+    quantize = re.search(
+        rf"^[ \t]*(%\w+) = npu\.quantize (%\w+) .* loc\({qloc}\)$", text, re.M
+    )
+    if quantize is None:
+        raise GuardError(f"{base}/quantize is not an npu.quantize")
+    dequantize = re.search(
+        rf"^[ \t]*(%\w+) = npu\.dequantize {re.escape(quantize.group(1))} .* "
+        rf"loc\({dloc}\)$",
+        text,
+        re.M,
+    )
+    if dequantize is None:
+        raise GuardError(f"{location} does not dequantize {base}/quantize")
+    use = re.compile(re.escape(dequantize.group(1)) + r"\b")
+    removed = {quantize.group(0), dequantize.group(0)}
+    kept = [
+        use.sub(quantize.group(2), line)
+        for line in text.splitlines()
+        if line not in removed
+    ]
+    return "\n".join(kept) + "\n"
+
+
+PLANTED = "planted"
+
+
+def plant(text: str, scale: float) -> str:
+    """`text` with a quantize and dequantize pair (`ui8`, zero point 128,
+    `scale`) on the first value the function returns: a quantizer that
+    feeds no int8 op, the shape the compiler drops (D-0080)."""
+    ret = re.search(r"^([ \t]*)return (%\w+)(.*) : (tensor<[^>]+>)", text, re.M)
+    if ret is None or "xf32>" not in ret.group(4):
+        raise GuardError("the module's first result is not an f32 tensor")
+    indent, value, rest, ttype = ret.groups()
+    if rest.strip():
+        raise GuardError("planting needs a function with one result")
+    qtype = ttype.replace("xf32>", "xui8>")
+    attrs = f"{{scales = array<f32: {scale!r}>, zero_points = array<i64: 128>}}"
+    planted = (
+        f"{indent}%planted_q = npu.quantize {value} {attrs} : {ttype} to {qtype} "
+        f'loc("{PLANTED}/quantize")\n'
+        f"{indent}%planted_d = npu.dequantize %planted_q {attrs} : {qtype} to {ttype} "
+        f'loc("{PLANTED}/dequantize")\n'
+        f"{indent}return %planted_d{rest} : {ttype}"
+    )
+    return text.replace(ret.group(0), planted, 1)
+
+
+def _effect(reference: np.ndarray, device: np.ndarray) -> dict[str, Any]:
+    """How the device's change compares with the reference's."""
+    ref_norm = float(np.linalg.norm(reference))
+    dev_norm = float(np.linalg.norm(device))
+    if ref_norm == 0.0:
+        return {
+            "reference_effect": 0.0,
+            "device_effect": dev_norm,
+            "ratio": None,
+            "cos": None,
+            "inert": True,
+        }
+    cos = float(reference @ device) / (ref_norm * dev_norm) if dev_norm else 0.0
+    return {
+        "reference_effect": ref_norm,
+        "device_effect": dev_norm,
+        "ratio": dev_norm / ref_norm,
+        "cos": cos,
+        "inert": False,
+    }
+
+
+def differential_check(
+    locations: Sequence[str],
+    reference_changes: Sequence[np.ndarray],
+    device_changes: Sequence[np.ndarray],
+) -> dict[str, Any]:
+    """Check 2 (module docstring). `reference_changes[i]` is `q_i - q` and
+    `device_changes[i]` is `npu_i - npu`, flattened over the stress inputs."""
+    rows = []
+    for location, reference, device in zip(
+        locations, reference_changes, device_changes, strict=True
+    ):
+        row = {"quantizer": location, **_effect(reference, device)}
+        row["applied"] = row["inert"] or bool(
+            row["ratio"] >= DIFFERENTIAL_RATIO and row["cos"] >= DIFFERENTIAL_COS
+        )
+        rows.append(row)
+    live = [r for r in rows if not r["inert"]]
+    return {
+        "quantizers": len(rows),
+        "inert": [r["quantizer"] for r in rows if r["inert"]],
+        "min_ratio": min((r["ratio"] for r in live), default=None),
+        "max_ratio": max((r["ratio"] for r in live), default=None),
+        "min_cos": min((r["cos"] for r in live), default=None),
+        "dropped": [r["quantizer"] for r in rows if not r["applied"]],
+        "rows": rows,
+        "passed": bool(live) and all(r["applied"] for r in rows),
+    }
+
+
+def planted_check(
+    reference_change: np.ndarray, device_change: np.ndarray
+) -> dict[str, Any]:
+    """Check 3: the planted quantizer must look dropped to check 2."""
+    row = _effect(reference_change, device_change)
+    red = not row["inert"] and not (
+        row["ratio"] >= DIFFERENTIAL_RATIO and row["cos"] >= DIFFERENTIAL_COS
+    )
+    return {**row, "failed_as_required": bool(red)}
