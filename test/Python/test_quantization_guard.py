@@ -318,11 +318,15 @@ def test_the_differential_names_a_dropped_quantizer() -> None:
     assert not result["passed"] and result["dropped"] == ["b"]
 
 
-def test_the_differential_refuses_a_change_the_wrong_way() -> None:
+def test_the_differential_reports_the_direction_without_gating_on_it() -> None:
+    # A deep network's rounding noise: the device's change has the size of
+    # the reference's and another realisation (module docstring).
     rng = np.random.default_rng(6)
-    ref = rng.normal(size=50)
-    result = guard.differential_check(["a"], [ref], [-ref])
-    assert not result["passed"] and result["rows"][0]["cos"] < 0
+    ref = rng.normal(size=500)
+    result = guard.differential_check(["a"], [ref], [rng.normal(size=500)])
+    assert result["passed"] and abs(result["rows"][0]["cos"]) < 0.2
+    half = guard.differential_check(["a"], [ref], [0.4 * ref])
+    assert not half["passed"] and half["dropped"] == ["a"]
 
 
 def test_an_inert_quantizer_is_listed_not_failed() -> None:

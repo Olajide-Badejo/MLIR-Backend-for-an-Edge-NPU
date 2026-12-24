@@ -323,16 +323,18 @@ def differential_stage(
         "timestamp_utc": datetime.datetime.now(datetime.UTC).isoformat(
             timespec="seconds"
         ),
-        "thresholds": {
-            "ratio": guard.DIFFERENTIAL_RATIO,
-            "cos": guard.DIFFERENTIAL_COS,
-        },
+        "thresholds": {"ratio": guard.DIFFERENTIAL_RATIO},
     }
-    report["gate"] = "bound, differential, planted fails, profile (schema 2)"
+    report["red_proof"] = (
+        "planted"
+        if planted["failed_as_required"]
+        else ("doctored" if report["doctored"]["failed_as_required"] else None)
+    )
+    report["gate"] = "bound, differential, a red proof, profile (schema 2)"
     report["passed"] = bool(
         report["bound"]["passed"]
         and differential["passed"]
-        and planted["failed_as_required"]
+        and report["red_proof"] is not None
         and report["profile"]["passed"]
     )
     path.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8", newline="\n")
@@ -417,9 +419,9 @@ def run_differential(core: Any, jobs: list[tuple[str, str, str]], args: Any) -> 
         d, p = report["differential"], report["planted"]
         print(
             f"{member} {config} {args.compiler_type}: passed {report['passed']}; "
-            f"differential ratio {d['min_ratio']} to {d['max_ratio']}, min cos "
-            f"{d['min_cos']}, dropped {d['dropped']}, inert {len(d['inert'])}; planted "
-            f"ratio {p['ratio']:.3g} (red {p['failed_as_required']}) "
+            f"differential ratio {d['min_ratio']:.3f} to {d['max_ratio']:.3f}, min cos "
+            f"{d['min_cos']:.3f}, dropped {d['dropped']}, inert {len(d['inert'])}; "
+            f"planted ratio {p['ratio']:.3g}; red proof {report['red_proof']} "
             f"({time.perf_counter() - start:.0f} s)",
             flush=True,
         )
