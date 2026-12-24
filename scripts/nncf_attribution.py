@@ -11,15 +11,19 @@ the CPU, `scripts/crosscheck.py nncf-cpu` scores the same IR near FP32 on
 the selection split for the first two. This probe asks what the NPU does
 differently, with NNCF's IR left as NNCF wrote it apart from one change:
 
-1. **NNCF's IR, and NNCF's IR with every per channel activation
-   FakeQuantize made per tensor** (the channels' lowest input and output
-   limits and their highest, the same levels). NNCF gives the input of
-   every depthwise convolution a per channel activation quantizer; this
-   project's models have none, and pass. Each variant runs on the CPU
-   (f32) and on the NPU (PLUGIN, the project's pins) on the guard's four
-   regular images; the distance between the two is set against the effect
-   of bypassing every activation FakeQuantize on the CPU, as in
-   `scripts/nncf_ptq.py check`, and the top-1 classes are compared.
+1. **NNCF's IR, and two variants of it**, each changing one thing: every
+   per channel activation FakeQuantize made per tensor (the channels'
+   lowest input and output limits and their highest, the same levels);
+   and every weight FakeQuantize whose limits vary along more than the
+   output channel axis given one limit per output channel. NNCF gives the
+   input of every depthwise convolution a per channel activation
+   quantizer, and its reshaped weights limits per output channel and per
+   kernel column; this project's models have neither, and pass. Each
+   variant runs on the CPU (f32) and on the NPU (PLUGIN, the project's
+   pins) on the guard's four regular images; the distance between the two
+   is set against the effect of bypassing every activation FakeQuantize on
+   the CPU, as in `scripts/nncf_ptq.py check`, and the top-1 classes are
+   compared.
 2. **A minimal graph**: an input, a 1x1 convolution and a clamp (a
    ReLU6 whose channels have very different ranges), an activation
    FakeQuantize per channel, per tensor or none, then a 3x3 depthwise
@@ -82,6 +86,36 @@ def per_tensor(core: Any, xml: Path) -> tuple[Any, int]:
             value = data.min() if index in (1, 3) else data.max()
             constant = ops.constant(np.array(value, dtype=data.dtype).reshape([1] * 4))
             op.input(index).replace_source_output(constant.output(0))
+        changed += 1
+    model.validate_nodes_and_infer_types()
+    return model, changed
+
+
+def weights_per_channel(core: Any, xml: Path) -> tuple[Any, int]:
+    """NNCF's model with every weight FakeQuantize whose limits vary along
+    more than the output channel axis given one limit per output channel:
+    the lowest low and the highest high of the channel. NNCF 3.5.0 gives a
+    depthwise convolution's reshaped weights, `(G, 1, 1, kh, kw)`, limits
+    of shape `(G, 1, 1, 1, kw)`: per channel and per kernel column."""
+    import openvino.opset13 as ops
+
+    model = core.read_model(str(xml))
+    changed = 0
+    for op in model.get_ordered_ops():
+        if op.get_type_name() != "FakeQuantize" or not is_weight_quantizer(op):
+            continue
+        limits = [op.input_value(i).get_node() for i in range(1, 5)]
+        data = [limit.get_data() for limit in limits]
+        if all(np.prod(d.shape[1:]) == 1 for d in data):
+            continue
+        for index, values in enumerate(data, start=1):
+            axes = tuple(range(1, values.ndim))
+            reduced = (
+                values.min(axis=axes, keepdims=True)
+                if index in (1, 3)
+                else values.max(axis=axes, keepdims=True)
+            )
+            op.input(index).replace_source_output(ops.constant(reduced).output(0))
         changed += 1
     model.validate_nodes_and_infer_types()
     return model, changed
@@ -152,12 +186,15 @@ def member_probe(core: Any, member: str, nncf: Path, work: Path) -> dict[str, An
     original = core.read_model(str(xml))
     variants = {"as_nncf_built_it": (original, 0)}
     variants["per_channel_activations_made_per_tensor"] = per_tensor(core, xml)
+    variants["depthwise_weight_limits_per_output_channel"] = weights_per_channel(
+        core, xml
+    )
     for name, (ov_model, changed) in variants.items():
         on_cpu = cpu(core, ov_model, inputs)
         bypass = cpu(core, bypassed(core, ov_model), inputs)
         on_npu, blob = npu(core, ov_model, work / f"{member}-{name}.xml", inputs)
         out[name] = {
-            "per_channel_activation_fake_quantizes_changed": changed,
+            "fake_quantizes_changed": changed,
             "blob_sha256": blob,
             **compare(on_npu, on_cpu, bypass),
         }
@@ -188,6 +225,17 @@ def repro(core: Any, work: Path) -> dict[str, Any]:
     def constant(array: np.ndarray) -> Any:
         return ops.constant(np.asarray(array, np.float32))
 
+    def column_weights(w: np.ndarray) -> Any:
+        """Depthwise weights as NNCF 3.5.0 writes them: a 4D f16 constant,
+        Convert, Reshape to 5D, FakeQuantize with limits per output channel
+        and per kernel column, `(G, 1, 1, 1, kw)`."""
+        flat = w.reshape(w.shape[0], 1, w.shape[3], w.shape[4])
+        node: Any = ops.convert(ops.constant(flat.astype(np.float16)), "f32")
+        node = ops.reshape(node, ops.constant(np.array(w.shape)), False)
+        limit = np.abs(w).max(axis=(1, 2, 3), keepdims=True)
+        lo, hi = constant(-limit), constant(limit)
+        return ops.fake_quantize(node, lo, hi, lo, hi, 255)
+
     def weight_node(w: np.ndarray, quantized: bool) -> Any:
         if not quantized:
             return constant(w)
@@ -201,9 +249,11 @@ def repro(core: Any, work: Path) -> dict[str, Any]:
 
     results: dict[str, Any] = {}
     for activation in ("per_channel", "per_tensor", "none"):
-        for weights in ("int8", "f32"):
+        for weights in ("int8 per column", "int8", "f32"):
             for kind in ("depthwise", "dense"):
                 if activation == "none" and weights == "int8":
+                    continue
+                if weights == "int8 per column" and kind == "dense":
                     continue
                 x = ops.parameter(list(REPRO_SHAPE), np.float32, name="x")
                 stem = ops.convolution(
@@ -225,7 +275,11 @@ def repro(core: Any, work: Path) -> dict[str, Any]:
                 if kind == "depthwise":
                     y = ops.group_convolution(
                         node,
-                        weight_node(depthwise, quantized),
+                        (
+                            column_weights(depthwise)
+                            if weights == "int8 per column"
+                            else weight_node(depthwise, quantized)
+                        ),
                         [1, 1],
                         [1, 1],
                         [1, 1],
@@ -240,7 +294,7 @@ def repro(core: Any, work: Path) -> dict[str, Any]:
                         [1, 1],
                         [1, 1],
                     )
-                name = f"{activation}-{weights}-{kind}"
+                name = f"{activation}-{weights.replace(' ', '-')}-{kind}"
                 model = ov.Model([y], [x], f"repro_{name}")
                 on_cpu = cpu(core, model, inputs)
                 on_npu, blob = npu(core, model, work / f"repro-{name}.xml", inputs)
@@ -259,8 +313,10 @@ def repro(core: Any, work: Path) -> dict[str, Any]:
         "FakeQuantize (256 levels, [0, min(6, 3 spread)] per channel, or "
         "[0, the largest] per tensor, or none) -> 3x3 convolution, pads 1 "
         "(GroupConvolution of 16 groups, or dense) whose weights are f32, or "
-        "int8 as NNCF writes them (f16 Constant, Convert, Reshape, per output "
-        "channel FakeQuantize of 255 levels) -> output",
+        "int8 (f16 Constant, Convert, per output channel FakeQuantize of 255 "
+        "levels), or int8 as NNCF 3.5.0 writes a depthwise convolution's "
+        "(4D f16 Constant, Convert, Reshape to 5D, FakeQuantize with limits "
+        "of shape (G, 1, 1, 1, kw)) -> output",
         "inputs": f"standard normal, seeds {list(REPRO_SEEDS)}",
         "error": "RMS of NPU minus CPU over RMS of CPU, CPU f32",
         "cases": results,
