@@ -152,6 +152,20 @@ MANIFEST_KEYS: Final[tuple[str, ...]] = (
 #: existed have none.
 CONDITIONS: Final[tuple[str, ...]] = ("cold", "warm")
 
+#: The optional ``sweep_model`` field of a manifest: the cost model's
+#: generated single op model a cell measured (``npu_cost.sweep``, ADR 0045),
+#: named by its parameters and identified by its bytes' sha256, which must
+#: be the model hash the blob record names. Suite cells have none.
+SWEEP_MODEL_KEYS: Final[tuple[str, ...]] = (
+    "generator",
+    "generator_version",
+    "name",
+    "op",
+    "precision",
+    "params",
+    "model_sha256",
+)
+
 ENERGY_KEYS: Final[tuple[str, ...]] = (
     "npu_energy_mj_per_inference",
     "package_energy_mj_per_inference",
@@ -454,6 +468,29 @@ def _check_condition(manifest: dict[str, Any]) -> None:
         )
 
 
+def _check_sweep_model(result: dict[str, Any]) -> None:
+    """The optional ``sweep_model`` field: every key, parameters as a mapping
+    of names to integers, and the hash of the model the blob came from."""
+    manifest = result["manifest"]
+    if "sweep_model" not in manifest:
+        return
+    record = manifest["sweep_model"]
+    _require(record, SWEEP_MODEL_KEYS, "manifest.sweep_model")
+    params = record["params"]
+    if not isinstance(params, dict) or not all(
+        isinstance(k, str) and isinstance(v, int) for k, v in params.items()
+    ):
+        raise ResultSchemaError("manifest.sweep_model.params is not names to integers")
+    blob = manifest.get("blob")
+    if not isinstance(blob, dict) or blob.get("model_sha256") != record["model_sha256"]:
+        raise ResultSchemaError(
+            "manifest.sweep_model.model_sha256 is not the model the blob was "
+            "compiled from (manifest.blob.model_sha256)"
+        )
+    if result["cell"]["member"] != record["name"]:
+        raise ResultSchemaError("manifest.sweep_model.name differs from cell.member")
+
+
 def _require(block: Any, keys: Iterable[str], where: str) -> None:
     if not isinstance(block, dict):
         raise ResultSchemaError(f"{where} is not an object")
@@ -500,6 +537,7 @@ def validate_result(result: dict[str, Any]) -> None:
     _require(result["manifest"], MANIFEST_KEYS, "manifest")
     _check_nulls(result["manifest"], "manifest")
     _check_condition(result["manifest"])
+    _check_sweep_model(result)
     _require(result["energy"], ENERGY_KEYS, "energy")
     _check_nulls(result["energy"], "energy")
     metrics = result["metrics"]

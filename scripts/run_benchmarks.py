@@ -326,10 +326,38 @@ def tool_record(name: str, report: dict[str, Any] | None = None) -> dict[str, An
 # =============================================================================
 
 
+#: The order statistics npu-run writes for a layer's busy times.
+BUSY_SUMMARY_KEYS = ("n", "min", "p5", "p25", "median", "p75", "p95", "max", "mean")
+
+
+def busy_summary(summary: dict[str, Any] | None) -> dict[str, Any] | None:
+    """npu-run's summary of a layer's busy time, in microseconds.
+
+    npu-run writes the order statistics of ``dpu_ns``, ``sw_ns`` and
+    ``dma_ns`` over the profiled runs, not their samples, so this is its
+    summary scaled, without a bootstrap interval (ADR 0045)."""
+    if not summary:
+        return None
+    return {
+        key: summary[key] if key == "n" else summary[key] * 1e-3
+        for key in BUSY_SUMMARY_KEYS
+        if key in summary
+    }
+
+
 def profile_layers(report: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every profiled layer: its span (``duration_us``, the first task's
+    start to the last compute task's end) with every sample, and its busy
+    time on each engine (``dpu_us``, ``sw_us``, ``dma_us``, summed over its
+    tasks), from npu-run's report. The busy times joined at P6 (ADR 0045);
+    results from before then have the span only."""
+    raw = (report.get("profile") or {}).get("layers", [])
+    starts = [layer["last"]["start_ns"] for layer in raw if layer.get("last")]
+    first = min(starts) if starts else 0
     layers = []
-    for layer in (report.get("profile") or {}).get("layers", []):
+    for layer in raw:
         samples = layer.get("samples_duration_ns")
+        last = layer.get("last") or {}
         layers.append(
             {
                 "name": layer["name"],
@@ -339,6 +367,12 @@ def profile_layers(report: dict[str, Any]) -> list[dict[str, Any]]:
                     stats.summary(samples, scale=1e-3) if samples else None
                 ),
                 "samples_duration_ns": samples,
+                "dpu_us": busy_summary(layer.get("dpu_ns")),
+                "sw_us": busy_summary(layer.get("sw_ns")),
+                "dma_us": busy_summary(layer.get("dma_ns")),
+                "start_us_last_run": (
+                    (last["start_ns"] - first) * 1e-3 if "start_ns" in last else None
+                ),
             }
         )
     return layers
