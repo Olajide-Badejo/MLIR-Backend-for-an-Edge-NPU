@@ -4,8 +4,8 @@
 #
 # NPURegistration: the registry every tool and the unit tests share: the npu
 # and ovir dialects (MLIRNPU, MLIROVIR), the lowering between them
-# (NPUToOVIR) and the upstream dialects, extensions and passes. The three
-# MLIRRegisterAll* libraries are named here rather than through the
+# (NPUToOVIR), the quantization pass (NPUTransforms) and the upstream
+# dialects, extensions and passes. The three MLIRRegisterAll* libraries are named here rather than through the
 # MLIR_DIALECT_LIBS global property, because they carry the dialect,
 # conversion and extension libraries as their own PUBLIC link interface, which
 # is the exact set mlir-opt links.
@@ -21,6 +21,7 @@ add_mlir_library(NPURegistration
   MLIRNPU
   MLIROVIR
   NPUToOVIR
+  NPUTransforms
   MLIRRegisterAllDialects
   MLIRRegisterAllExtensions
   MLIRRegisterAllPasses
