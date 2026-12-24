@@ -58,7 +58,10 @@ from npu_bench import bands, results  # noqa: E402
 
 SCHEMA = "npu-regression-baseline/1"
 #: The variance studies the baseline is derived from, pooled per member.
-VARIANCE: tuple[Path, ...] = (REPO / "experiments" / "p5" / "variance-steady",)
+VARIANCE: tuple[Path, ...] = (
+    REPO / "experiments" / "p5" / "variance-steady",
+    REPO / "experiments" / "p5" / "band-robustness",
+)
 BASELINE = REPO / "experiments" / "baseline" / "baseline.json"
 
 EXIT_OK, EXIT_REGRESSION, EXIT_ENVIRONMENT, EXIT_TIMEOUT, EXIT_REBASELINE = (
