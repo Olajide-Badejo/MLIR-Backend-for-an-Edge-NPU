@@ -7366,4 +7366,11 @@ It does not follow lit's process chain, so the lit suite, which drives
 `npu-opt.exe`. A number that leaves out the compiler is not a floor for
 the compiler, so no C++ floor is set (ADR 0043).
 
-GATE_PARAGRAPH
+**The gate.** At 98191ad: `check-npu` 113 of 113 in both builds; pytest
+570 passed and 4 skipped, with the tools and the NPU; ruff, black, mypy,
+clang-format, reuse and the dash lint clean; reachability (also `--due P4`),
+dialect and OVIR coverage, the baseline's verify and the README check pass.
+Each new gate was shown to go red: an edited band, an edited README number,
+a coverage floor above the measurement, an injected hash change and an
+injected slowdown on the NPU, and a prediction committed after its
+measurement.
