@@ -133,10 +133,11 @@ def test_every_committed_accuracy_file_agrees_with_its_ranks() -> None:
 
 
 def test_every_committed_int8_accuracy_names_a_passing_guard_of_its_blob() -> None:
+    """This project's INT8 runs and NNCF's: each names a passing D-0080 guard
+    or NNCF report of the very blob it ran."""
     checked = 0
-    for path in sorted(
-        (REPO / "experiments" / "p7" / "accuracy").glob("*/*-int8-*.json")
-    ):
+    root = REPO / "experiments" / "p7" / "accuracy"
+    for path in sorted([*root.glob("*/*-int8-*.json"), *root.glob("*/*-nncf.json")]):
         document = json.loads(path.read_text(encoding="utf-8"))
         guard = document["manifest"]["guard"]
         report = json.loads((REPO / guard["report"]).read_text(encoding="utf-8"))

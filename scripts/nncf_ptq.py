@@ -34,7 +34,10 @@ project did not build (no reference interpreter runs OpenVINO IR):
    running the same model in f32 (`q`) and the same model with every
    activation FakeQuantize bypassed (`r`). It passes when
    `|npu - q| < 0.5 |q - r|`; the bypassed model compiled for the NPU must
-   fail it, which is the proof it can.
+   fail it, which is the proof it can. The same agreement must hold on the
+   regular inputs (D-0095): at the stress scale everything clamps, and
+   NNCF's `efficientnet_b0` agreed there while computing nothing like the
+   CPU on real images.
 """
 
 from __future__ import annotations
@@ -244,12 +247,12 @@ def check(args: argparse.Namespace) -> int:
         return 1
     nncf_record["transform"] = transform.source
 
-    def cpu_outputs(ov_model: Any) -> np.ndarray:
+    def cpu_outputs(ov_model: Any, inputs: list[Any]) -> np.ndarray:
         compiled = core.compile_model(
             ov_model, "CPU", {"INFERENCE_PRECISION_HINT": "f32"}
         )
         return np.concatenate(
-            [np.asarray(compiled(feed)[0], np.float64).ravel() for feed in stress]
+            [np.asarray(compiled(feed)[0], np.float64).ravel() for feed in inputs]
         )
 
     try:
@@ -258,10 +261,15 @@ def check(args: argparse.Namespace) -> int:
         npu = np.concatenate(
             [np.asarray(runner.run(f)[0], np.float64).ravel() for f in stress]
         )
+        npu_regular = np.concatenate(
+            [np.asarray(runner.run(f)[0], np.float64).ravel() for f in regular]
+        )
         del runner
-        q = cpu_outputs(core.read_model(str(args.xml)))
+        q = cpu_outputs(core.read_model(str(args.xml)), stress)
+        q_regular = cpu_outputs(core.read_model(str(args.xml)), regular)
         removed_model, removed_count = bypassed(core, args.xml)
-        r = cpu_outputs(removed_model)
+        r = cpu_outputs(removed_model, stress)
+        r_regular = cpu_outputs(removed_model, regular)
         doctored_xml = args.xml.parent / "bypassed.xml"
         ov.save_model(removed_model, str(doctored_xml), compress_to_fp16=False)
         doctored_blob = device.compile_ir(core, doctored_xml, args.compiler_type)
@@ -281,17 +289,32 @@ def check(args: argparse.Namespace) -> int:
         return 3
     effect = float(np.linalg.norm(q - r))
 
-    def agreement(output: np.ndarray) -> dict[str, Any]:
-        ratio = float(np.linalg.norm(output - q)) / effect if effect else float("inf")
+    def agreement(
+        output: np.ndarray, quantized: np.ndarray, bypass: np.ndarray
+    ) -> dict[str, Any]:
+        size = float(np.linalg.norm(quantized - bypass))
+        distance = float(np.linalg.norm(output - quantized))
+        ratio = distance / size if size else float("inf")
         return {
-            "distance_to_quantized": float(np.linalg.norm(output - q)),
-            "distance_to_bypassed": float(np.linalg.norm(output - r)),
+            "distance_to_quantized": distance,
+            "distance_to_bypassed": float(np.linalg.norm(output - bypass)),
+            "effect_of_bypassing_all": size,
             "ratio": ratio,
             "passed": ratio < AGREEMENT,
         }
 
-    applied = agreement(npu)
-    doctored_check = agreement(doctored)
+    applied = agreement(npu, q, r)
+    # The regular scale too (D-0095): a model can agree at the stress scale,
+    # where everything clamps, and be wrong on real images.
+    applied_regular = agreement(npu_regular, q_regular, r_regular)
+    classes = q_regular.size // len(regular)
+    applied_regular["top1_agrees_with_cpu"] = int(
+        np.sum(
+            np.argmax(npu_regular.reshape(len(regular), classes), axis=1)
+            == np.argmax(q_regular.reshape(len(regular), classes), axis=1)
+        )
+    )
+    doctored_check = agreement(doctored, q, r)
     profile = profile_rows(
         quantized_contractions(core.read_model(str(args.xml))), layers
     )
@@ -326,6 +349,7 @@ def check(args: argparse.Namespace) -> int:
         "cpu_reference": "OpenVINO CPU plugin, INFERENCE_PRECISION_HINT f32",
         "effect_of_bypassing_all": effect,
         "agreement": applied,
+        "agreement_regular": applied_regular,
         "doctored": {
             **doctored_check,
             "failed_as_required": not doctored_check["passed"],
@@ -333,7 +357,10 @@ def check(args: argparse.Namespace) -> int:
         "profile": profile,
         "profile_layers": layers,
         "passed": bool(
-            profile["passed"] and applied["passed"] and not doctored_check["passed"]
+            profile["passed"]
+            and applied["passed"]
+            and applied_regular["passed"]
+            and not doctored_check["passed"]
         ),
     }
     OUT.mkdir(parents=True, exist_ok=True)
@@ -343,7 +370,9 @@ def check(args: argparse.Namespace) -> int:
     )
     print(
         f"{member} nncf {args.compiler_type}: passed {report['passed']}; agreement "
-        f"{applied['ratio']:.3f}, doctored {doctored_check['ratio']:.3f}; profile "
+        f"{applied['ratio']:.3f}, regular {applied_regular['ratio']:.3f} (top-1 "
+        f"{applied_regular['top1_agrees_with_cpu']}/{len(regular)}), doctored "
+        f"{doctored_check['ratio']:.3f}; profile "
         f"{profile['present_on_dpu']}/{profile['quantized_ops']}"
     )
     return 0 if report["passed"] else 1

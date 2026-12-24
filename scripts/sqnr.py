@@ -217,9 +217,15 @@ def device_cmd(args: argparse.Namespace) -> int:
             name = f"int8-{config}" + ("" if compiler == "PLUGIN" else f"-{compiler}")
             variants.append((name, module(member, args.work, config)[0].xml, compiler))
             reports[name] = str(report.relative_to(REPO).as_posix())
+        skipped: dict[str, str] = {}
         if args.nncf is not None and member in TRAINED:
-            variants.append(("int8-nncf", args.nncf / member / "model.xml", "PLUGIN"))
-            reports["int8-nncf"] = f"experiments/p7/nncf/{member}-PLUGIN.json"
+            nncf_report = f"experiments/p7/nncf/{member}-PLUGIN.json"
+            if json.loads((REPO / nncf_report).read_text(encoding="utf-8"))["passed"]:
+                xml = args.nncf / member / "model.xml"
+                variants.append(("int8-nncf", xml, "PLUGIN"))
+                reports["int8-nncf"] = nncf_report
+            else:
+                skipped["int8-nncf"] = f"not measured: {nncf_report} did not pass"
         results: dict[str, Any] = {}
         for name, xml, ctype in variants:
             blob = device.compile_ir(core, xml, ctype)
@@ -252,6 +258,7 @@ def device_cmd(args: argparse.Namespace) -> int:
             "environment": device.environment(core, compiler),
             "reference": "the float module, reference interpreter, float64, exact",
             "variants": results,
+            "not_measured": skipped,
         }
         write(member, document)
         print(

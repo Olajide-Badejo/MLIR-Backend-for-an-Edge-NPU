@@ -16,7 +16,7 @@ Variants:
   config passed and names the same IR and the same blob sha256 (ADR 0050):
   no INT8 number exists for a model whose quantizers were not shown applied;
 * `nncf`: an NNCF quantized OpenVINO IR (`--xml`), refused unless its
-  report under `experiments/p7/nncf/` passed the profile check for the same
+  report under `experiments/p7/nncf/` passed (profile and agreement) for the same
   blob.
 
 Each run writes `experiments/p7/accuracy/<dataset>/<member>-<variant>.json`
@@ -176,8 +176,8 @@ def run_npu(
         if not report_path.is_file():
             raise Refused(f"no NNCF report {report_path.name}; run scripts/nncf_ptq.py")
         report = json.loads(report_path.read_text(encoding="utf-8"))
-        if not report["profile"]["passed"]:
-            raise Refused(f"{report_path.name}: the profile check did not pass")
+        if not report["passed"]:
+            raise Refused(f"{report_path.name}: the NNCF check did not pass")
         if sha256_file(xml) != report["ir"]["xml_sha256"]:
             raise Refused("the NNCF IR differs from the one its report checked")
         ir_xml = xml
