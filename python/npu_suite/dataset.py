@@ -319,11 +319,13 @@ def read_listing(path: Path) -> list[ListedFile]:
 def write_listing(
     path: Path, rows: Sequence[ListedFile], header: Sequence[str]
 ) -> None:
+    # The listing's own header, not this file's: REUSE-IgnoreStart
     lines = [
         "# SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>",
         "#",
         "# SPDX-License-Identifier: MIT",
         "#",
+        # REUSE-IgnoreEnd
         *(f"# {h}" if h else "#" for h in header),
         "#",
         "# path\tsha256\tImageNet-1K index",
