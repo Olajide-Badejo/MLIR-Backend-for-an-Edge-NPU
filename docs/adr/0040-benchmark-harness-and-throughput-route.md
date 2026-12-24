@@ -91,6 +91,14 @@ npu-run:
 - Every cell writes one result file through the schema (ADR 0039), named
   `<member>-O0-<precision>-<mode>.json`.
 - The run counts here are the variance study's outcome (ADR 0041).
+- Measured (`experiments/results/*-throughput.json`): with four requests
+  in flight, 27 of the 38 members complete more inferences per second than
+  one over their settled device time, by up to 37 percent
+  (`mb_qdq_matmul_per_tensor_i8`). So either executions overlap in part on
+  the device, or the timestamped interval of one execution includes work
+  that the next can overlap; which is not known from public information.
+  Neither number is wrong; they answer different questions, and the
+  README prints both.
 - `PERFORMANCE_HINT` stays `LATENCY` (ADR 0034): the throughput cells
   measure the latency blob with more requests in flight, not a blob
   compiled for throughput. A throughput hint gives another blob and would
