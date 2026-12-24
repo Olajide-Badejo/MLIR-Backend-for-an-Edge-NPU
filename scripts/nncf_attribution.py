@@ -1,0 +1,289 @@
+# SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+"""Who is wrong when NNCF's model fails on the NPU (P7-B, D-0089, D-0095).
+
+    python scripts/nncf_attribution.py --nncf <dir> --work <dir> [--members a,b]
+
+NNCF's models fail the comparator's check on the NPU for `mobilenet_v2`,
+`mobilenet_v3_small` and `efficientnet_b0`, and pass for `resnet18`. On
+the CPU, `scripts/crosscheck.py nncf-cpu` scores the same IR near FP32 on
+the selection split for the first two. This probe asks what the NPU does
+differently, with NNCF's IR left as NNCF wrote it apart from one change:
+
+1. **NNCF's IR, and NNCF's IR with every per channel activation
+   FakeQuantize made per tensor** (the channels' lowest input and output
+   limits and their highest, the same levels). NNCF gives the input of
+   every depthwise convolution a per channel activation quantizer; this
+   project's models have none, and pass. Each variant runs on the CPU
+   (f32) and on the NPU (PLUGIN, the project's pins) on the guard's four
+   regular images; the distance between the two is set against the effect
+   of bypassing every activation FakeQuantize on the CPU, as in
+   `scripts/nncf_ptq.py check`, and the top-1 classes are compared.
+2. **A minimal graph**: an input, a FakeQuantize, a 3x3 convolution with
+   f32 weights, its output. Six cases: a per channel, a per tensor or no
+   FakeQuantize, before a depthwise (GroupConvolution) or a dense
+   convolution. Each runs on the CPU and the NPU on four seeded inputs;
+   the NPU's error is the RMS of its difference to the CPU over the RMS of
+   the CPU's output.
+
+Writes `experiments/p7/nncf/attribution.json`. Every device wait has a
+timeout (`npu_quant.device`); the NPU is only compiled for and run.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import sys
+from pathlib import Path
+from typing import Any, Final
+
+import numpy as np
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(REPO / "python")]
+
+from npu_bench.results import git_state  # noqa: E402
+from npu_compile.device import DeviceTimeout  # noqa: E402
+from npu_compile.pipeline import sha256_file  # noqa: E402
+from npu_quant import device, feeds  # noqa: E402
+
+TRAINED: Final[tuple[str, ...]] = (
+    "resnet18",
+    "mobilenet_v2",
+    "mobilenet_v3_small",
+    "efficientnet_b0",
+)
+OUT: Final[Path] = REPO / "experiments" / "p7" / "nncf" / "attribution.json"
+REPRO_SEEDS: Final[tuple[int, ...]] = (11, 12, 13, 14)
+REPRO_SHAPE: Final[tuple[int, int, int, int]] = (1, 16, 28, 28)
+
+
+def source_type(node: Any) -> str:
+    while node.get_type_name() == "Convert":
+        node = node.input_value(0).get_node()
+    return str(node.get_type_name())
+
+
+def per_tensor(core: Any, xml: Path) -> tuple[Any, int]:
+    """NNCF's model with every per channel activation FakeQuantize per tensor."""
+    import openvino.opset13 as ops
+
+    model = core.read_model(str(xml))
+    changed = 0
+    for op in model.get_ordered_ops():
+        if op.get_type_name() != "FakeQuantize":
+            continue
+        if source_type(op.input_value(0).get_node()) == "Constant":
+            continue  # a weight quantizer
+        limits = [op.input_value(i).get_node() for i in range(1, 5)]
+        if all(np.size(limit.get_data()) == 1 for limit in limits):
+            continue
+        for index, limit in enumerate(limits, start=1):
+            data = limit.get_data()
+            value = data.min() if index in (1, 3) else data.max()
+            constant = ops.constant(np.array(value, dtype=data.dtype).reshape([1] * 4))
+            op.input(index).replace_source_output(constant.output(0))
+        changed += 1
+    model.validate_nodes_and_infer_types()
+    return model, changed
+
+
+def bypassed(core: Any, model: Any) -> Any:
+    clone = model.clone()
+    for op in clone.get_ordered_ops():
+        if op.get_type_name() != "FakeQuantize":
+            continue
+        if source_type(op.input_value(0).get_node()) == "Constant":
+            continue
+        op.output(0).replace(op.input_value(0))
+    clone.validate_nodes_and_infer_types()
+    return clone
+
+
+def cpu(core: Any, model: Any, inputs: list[list[np.ndarray]]) -> np.ndarray:
+    compiled = core.compile_model(model, "CPU", {"INFERENCE_PRECISION_HINT": "f32"})
+    return np.stack([np.asarray(compiled(f)[0], np.float64).ravel() for f in inputs])
+
+
+def npu(
+    core: Any, model: Any, path: Path, inputs: list[list[np.ndarray]]
+) -> tuple[np.ndarray, str]:
+    import openvino as ov
+
+    ov.save_model(model, str(path), compress_to_fp16=False)
+    blob = device.compile_ir(core, path, "PLUGIN")
+    runner = device.Runner(core, blob.data)
+    out = np.stack([np.asarray(runner.run(f)[0], np.float64).ravel() for f in inputs])
+    del runner
+    return out, blob.sha256
+
+
+def compare(
+    on_npu: np.ndarray, on_cpu: np.ndarray, bypass: np.ndarray | None = None
+) -> dict[str, Any]:
+    distance = float(np.linalg.norm(on_npu - on_cpu))
+    row: dict[str, Any] = {
+        "distance_npu_to_cpu": distance,
+        "relative_rms": distance / float(np.linalg.norm(on_cpu)),
+        "top1_agrees_with_cpu": int(
+            np.sum(np.argmax(on_npu, axis=1) == np.argmax(on_cpu, axis=1))
+        ),
+        "images": int(len(on_cpu)),
+    }
+    if bypass is not None:
+        effect = float(np.linalg.norm(on_cpu - bypass))
+        row["effect_of_bypassing_all_on_cpu"] = effect
+        row["ratio"] = distance / effect if effect else None
+    return row
+
+
+def member_probe(core: Any, member: str, nncf: Path, work: Path) -> dict[str, Any]:
+    from npu_suite import manifest as suite
+
+    xml = nncf / member / "model.xml"
+    report = json.loads(
+        (REPO / "experiments" / "p7" / "nncf" / f"{member}-PLUGIN.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    if sha256_file(xml) != report["ir"]["xml_sha256"]:
+        raise RuntimeError(f"{xml} is not the IR its NNCF report checked")
+    members = {m.name: m for m in suite.members(suite.load_manifest())}
+    model = suite.load_verified(members[member], suite.cache_root())
+    inputs = feeds.guard_feeds(member, model, True, suite.cache_root())
+    out: dict[str, Any] = {"xml_sha256": report["ir"]["xml_sha256"]}
+    original = core.read_model(str(xml))
+    variants = {"as_nncf_built_it": (original, 0)}
+    variants["per_channel_activations_made_per_tensor"] = per_tensor(core, xml)
+    for name, (ov_model, changed) in variants.items():
+        on_cpu = cpu(core, ov_model, inputs)
+        bypass = cpu(core, bypassed(core, ov_model), inputs)
+        on_npu, blob = npu(core, ov_model, work / f"{member}-{name}.xml", inputs)
+        out[name] = {
+            "per_channel_activation_fake_quantizes_changed": changed,
+            "blob_sha256": blob,
+            **compare(on_npu, on_cpu, bypass),
+        }
+        print(f"{member} {name}: {out[name]}", flush=True)
+    return out
+
+
+def repro(core: Any, work: Path) -> dict[str, Any]:
+    """The minimal graph of the module docstring, four cases."""
+    import openvino as ov
+    import openvino.opset13 as ops
+
+    rng = np.random.default_rng(20261224)
+    channels = REPRO_SHAPE[1]
+    # Channels of very different ranges, as after a BN folded stem.
+    spread = np.geomspace(0.05, 20.0, channels).astype(np.float32)
+    inputs = [
+        [
+            (
+                np.random.default_rng(seed).standard_normal(REPRO_SHAPE)
+                * spread[None, :, None, None]
+            ).astype(np.float32)
+        ]
+        for seed in REPRO_SEEDS
+    ]
+    low_c = (-3.0 * spread).reshape(1, channels, 1, 1)
+    high_c = (3.0 * spread).reshape(1, channels, 1, 1)
+    depthwise = rng.standard_normal((channels, 1, 1, 3, 3)).astype(np.float32)
+    dense = rng.standard_normal((channels, channels, 3, 3)).astype(np.float32) / 12.0
+    results: dict[str, Any] = {}
+
+    def limit(value: Any) -> Any:
+        array = np.asarray(value, np.float32)
+        shape = (1, channels, 1, 1) if array.size > 1 else (1, 1, 1, 1)
+        return ops.constant(array.reshape(shape))
+
+    for granularity in ("per_channel", "per_tensor", "none"):
+        for kind in ("depthwise", "dense"):
+            x = ops.parameter(list(REPRO_SHAPE), np.float32, name="x")
+            node: Any = x
+            if granularity != "none":
+                lo = low_c if granularity == "per_channel" else low_c.min()
+                hi = high_c if granularity == "per_channel" else high_c.max()
+                lo_c, hi_c = limit(lo), limit(hi)
+                node = ops.fake_quantize(node, lo_c, hi_c, lo_c, hi_c, 256)
+            if kind == "depthwise":
+                y = ops.group_convolution(
+                    node, ops.constant(depthwise), [1, 1], [1, 1], [1, 1], [1, 1]
+                )
+            else:
+                y = ops.convolution(
+                    node, ops.constant(dense), [1, 1], [1, 1], [1, 1], [1, 1]
+                )
+            model = ov.Model([y], [x], f"repro_{granularity}_{kind}")
+            on_cpu = cpu(core, model, inputs)
+            on_npu, blob = npu(
+                core, model, work / f"repro-{granularity}-{kind}.xml", inputs
+            )
+            row = compare(on_npu, on_cpu)
+            row.pop("top1_agrees_with_cpu")
+            row["blob_sha256"] = blob
+            results[f"{granularity} fake quantize, {kind} convolution"] = row
+            print(granularity, kind, row, flush=True)
+    return {
+        "graph": "input (1x16x28x28) -> FakeQuantize (256 levels, limits +-3 "
+        "channel spreads geomspaced 0.05 to 20, per channel or their extremes "
+        "per tensor, or none) -> 3x3 convolution, pads 1, f32 weights "
+        "(GroupConvolution 16 groups, or dense) -> output",
+        "inputs": f"standard normal times the channel spread, seeds {list(REPRO_SEEDS)}",
+        "error": "RMS of NPU minus CPU over RMS of CPU, CPU f32",
+        "cases": results,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    import openvino as ov
+
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--nncf", type=Path, required=True)
+    parser.add_argument("--work", type=Path, required=True)
+    parser.add_argument("--members", default=",".join(TRAINED))
+    args = parser.parse_args(argv)
+    core = ov.Core()
+    if "NPU" not in core.available_devices:
+        print(f"no NPU: OpenVINO sees {core.available_devices}", file=sys.stderr)
+        return 2
+    args.work.mkdir(parents=True, exist_ok=True)
+    sha, dirty = git_state()
+    document: dict[str, Any] = {
+        "schema": "npu-nncf-attribution/1",
+        "measured_at": {
+            "git_sha": sha,
+            "git_dirty": dirty,
+            "timestamp_utc": datetime.datetime.now(datetime.UTC).isoformat(
+                timespec="seconds"
+            ),
+        },
+        "environment": device.environment(core, "PLUGIN"),
+        "inputs": f"the guard's regular images, selection positions "
+        f"{list(feeds.GUARD_IMAGES)}",
+        "cpu": "OpenVINO CPU plugin, INFERENCE_PRECISION_HINT f32",
+        "members": {},
+    }
+    try:
+        for member in args.members.split(","):
+            document["members"][member] = member_probe(
+                core, member, args.nncf, args.work
+            )
+        document["repro"] = repro(core, args.work)
+    except DeviceTimeout as exc:
+        print(f"the NPU did not answer: {exc}. Stopping.", file=sys.stderr)
+        return 3
+    OUT.write_text(
+        json.dumps(document, indent=1, sort_keys=True) + "\n",
+        encoding="utf-8",
+        newline="\n",
+    )
+    print(f"wrote {OUT.relative_to(REPO).as_posix()}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
