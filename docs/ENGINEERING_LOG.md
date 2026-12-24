@@ -7326,9 +7326,11 @@ counts (ADR 0041). The rule was added after that check and is reported as
 such. The second full check passed 37 of 38: `mb_depthwise_c144_h56_s1_f32`
 was cleared by its confirmation session, and `conv_bn_relu_stack` stayed
 out, at 31.88 us against a band of 27.80 to 31.81 us and 35.57 us when
-confirmed, with the thermal zone at 43 and 39 degrees against about 33
-during the study. The band was not widened after the fact; whether bands
-from one evening hold on another day is an open question.
+confirmed. The laptop's ACPI thermal zone (the firmware's view, not an NPU
+die reading) read 38 to 43 degrees in the check and 39 in the confirming
+session, against 31 to 43, median 36, over the second study's sessions.
+The band was not widened after the fact; whether bands from one evening
+hold on another day is what the band robustness study below asks.
 
 **The profile mixed layers.** The first study's summary refused to pool
 `efficientnet_b0`'s layers because two sessions listed them in different
