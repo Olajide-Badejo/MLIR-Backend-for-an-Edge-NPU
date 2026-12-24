@@ -517,3 +517,58 @@ def test_the_calibration_is_reproduced_from_the_sweep() -> None:
     inferred = calibrate.infer_properties(layers, globs)
     for name, entry in inferred.items():
         assert table[name]["value"] == entry["value"], name
+
+
+# =============================================================================
+# The cross-check against Intel's VPUNN cost model (ADR 0047).
+# =============================================================================
+
+INTEL = P6 / "intel_crosscheck.json"
+
+
+def _intel_summary(layers: list[dict[str, Any]]) -> dict[str, Any]:
+    by_class: dict[str, dict[str, list[tuple[float, float]]]] = {}
+    for row in layers:
+        if "not_compared" in row:
+            continue
+        pairs = by_class.setdefault(row["class"], {"vpunn": [], "ours": []})
+        pairs["vpunn"].append((row["vpunn_us_1_tile"], row["measured_busy_us"]))
+        pairs["ours"].append((row["predicted_busy_us"], row["measured_busy_us"]))
+    return {
+        cls: {
+            "vpunn_1_tile": calibrate.error_summary(p["vpunn"]),
+            "this_model": calibrate.error_summary(p["ours"]),
+        }
+        for cls, p in sorted(by_class.items())
+    }
+
+
+def test_the_intel_crosscheck_is_recomputed_from_its_layers() -> None:
+    document = json.loads(INTEL.read_text(encoding="utf-8"))
+    manifest = document["manifest"]
+    assert manifest["git_dirty"] is False and len(manifest["vpunn_commit"]) == 40
+    assert manifest["vpunn_device"] == "NPU_5_0"
+    stored = {
+        cls: {k: v[k] for k in ("vpunn_1_tile", "this_model")}
+        for cls, v in document["by_class"].items()
+    }
+    assert _intel_summary(document["layers"]) == stored
+    # Every validated DPU layer is listed, compared or with its reason.
+    report = json.loads(VALIDATION.read_text(encoding="utf-8"))
+    dpu = sum(
+        1 for v in report["layers"].values() for r in v if r["type"].endswith("/DPU")
+    )
+    assert len(document["layers"]) == dpu
+    # This project's numbers in it are the validation's.
+    ours = {
+        (m, r["layer"]): r["predicted_busy_us"]
+        for m, v in report["layers"].items()
+        for r in v
+    }
+    for row in document["layers"]:
+        assert row["predicted_busy_us"] == ours[(row["member"], row["layer"])]
+    # And the check goes red when a layer's number moves.
+    moved = copy.deepcopy(document["layers"])
+    first = next(r for r in moved if "not_compared" not in r)
+    first["vpunn_us_1_tile"] *= 2.0
+    assert _intel_summary(moved) != stored
