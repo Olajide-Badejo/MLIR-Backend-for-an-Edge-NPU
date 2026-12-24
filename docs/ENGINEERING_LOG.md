@@ -7473,3 +7473,55 @@ low to high in us, and the half width in percent of the centre:
 | resnet18 | 383.5 to 497.7 | 354.3 to 471.0 | 13.0 to 14.1 | 388.4 to 707.5 | 375.5 to 663.3 | 29.1 to 27.7 |
 | resnet_block | 22.4 to 28.7 | 15.5 to 34.6 | 12.2 to 38.2 | 60.9 to 80.9 | 59.6 to 82.2 | 14.1 to 15.9 |
 | vit_tiny_patch16_224 | 838.6 to 1132.3 | 760.8 to 1158.2 | 14.9 to 20.7 | 864.6 to 1272.3 | 858.5 to 1274.4 | 19.1 to 19.5 |
+
+## 2026-12-24 Phase v3 P6: the cost model
+
+**What P6 built.** A layer inventory that maps the driver's profiled
+layers back to the IR (ADR 0045); a deterministic sweep of 152 single op
+models and its harness; an analytic model of each layer's busy time on its
+own engine, its DMA busy time, its wall time and a model's device time,
+with every constant labelled; the calibration on the sweep, the
+validation on the suite with its prediction committed first (ADR 0046);
+the cross-check against Intel's own cost model (ADR 0047).
+
+**The span was the wrong target.** P5 kept each layer's span, first task
+to last compute task. In a network the compiler starts a layer's DMA long
+before its compute, so the spans of `vit_tiny_patch16_224` add up to 18.6
+times its profiled device time. The harness now keeps each engine's busy
+time per layer, which is what the model predicts. The choice was made
+after reading four P5 profiles, before the model had a form.
+
+**The sweep.** Two sessions of 304 cells, 45 minutes of device time at
+8a088c8, agreeing to a median 2.3 percent between sessions. The fit, all
+in log space, settled a channel grain of 16, a smooth maximum of power
+1.5, a DPU effective parallelism of 1.9 for 3 tiles and a fixed cost of
+21.6 us per inference. Three properties came out of the data directly:
+INT8 is 1.51 times faster than FP16 on the DPU (not 2), spatial layers
+past the presumed 4.5 MB scratchpad move a byte 3.0 times more slowly, and
+a Multiply of two same shape activations runs on the SHAVE. Fitting found
+a bug of mine before it reached a commit: a weight dequantized from INT8
+was counted as an activation.
+
+**The validation missed where the sweep could not look.** With
+`p6-cost-model-error` committed at fd04fc3, two sessions over the 38
+members answered it: 11 of 17 points met. Single op members are predicted
+within 0.7 to 30.9 percent; MatMul, Add, MVN, Convert and Transpose layers
+inside networks within a median 17 to 26 percent. Convolutions inside
+networks were predicted at 2.6 times their measured busy time at the
+median, and the networks' device time at 1.8 to 5.3 times. After the validation, and without touching
+a constant: every sweep layer reads or writes a graph input or output in
+NCHW, so the rates it learned include that work, and a network's inner
+layers do not pay it; and the wall model adds layers the compiler
+overlaps. Fixing it needs chained sweep models and a validation set the
+model has not been seen against; that is a decision for the owner.
+
+**Intel's model.** VPUNN (Apache 2.0) supports NPU 5 and built in a few
+minutes with the Build Tools and no install. On the 333 DPU layers it can
+describe, it beats this model on convolutions (39.1 against 151.4 percent
+median error, VPUNN with one tile) and loses on MatMuls (102.0 against
+26.4); pooled over those layers, this model's median error is 32.4
+percent, VPUNN's 44.8 with one tile and 33.8 with three tiles times three.
+
+**Device time:** about 57 minutes of the 3 hour budget: the pilot, two
+sweep sessions, two validation sessions. The bands on another day (P6
+item 6) are left to P7: P6 ran entirely on 2026-12-24.

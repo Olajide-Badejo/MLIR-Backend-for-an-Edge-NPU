@@ -13,7 +13,7 @@ Nothing of v2's simulator is here; the numbers are the NPU's.
     python scripts/run_benchmarks.py latency --work DIR --out DIR
         [--runs N] [--warmup N] [--warmup-ms MS] [--profile-runs N] [--cooldown-s S]
         [--session LABEL] [--order-seed N] [--members a,b]
-        [--condition cold|warm --condition-detail TEXT]
+        [--condition cold|warm --condition-detail TEXT] [--prediction ID]
     python scripts/run_benchmarks.py throughput --work DIR --out DIR
         [--in-flight 1,2,4] [--window-s S] [--windows N] [--members a,b]
     python scripts/run_benchmarks.py compile --work DIR --out DIR
@@ -75,7 +75,7 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "python"))
 
-from npu_bench import environment, results, stats  # noqa: E402
+from npu_bench import environment, predictions, results, stats  # noqa: E402
 from npu_compile import pins  # noqa: E402
 from npu_compile.device import (  # noqa: E402
     NPU_RUN_SETUP_TIMEOUT_MS,
@@ -326,10 +326,38 @@ def tool_record(name: str, report: dict[str, Any] | None = None) -> dict[str, An
 # =============================================================================
 
 
+#: The order statistics npu-run writes for a layer's busy times.
+BUSY_SUMMARY_KEYS = ("n", "min", "p5", "p25", "median", "p75", "p95", "max", "mean")
+
+
+def busy_summary(summary: dict[str, Any] | None) -> dict[str, Any] | None:
+    """npu-run's summary of a layer's busy time, in microseconds.
+
+    npu-run writes the order statistics of ``dpu_ns``, ``sw_ns`` and
+    ``dma_ns`` over the profiled runs, not their samples, so this is its
+    summary scaled, without a bootstrap interval (ADR 0045)."""
+    if not summary:
+        return None
+    return {
+        key: summary[key] if key == "n" else summary[key] * 1e-3
+        for key in BUSY_SUMMARY_KEYS
+        if key in summary
+    }
+
+
 def profile_layers(report: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every profiled layer: its span (``duration_us``, the first task's
+    start to the last compute task's end) with every sample, and its busy
+    time on each engine (``dpu_us``, ``sw_us``, ``dma_us``, summed over its
+    tasks), from npu-run's report. The busy times joined at P6 (ADR 0045);
+    results from before then have the span only."""
+    raw = (report.get("profile") or {}).get("layers", [])
+    starts = [layer["last"]["start_ns"] for layer in raw if layer.get("last")]
+    first = min(starts) if starts else 0
     layers = []
-    for layer in (report.get("profile") or {}).get("layers", []):
+    for layer in raw:
         samples = layer.get("samples_duration_ns")
+        last = layer.get("last") or {}
         layers.append(
             {
                 "name": layer["name"],
@@ -339,6 +367,12 @@ def profile_layers(report: dict[str, Any]) -> list[dict[str, Any]]:
                     stats.summary(samples, scale=1e-3) if samples else None
                 ),
                 "samples_duration_ns": samples,
+                "dpu_us": busy_summary(layer.get("dpu_ns")),
+                "sw_us": busy_summary(layer.get("sw_ns")),
+                "dma_us": busy_summary(layer.get("dma_ns")),
+                "start_us_last_run": (
+                    (last["start_ns"] - first) * 1e-3 if "start_ns" in last else None
+                ),
             }
         )
     return layers
@@ -450,8 +484,21 @@ def latency_cell(
     }
 
 
+def prediction_pair(identifier: str | None) -> tuple[str | None, str | None]:
+    """The prediction a run answers and the commit that added it; refuses a
+    prediction that is not committed, so a measurement can never precede
+    the prediction it names (law 4, test_predictions.py)."""
+    if not identifier:
+        return None, None
+    landed = predictions.landing_sha(identifier)
+    if landed is None:
+        raise EnvironmentRefusal(f"the prediction {identifier} is not committed")
+    return identifier, landed
+
+
 def latency(args: argparse.Namespace) -> int:
     prepared = load_prepared(args.work, args.members)
+    prediction_id, prediction_sha = prediction_pair(args.prediction)
     require_ac(environment.snapshot(cpu_interval_s=0.2))
     core = openvino_core()
     npu = results.npu_environment(core)
@@ -473,6 +520,10 @@ def latency(args: argparse.Namespace) -> int:
                 cooldown_s=args.cooldown_s, session=args.session, position=position,
                 scratch=Path(temporary), condition=condition,
             )  # fmt: skip
+            cell["prediction_id"], cell["prediction_sha"] = (
+                prediction_id,
+                prediction_sha,
+            )
             results.write_result(cell, args.out)
             device = cell["metrics"]["device_us"]
             print(
@@ -789,6 +840,7 @@ def main(argv: list[str] | None = None) -> int:
         help="the laptop's condition before the session, recorded in every manifest",
     )
     p.add_argument("--condition-detail", help="what made the condition, recorded")
+    p.add_argument("--prediction", help="the committed prediction these cells answer")
     p = sub.add_parser("throughput", help="K requests in flight")
     common(p)
     p.add_argument("--in-flight", type=ints, default=[1, 2, 4])
