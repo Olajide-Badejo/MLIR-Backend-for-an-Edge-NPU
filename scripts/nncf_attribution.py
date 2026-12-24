@@ -137,12 +137,16 @@ def cpu(core: Any, model: Any, inputs: list[list[np.ndarray]]) -> np.ndarray:
 
 
 def npu(
-    core: Any, model: Any, path: Path, inputs: list[list[np.ndarray]]
+    core: Any,
+    model: Any,
+    path: Path,
+    inputs: list[list[np.ndarray]],
+    compiler_type: str = "PLUGIN",
 ) -> tuple[np.ndarray, str]:
     import openvino as ov
 
     ov.save_model(model, str(path), compress_to_fp16=False)
-    blob = device.compile_ir(core, path, "PLUGIN")
+    blob = device.compile_ir(core, path, compiler_type)
     runner = device.Runner(core, blob.data)
     out = np.stack([np.asarray(runner.run(f)[0], np.float64).ravel() for f in inputs])
     del runner
@@ -251,7 +255,7 @@ def repro(core: Any, work: Path) -> dict[str, Any]:
     for activation in ("per_channel", "per_tensor", "none"):
         for weights in ("int8 per column", "int8", "f32"):
             for kind in ("depthwise", "dense"):
-                if activation == "none" and weights == "int8":
+                if activation == "none" and weights == "int8" and kind == "dense":
                     continue
                 if weights == "int8 per column" and kind == "dense":
                     continue
@@ -301,6 +305,16 @@ def repro(core: Any, work: Path) -> dict[str, Any]:
                 row = compare(on_npu, on_cpu)
                 row.pop("top1_agrees_with_cpu")
                 row["blob_sha256"] = blob
+                if activation == "none" and kind == "depthwise" and weights != "f32":
+                    # The trigger with the other compiler type too.
+                    driver, driver_blob = npu(
+                        core, model, work / f"repro-{name}-d.xml", inputs, "DRIVER"
+                    )
+                    row["driver"] = {
+                        **compare(driver, on_cpu),
+                        "blob_sha256": driver_blob,
+                    }
+                    row["driver"].pop("top1_agrees_with_cpu")
                 label = (
                     f"{activation} activation FakeQuantize, {weights} weights, "
                     f"{kind} convolution"
