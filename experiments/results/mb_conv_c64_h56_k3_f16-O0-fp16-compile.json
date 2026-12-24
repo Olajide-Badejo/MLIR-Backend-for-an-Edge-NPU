@@ -1,0 +1,144 @@
+{
+ "cell": {
+  "group": "microbenchmarks",
+  "member": "mb_conv_c64_h56_k3_f16",
+  "mode": "compile",
+  "name": "mb_conv_c64_h56_k3_f16-O0-fp16-compile",
+  "opt_level": "O0",
+  "precision": "fp16"
+ },
+ "content_hash": "6699c4217a936ebb6a62e7964e9ed2ea244afec1efb717c075132b26a05625ba",
+ "energy": {
+  "npu_energy_mj_per_inference": null,
+  "npu_energy_mj_per_inference_null_reason": "no NPU power or energy source is exposed on Windows 11 Home without an install; the package's RAPL counters include the CPU cores, the graphics and the uncore, so an NPU share would be an estimate, and this project never estimates (ADR 0042, experiments/p5/energy_sources.json)",
+  "package_energy_mj_per_inference": null,
+  "package_energy_mj_per_inference_null_reason": "the package RAPL energy counter (Energy Meter, RAPL_Package0_PKG) is readable, but a per inference figure needs the idle package draw subtracted, and that draw moves by more than an inference's share on this machine (ADR 0042, experiments/p5/energy_sources.json); recorded as not trustworthy rather than estimated"
+ },
+ "kind": "compile",
+ "manifest": {
+  "blob": {
+   "bin_sha256": "b575f2ac257e0a586d335a5a2b6b0087b3e12cab9a8ef2520e10a0b69929e000",
+   "bytes": 118913,
+   "file": "mb_conv_c64_h56_k3_f16.blob",
+   "inputs": {
+    "input": {
+     "file": "input_0.npy",
+     "sha256": "24648df67597f7a199c37998a9b7a1314478673ec9a24ce1e8b6a7d8e33e054c"
+    }
+   },
+   "model_sha256": "2126a5760e34e6bc5fac2174d977d9dd32d4fc3a9cc3d2597efd3c3c33542594",
+   "sha256": "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+   "xml_sha256": "e637f020cd7fa08f18fbdc7e3d82299afa30ffe634779619313143984f93043c"
+  },
+  "compiler_type": "PLUGIN",
+  "compiler_version": 524293,
+  "cooldown_s": null,
+  "cooldown_s_null_reason": "no cooldown before this cell",
+  "cpu_load_at_start": {
+   "api": "GetSystemTimes",
+   "busy_fraction": 0.0451,
+   "interval_s": 1.0
+  },
+  "cpu_model": "Intel(R) Core(TM) Ultra 9 386H",
+  "device_architecture": "5010",
+  "device_name": "Intel(R) AI Boost",
+  "driver_version": 1004841,
+  "git_dirty": false,
+  "git_sha": "247f8f96c31409978ab65b9ceca485b5accc408d",
+  "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+  "os": "Windows-11-10.0.26300-SP0",
+  "pins": {
+   "compiler_type": "PLUGIN",
+   "inference_precision_hint": "f16",
+   "performance_hint": "LATENCY",
+   "platform": "5010"
+  },
+  "power_mode": {
+   "api": "powrprof PowerGetActiveScheme, PowerGetEffectiveOverlayScheme and PowerGetActualOverlayScheme (the overlay calls are exported but not documented by Microsoft)",
+   "overlay_actual": "Best performance",
+   "overlay_actual_guid": "ded574b5-45a0-4f42-8737-46345c09c238",
+   "overlay_effective": "Best power efficiency",
+   "overlay_effective_guid": "961cc777-2547-4f9d-8174-7d86181b8a7a",
+   "scheme": "Balanced",
+   "scheme_guid": "381b4222-f694-41f0-9685-ff5bb260df2e"
+  },
+  "power_source": {
+   "api": "GetSystemPowerStatus",
+   "battery_percent": 80,
+   "source": "ac"
+  },
+  "python": "3.12.10",
+  "run_order_position": 23,
+  "session": null,
+  "thermal_at_start": {
+   "source": "performance counter \\Thermal Zone Information(*)\\High Precision Temperature (tenths of a kelvin)",
+   "what": "ACPI thermal zones: the firmware's view, not a die sensor",
+   "zones_celsius": {
+    "\\_TZ.THRM": 41.05
+   }
+  },
+  "timestamp_utc": "2026-12-24T02:48:40+00:00",
+  "tools": {},
+  "vendor_profile": {
+   "meaning": "undocumented by ASUS; recorded raw. The values are compared between results, not interpreted",
+   "raw": {
+    "OPData.Mode": 2,
+    "ThrottleModeOnAC": 2,
+    "ThrottleModeOnDC": 1
+   },
+   "registry_key": "HKLM\\SOFTWARE\\ASUS\\Armoury Crate Service\\ThrottlePlugin\\ROG ATKStatus",
+   "vendor": "ASUS Armoury Crate"
+  }
+ },
+ "metrics": {
+  "blob_equals_pinned": true,
+  "cache_state": {
+   "cold_means": "the first compile in a fresh process, which includes loading the compiler library",
+   "compile_config": {
+    "INFERENCE_PRECISION_HINT": "f16",
+    "NPU_BYPASS_UMD_CACHING": "YES",
+    "NPU_COMPILER_TYPE": "PLUGIN",
+    "NPU_PLATFORM": "5010",
+    "PERFORMANCE_HINT": "LATENCY"
+   },
+   "driver_cache": "bypassed: NPU_BYPASS_UMD_CACHING=YES. The pinned PLUGIN compiler runs in process and does not use the driver's cache in any case (ADR 0034)",
+   "openvino_cache_dir": "",
+   "openvino_model_cache": "off: no CACHE_DIR is set, so OpenVINO caches no compiled model",
+   "warm_means": "a later compile of the same IR in the same process"
+  },
+  "cold_ms": {
+   "ci95_high": 130.9,
+   "ci95_low": 113.5,
+   "ci95_method": "percentile bootstrap of the median, 2000 resamples, seed 20261223",
+   "iqr": 3.799999999999997,
+   "max": 130.9,
+   "mean": 120.43999999999998,
+   "median": 120.4,
+   "min": 113.5,
+   "n": 5,
+   "p25": 116.8,
+   "p75": 120.6
+  },
+  "processes": 5,
+  "samples_cold_ms": [116.8, 120.6, 120.4, 113.5, 130.9],
+  "samples_warm_ms": [79.8, 76.4, 78.5, 78.4, 79.8, 75.5, 76.6, 76.1, 82.3, 77.0, 78.8, 80.6, 77.0, 77.1, 78.0, 86.2, 84.5, 84.2, 95.7, 80.7],
+  "warm_ms": {
+   "ci95_high": 80.65,
+   "ci95_low": 77.05,
+   "ci95_method": "percentile bootstrap of the median, 2000 resamples, seed 20261223",
+   "iqr": 4.099999999999994,
+   "max": 95.7,
+   "mean": 80.16,
+   "median": 78.65,
+   "min": 75.5,
+   "n": 20,
+   "p25": 77.0,
+   "p75": 81.1
+  },
+  "warm_per_process": 4
+ },
+ "prediction_id": null,
+ "prediction_sha": null,
+ "schema": "npu-result",
+ "schema_version": 1
+}
