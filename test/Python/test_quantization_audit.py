@@ -194,6 +194,39 @@ def test_a_zero_spike_drives_the_published_search_to_clip() -> None:
     assert project < 3.0
 
 
+def test_the_committed_entropy_thresholds_are_recomputed() -> None:
+    """No device and no dataset: the audit's thresholds for `mobilenet_v2`
+    from the committed calibration histograms, on the three ReLU6 outputs
+    the audit names and the classifier's input."""
+    target = REPO / "experiments" / "p7" / "audit" / "mobilenet_v2-entropy.json"
+    if not target.is_file():
+        pytest.skip("no entropy audit committed yet")
+    committed = json.loads(target.read_text(encoding="utf-8"))
+    calibration = REPO / "experiments" / "p7" / "calibration" / "mobilenet_v2.json"
+    values = {
+        v["key"]: v
+        for v in json.loads(calibration.read_text(encoding="utf-8"))["values"]
+    }
+    rows = {r["key"]: r for r in committed["thresholds"]}
+    for key in ("op:52", "op:64", "op:72", "op:202"):
+        value, row = values[key], rows[key]
+        counts = np.asarray(value["absolute_histogram"], dtype=np.int64)
+        top = max(abs(value["min"]), abs(value["max"]))
+        width = top / len(counts)
+        levels = methods.symmetric_levels(value["min"] >= 0.0)
+        assert row["project"] == value["parameters"]["entropy-symmetric"]["range"][1]
+        assert row["trt_128_levels"] == pytest.approx(
+            audit.trt_entropy(counts, 128) * width
+        )
+        assert row["nvidia_pytorch_quantization"] == pytest.approx(
+            audit.nvidia_entropy(counts, value["min"] >= 0.0) * width
+        )
+        histogram = methods.Histogram(0.0, top, counts)
+        assert methods.entropy_symmetric(histogram, levels) == pytest.approx(
+            row["project"], rel=1e-6
+        )
+
+
 def test_kl_and_smooth() -> None:
     assert audit.kl(np.array([1.0, 1.0]), np.array([2.0, 2.0])) == 0.0
     assert audit.kl(np.array([1.0, 1.0]), np.array([1.0, 0.0])) == float("inf")
