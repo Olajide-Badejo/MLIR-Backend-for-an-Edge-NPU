@@ -7646,8 +7646,9 @@ reproduces them.
 - `CalibMaxIntermediateOutputs` throws away the MinMax calibrator's data,
   so the calibration ended with "No data is collected".
 - `quantize_static` passes neither `num_bins` nor `num_quantized_bins` to
-  the entropy calibrator. Its defaults, 128 and 128, leave a single window,
-  so "entropy" at the defaults is min-max.
+  the entropy calibrator. Its defaults, 128 and 128, start with a single
+  window and gain one only when a later chunk widens the range, so
+  "entropy" at the defaults hardly searches.
 
 The script drives the calibrator itself, 50 images at a time, writes
 onnxruntime's own calibration cache, and runs entropy a second time at
@@ -7674,9 +7675,10 @@ interpreter, activations apart from weights.
 - The two layers above 100 dB have inputs that are 0 on every SQNR image.
   Their output is their bias, and the SQNR is the i32 bias rounding.
 
-**Entropy.** TensorRT's search as published clips the ReLU6 outputs harder
-than this project does: 0.747 of 6.0 against 1.49. The cause is the zero
-spike, 55 to 64 percent of the values in bin 0. The search cannot widen
+**Entropy.** TensorRT's search as published clips most of the ReLU6
+outputs harder than this project does, for example 0.747 of 6.0 against
+1.49. The cause is the zero spike: in the 13 ReLU6 outputs clipped below
+1.5, bin 0 holds 55 to 78 percent of the values. The search cannot widen
 past twice the levels without spreading that bin over two bins of `Q`.
 NVIDIA's pytorch-quantization fixes it with `bins[0] = bins[1]`.
 onnxruntime's entropy at 2048 bins collapses `mobilenet_v2` to 0 of 500.
@@ -7700,7 +7702,7 @@ So D-0089 is Intel's compiler, not NNCF. NNCF's models are right on the
 CPU, except that `efficientnet_b0` loses 15.0 points there, and that loss
 is NNCF's own.
 
-**Two defects of mine in the audit tool, both caught before any result
+**Two defects in the audit tool, both caught before any committed result
 used them.**
 - The culprit record found a quantized op's float counterpart by name
   alone. It took a Gemm's bias add for the matmul and crashed (D-0097).
