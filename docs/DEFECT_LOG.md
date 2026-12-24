@@ -65,6 +65,16 @@ output ranges match, and PLUGIN also drops one that feeds an int8
 convolution. It is openvinotoolkit/openvino issue #40750, which predates the
 finding. No suite member is affected; the entry has the reproducer.
 
+**D-0093 is upstream and open, and is related to D-0080.** The
+P7 guard found the compiler dropping activation quantizers inside this
+project's own INT8 models: `efficientnet_b0` (PLUGIN and DRIVER) and
+`mobilenet_v3_small` (both compiler types). Whether a pair is dropped
+depends on its calibrated scale. Each configuration that drops one is
+excluded, and ADR 0054 measures those two members with DRIVER.
+**D-0088** (FakeConvert to FP8 dropped) and **D-0089** (NNCF's
+`mobilenet_v2`, `mobilenet_v3_small` and `efficientnet_b0` wrong on the
+NPU) are upstream and open too.
+
 ## Resolved
 
 ### D-0001 lit exits nonzero on a genuinely empty test suite
@@ -4750,3 +4760,175 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
   that reads back no layers gives no profile sample and is listed in
   `profile.runs_without_layers`; the alignment is taken out of its
   `Expected` at once.
+
+### D-0088 the NPU compiler drops a FakeConvert to FP8 without a word
+
+- **Found:** 2026-12-24, P7, by `scripts/fp8_probe.py` (ADR 0053).
+- **Reproduce:** at the commit of `experiments/p7/fp8_probe.json`,
+  `python scripts/fp8_probe.py`: a FakeConvert (opset 13) to `f8e4m3` or
+  `f8e5m2` before a 3x3 convolution compiles with `NPU_COMPILER_TYPE`
+  PLUGIN and DRIVER, and the NPU's output is the graph without it within
+  f16 error (RMS 0.0012 to the float graph, 0.110 and 0.221 to the FP8
+  graph on the CPU).
+- **What is wrong:** upstream, not this project's code. The compiler
+  removes the op instead of applying it or refusing the graph.
+- **Status:** open, upstream (driver 32.0.100.4841, OpenVINO 2026.5.1).
+  Nothing in this project emits FakeConvert.
+
+### D-0089 NNCF's mobilenet_v2, mobilenet_v3_small and efficientnet_b0 compute wrong outputs on the NPU
+
+- **Found:** 2026-12-24, P7, by `scripts/nncf_ptq.py check`.
+- **Reproduce:** at e9bb5c3, quantize `mobilenet_v2`'s ONNX file with NNCF
+  3.5.0 `nncf.quantize` at its defaults. Use OpenVINO's import of the file
+  and the 300 Imagenette calibration images. Then run `scripts/nncf_ptq.py
+  check --member mobilenet_v2`, which compiles with PLUGIN, the project's
+  pin. On the guard's stress inputs, the NPU's output is 54.5 away from
+  OpenVINO's CPU plugin running the same IR in f32. It is 52.5 away from
+  the CPU's output with every activation FakeQuantize bypassed, and those
+  two CPU outputs are 27.5 apart (`experiments/p7/nncf/mobilenet_v2-PLUGIN.json`).
+  So the NPU agrees with neither. `mobilenet_v3_small` fails the same way:
+  263.9 from the quantized output and 214.3 from the bypassed one, which
+  are 198.2 apart. NNCF's `efficientnet_b0` agrees at the stress scale
+  (ratio 0.011) but not at the regular scale (4.06, no top-1 class matching
+  the CPU on the four images), and it scores chance on ImageNetV2 (D-0095).
+  NNCF's `resnet18` agrees at both scales (0.024 and 0.52). The current
+  reports are under `experiments/p7/nncf/`, rerun at 67df92a. Probes in
+  scratch, which are not committed, found the same disagreement for
+  `mobilenet_v2` with DRIVER and with OpenVINO's default compile
+  settings.
+- **What is wrong:** upstream, not located. It is either the Intel
+  compiler's lowering of these two NNCF graphs or the device. This
+  project's own INT8 builds of the same models pass the bound and
+  differential checks of the guard.
+- **Status:** open, upstream. The three NNCF models fail the comparator's
+  check, and none of their accuracy or latency is reported.
+
+### D-0090 calibration refused a tensor that is 0 on every image
+
+- **Found:** 2026-12-24, P7, calibrating `mobilenet_v3_small`.
+- **Reproduce:** at 700c04e, `scripts/calibrate.py --members
+  mobilenet_v3_small` stops with `CalibrationError: no candidate range for
+  the asymmetric MSE search`.
+- **What was wrong:** a squeeze and excitation ReLU (`op:12`) is 0 on all
+  300 calibration images; with `min == max` the asymmetric MSE grid had no
+  range with `hi > lo`.
+- **Resolved:** 2026-12-24, 5135012. Every method gives a constant tensor
+  its single point, which `MIN_RANGE` widens; a test covers all eight
+  configurations.
+
+### D-0091 the guard's attribution fit called an applied quantizer dropped
+
+- **Found:** 2026-12-24, P7, on `resnet18` at `entropy-symmetric`.
+- **Reproduce:** the guard of f590303 (schema 1) failed the model with the
+  classifier input quantizer's coefficient at 0.62 (standard error 0.027);
+  compiling the model without that quantizer changes the device's output by
+  0.95 of the reference's change, so it was applied. The same fit is
+  singular on `mobilenet_v3_small`, which has four inert quantizers, and
+  failed all eight of its configurations.
+- **What was wrong:** the least squares fit treats the device's f16
+  deviation as noise independent of the quantizers' effects; it is not,
+  and a quantizer with a small effect absorbs it.
+- **Resolved:** 2026-12-24, b069725 and 5a3fbbd: the gate is the device
+  differential per quantizer, proven red per model by a planted quantizer
+  the compiler drops (or the doctored model where the compiler keeps the
+  planted one); attribution stays in the report as evidence (ADR 0050).
+
+### D-0092 a listing header's SPDX strings made reuse lint fail
+
+- **Found:** 2026-12-24, P7, running `reuse lint` before a commit.
+- **Reproduce:** at 593f9bb, `reuse lint` reports an invalid SPDX license
+  expression `MIT",` in `python/npu_suite/dataset.py`.
+- **What was wrong:** `write_listing` holds the listing's own SPDX header
+  as Python strings, which reuse parses as this file's.
+- **Resolved:** 2026-12-24, cd92795: the lines sit between
+  `REUSE-IgnoreStart` and `REUSE-IgnoreEnd`.
+
+### D-0093 the NPU compiler drops activation quantizers of this project's own INT8 models
+
+- **Found:** 2026-12-24, P7, by the D-0080 guard's device differential
+  (schema 2, `scripts/int8_guard.py`, ADR 0050).
+- **Reproduce:** at e9bb5c3, using the calibration files of 5135012, run
+  `python scripts/int8_guard.py --work <dir> --members efficientnet_b0
+  [--compiler-type DRIVER]`. Then read `differential.rows` of the failing
+  reports in `experiments/p7/guard/`. In each of the following, removing
+  the named pair changes the reference's output and leaves the device's
+  unchanged (device effect exactly 0), so the compiled blob already lacked
+  that pair:
+  - PLUGIN drops `efficientnet_b0`'s `node_mean_11` (the input of a squeeze
+    and excitation block's first 1x1 convolution) at `minmax-symmetric`,
+    `minmax-asymmetric` and `percentile-symmetric`.
+  - At `percentile-asymmetric`, PLUGIN gives `node_mean_11` a ratio of
+    0.44, with a direction unrelated to the quantizer's.
+  - DRIVER drops `node_mean_11` at `entropy-asymmetric` and `node_mean_1`
+    at `mse-asymmetric`.
+  - Both compiler types drop `mobilenet_v3_small`'s `node_relu_6` at
+    `minmax-symmetric`. The effect there is 10.3 at the regular input
+    scale and none at the stress scale.
+
+  Every other configuration of these two members passes, as do all
+  configurations of the other nine CNNs.
+- **What is wrong:** upstream, not this project's code. Intel's NPU
+  compiler removes a FakeQuantize that the IR asks for and that a
+  quantized convolution consumes. Whether it does depends on the scale
+  that the calibration gives the pair, and the two compiler types differ.
+  The IR is the same for both.
+- **Status:** open, upstream (driver 32.0.100.4841, OpenVINO 2026.5.1,
+  compiler versions 524293 for PLUGIN and 524290 for DRIVER). It is
+  related to D-0080 (openvinotoolkit/openvino #40750). The guard excludes
+  every configuration that drops a pair. ADR 0054 moves both members to
+  DRIVER, which the brief prescribes. For `efficientnet_b0`, 6 of 8
+  configurations pass with DRIVER against 4 with PLUGIN. For
+  `mobilenet_v3_small` it is 7 of 8 with either compiler.
+
+### D-0094 the calibration tensor cache was keyed by the transform's name
+
+- **Found:** 2026-12-24, P7, reading `experiments/p7/nncf/resnet18-PLUGIN.json`.
+- **Reproduce:** at 5db9fa3, `scripts/nncf_ptq.py tensors --member
+  resnet18` after the same for `mobilenet_v3_small`: the cache file is named
+  by the transform's parameters, which the two models share, but its key
+  held the transform's name, so the second call recomputed the file and
+  the NNCF report of the first recorded the other model's transform.
+- **What was wrong:** the tensors were the same, the parameters being
+  equal; the record was wrong, and two processes evaluating such models at
+  once could have rewritten the file under each other. Checked after the
+  fix: `resnet18`'s and `mobilenet_v3_small`'s FP32 ImageNetV2 runs,
+  repeated from freshly computed tensors in a clean worktree at e9bb5c3,
+  give the same ranks and top-1 classes as the committed files, image for
+  image.
+- **Resolved:** 2026-12-24, e9bb5c3: the key is the parameters (resize,
+  crop, interpolation, mean, std); `nncf_ptq.py check` records the member's
+  own transform after checking the parameters match. The NNCF reports were
+  rewritten by rerunning the script.
+
+### D-0095 the NNCF check judged agreement at the stress scale only
+
+- **Found:** 2026-12-24, P7, by the ImageNetV2 run of NNCF's
+  `efficientnet_b0`, which had passed its check.
+- **Reproduce:** at 4bbc92f, run `scripts/nncf_ptq.py check --member
+  efficientnet_b0` on NNCF 3.5.0's default quantization. It passes, with
+  an agreement ratio of 0.011 on the guard's stress inputs (four times the
+  regular scale). `scripts/evaluate.py run --member efficientnet_b0
+  --variant nncf --dataset imagenetv2` then gives top-1 0.09 percent,
+  which is chance (`experiments/p7/d0095/efficientnet_b0-nncf.json`). It
+  took 334 s against 9 s for this project's INT8 build. A probe in
+  scratch, not committed, ran the same IR on OpenVINO's CPU plugin over
+  the first 500 ImageNetV2 images: 68.2 percent top-1 there, against 0 on
+  the NPU.
+- **What was wrong:** at the stress scale nearly every activation clamps
+  at its quantizer's limits. A device that computes the clamped graph
+  agrees with the CPU there, whatever it does at the scale of real images.
+  This project's own guard does not have the hole, because its bound
+  check runs on the regular inputs.
+- **Resolved:** 2026-12-24, in f918b08 and 67df92a. The check now also
+  requires the NPU to be nearer the CPU's quantized output than the whole
+  effect of quantization on the regular inputs, `|npu - q| < |q - r|`. It
+  records how many of the four top-1 classes match the CPU. `evaluate.py`
+  requires the whole report to pass, not only its profile. The first try
+  asked for half the effect, as at the stress scale. NNCF's `resnet18` then
+  failed at 0.52 with all four top-1 classes matching, because at the
+  regular scale a quantizer's rounding is the size of the NPU's f16 error.
+  The three wrong models are at 4.06 to 16.7 with no top-1 class matching.
+  The threshold of 1.0 was set after seeing those numbers, and that is
+  disclosed in the script. All four NNCF reports were rerun: only
+  `resnet18` passes. The upstream part, NNCF's `efficientnet_b0` being
+  wrong on the NPU, joins D-0089.

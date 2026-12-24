@@ -12,6 +12,68 @@ place of the simulated edge NPU. The repository is renamed
 v2 line's entries, which shipped as `v2.0.0` (tag at e1a94d3); they are left as
 written.
 
+### Phase P7: INT8 post-training quantization
+
+- **The evaluation and calibration datasets** (`npu_suite.dataset`,
+  ADR 0051).
+  - ImageNetV2 matched frequency as a second evaluation backend, pinned by
+    size and sha256, with a committed listing of its 10000 files.
+  - Imagenette calibration (300 train images) and selection (500 val
+    images) splits, listed and disjoint.
+  - The label mapping is checked against the FP32 models.
+- **Calibration** (`npu_quant.calibration`, `npu_quant.methods`,
+  `scripts/calibrate.py`, ADR 0048).
+  - Activation statistics come from the reference interpreter, keyed to
+    the values the pass sees.
+  - Four methods: min-max, percentile, MSE and entropy. Activations are
+    symmetric or asymmetric, per tensor.
+  - Committed statistics files, deterministic byte for byte. CI
+    recomputes the parameters from the histograms.
+- **The `npu-quantize` pass** (`lib/Transforms/Quantize.cpp`, ADR 0049).
+  - Every convolution and constant matmul runs in INT8, first and last
+    layers included. Weights are per channel and symmetric, biases i32.
+  - Calibration files are checked against the module before any rewrite.
+  - Reachable from `npu-opt --npu-quantize` and `npu-compile --quantize`.
+  - lit tests for every case and diagnostic.
+- **The D-0080 guard** (`npu_quant.guard`, `scripts/int8_guard.py`,
+  ADR 0050).
+  - A device differential per activation quantizer, with a second look at
+    four regular scales for quantizers inert at the stress scale.
+  - A per model red proof, and the profile check.
+  - Every INT8 accuracy, SQNR and latency number refuses a blob without a
+    passing report. 104 reports, 96 passing.
+- **The compiler type of INT8 results** (ADR 0054). The guard found the
+  compiler dropping quantizers in `efficientnet_b0` and
+  `mobilenet_v3_small` (D-0093), so those two members use DRIVER, with
+  FP16 measured under DRIVER too.
+- **Accuracy** (`npu_quant.accuracy`, `scripts/evaluate.py`).
+  - Top-1 and top-5 with Wilson intervals, and paired deltas, for FP32 on
+    the CPU and FP16, eight INT8 configurations and NNCF on the NPU.
+  - `experiments/p7/accuracy/summary.json`, recomputed in CI.
+- **The headline configuration** (`scripts/headline.py`, ADR 0052). It is
+  chosen on the Imagenette selection split and the computed SQNR, and was
+  named in the prediction `p7-int8-accuracy` before any INT8 ImageNetV2
+  run.
+- **NNCF 3.5.0 at its defaults as the comparator** (`scripts/nncf_ptq.py`,
+  ADR 0052). Its check covers the profile, and agreement with OpenVINO's
+  CPU plugin at the stress and the regular scale (D-0095). Only
+  `resnet18`'s model passes (D-0089).
+- **SQNR, latency, throughput and compile time** (`scripts/sqnr.py`,
+  `scripts/run_benchmarks.py prepare --quantize | --nncf | --compiler-type`).
+  - Computed per layer SQNR, and device SQNR.
+  - Two latency sessions answering `p7-int8-latency`, throughput at 1, 2
+    and 4 in flight, and cold and warm compile, for FP16 against the
+    headline INT8 of every CNN.
+- **FP8** (`scripts/fp8_probe.py`, ADR 0053). FakeConvert to FP8 compiles
+  and is silently dropped (D-0088). FP8 weights are converted at compile
+  time and computed in f16.
+- **One file of P7's numbers.** `scripts/quant_summary.py` writes
+  `experiments/p7/summary.json`, recomputed in CI. The README gets a
+  traced INT8 table generated from it.
+- **Ties round half to even on the NPU**, the same as ONNX, under both
+  compiler types (`scripts/rounding_probe.py`). This closes ADR 0024's
+  TO VERIFY items.
+
 ### Phase P6: the cost model
 
 - **The layer inventory** (`npu_cost.inventory`, ADR 0045): each profiled

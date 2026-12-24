@@ -7525,3 +7525,93 @@ percent, VPUNN's 44.8 with one tile and 33.8 with three tiles times three.
 **Device time:** about 57 minutes of the 3 hour budget: the pilot, two
 sweep sessions, two validation sessions. The bands on another day (P6
 item 6) are left to P7: P6 ran entirely on 2026-12-24.
+
+## 2026-12-24 Phase v3 P7: INT8 post-training quantization
+
+**What P7 built.**
+- The ImageNetV2 matched frequency evaluation set, and the two Imagenette
+  splits, calibration and selection (ADR 0051).
+- Calibration statistics from the reference interpreter and the four
+  methods in both symmetries (ADR 0048).
+- The `npu-quantize` pass, reachable from `npu-opt` and `npu-compile`
+  (ADR 0049).
+- The D-0080 guard, rebuilt around a device differential per quantizer
+  (ADR 0050).
+- The headline rule and NNCF as the comparator (ADR 0052).
+- The compiler type rule (ADR 0054) and the FP8 probe (ADR 0053).
+- Accuracy, SQNR, latency, throughput and compile time for the eleven
+  CNNs, two predictions committed first, and a traced README section.
+
+**The guard was rebuilt twice, and the bound check never caught anything.**
+- The first gate fitted the device's deviation on every quantizer's effect
+  at once. It called an applied quantizer dropped on `resnet18` (D-0091),
+  and it was singular on `mobilenet_v3_small`.
+- The device differential replaced it. Each activation quantizer is
+  removed in turn, the module is compiled and run, and the device's change
+  is compared with the reference's. A planted pair on the output proves,
+  per model, that the check can go red.
+- Then a loophole: a quantizer with no effect at the stress scale was
+  called inert, and two real drops were hiding behind that. Rechecking such
+  quantizers at four regular scales closed it. Five of the eight failing
+  reports were caught only by this recheck.
+- In the end the compiler had dropped quantizers in this project's own
+  models (D-0093). In `efficientnet_b0`, PLUGIN dropped them in four
+  configurations and DRIVER in two. In `mobilenet_v3_small`, both compiler
+  types dropped them at `minmax-symmetric`.
+- The brief's rule moved those two members to DRIVER. DRIVER turned out to
+  be no cure: the guard is what keeps every dropped pair out of the
+  numbers.
+- 104 reports in all, 96 passing.
+
+**Calibration choices and what they cost.**
+- Entropy (KL) wrecks `mobilenet_v2`: 0.21 and 0.32 percent top-1, because
+  it clips the ReLU6 outputs to about a fifth of their range. It is
+  reported, not tuned.
+- The two networks with SiLU and hard swish lose most. A per tensor range
+  after the stem, near 98 in `mobilenet_v3_small`, leaves the first
+  depthwise convolution a few levels. `mobilenet_v3_small` keeps 9.26
+  percent top-1 at its best configuration. `efficientnet_b0` keeps 63.80
+  of 66.05 at `percentile-asymmetric`.
+- `resnet18` and `mobilenet_v2` lose 0.36 and 0.04 points at their
+  headlines.
+- The headline, chosen on Imagenette, was within 0.19 points of the best
+  ImageNetV2 configuration for every member.
+
+**NNCF.**
+- NNCF 3.5.0 at its defaults is wrong on the NPU for three of the four
+  networks (D-0089).
+- For `efficientnet_b0` its check passed at the stress scale, and the
+  ImageNetV2 run then showed chance accuracy. So the check now also asks
+  for agreement at the regular scale (D-0095).
+- The first threshold there, half the effect, failed `resnet18`'s correct
+  model at 0.52. The threshold was raised to the whole effect after seeing
+  that, and the script says so.
+- `resnet18` is the one comparison left: 56.97 for NNCF against 56.91.
+
+**Latency, as an ablation of Intel's compiler.**
+- `p7-int8-latency` was committed first. 34 of its 35 answerable points
+  were met.
+- INT8 over FP16 device time:
+  - `resnet18`: 0.58.
+  - `mobilenet_v2`: 0.73.
+  - `mobilenet_v3_small` and `efficientnet_b0`: 0.86, both under DRIVER.
+  - The synthetic CNNs: 0.86 to 1.17.
+- The one miss is `depthwise_separable`'s throughput, which did not
+  follow its device time ratio.
+- The contractions' DPU busy time falls by a third to a half. That is the
+  only indirect evidence of int8 arithmetic the profile allows, since it
+  has no precision field.
+- Device time used: about 33 minutes of timed cells, and about 10 minutes
+  of inference for the accuracy runs. Several hours of wall clock went to
+  the guard, which compiles one module per quantizer. Those hours are
+  mostly compile and reference interpreter time, not NPU time.
+
+**Two process defects of mine.**
+- The calibration tensor cache was keyed by the transform's name
+  (D-0094). FP32 runs repeated from fresh tensors matched image for image.
+- A listing header's SPDX strings broke reuse lint (D-0092).
+
+**Owner decision, recorded 2026-12-24.** The cost model's second round (P6
+open question 1, a revised form validated on a new held-out set) is
+skipped for 3.0.0. It will be done after the release, together with the
+optional real ImageNet step.
