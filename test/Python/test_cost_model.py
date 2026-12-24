@@ -517,6 +517,9 @@ def test_the_calibration_is_reproduced_from_the_sweep() -> None:
     inferred = calibrate.infer_properties(layers, globs)
     for name, entry in inferred.items():
         assert table[name]["value"] == entry["value"], name
+    # The comparison goes red on a constant edited by one percent.
+    edited = table["conv.efficiency"]["value"] * 1.01
+    assert edited != pytest.approx(fitted["conv.efficiency"], rel=1e-3, abs=1e-6)
 
 
 # =============================================================================
