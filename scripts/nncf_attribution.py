@@ -20,12 +20,13 @@ differently, with NNCF's IR left as NNCF wrote it apart from one change:
    regular images; the distance between the two is set against the effect
    of bypassing every activation FakeQuantize on the CPU, as in
    `scripts/nncf_ptq.py check`, and the top-1 classes are compared.
-2. **A minimal graph**: an input, a FakeQuantize, a 3x3 convolution with
-   f32 weights, its output. Six cases: a per channel, a per tensor or no
-   FakeQuantize, before a depthwise (GroupConvolution) or a dense
-   convolution. Each runs on the CPU and the NPU on four seeded inputs;
-   the NPU's error is the RMS of its difference to the CPU over the RMS of
-   the CPU's output.
+2. **A minimal graph**: an input, a 1x1 convolution and a clamp (a
+   ReLU6 whose channels have very different ranges), an activation
+   FakeQuantize per channel, per tensor or none, then a 3x3 depthwise
+   (GroupConvolution) or dense convolution with f32 weights or int8 weights
+   written as NNCF writes them. Each case runs on the CPU and the NPU on
+   four seeded inputs; the NPU's error is the RMS of its difference to the
+   CPU over the RMS of the CPU's output.
 
 Writes `experiments/p7/nncf/attribution.json`. Every device wait has a
 timeout (`npu_quant.device`); the NPU is only compiled for and run.
@@ -43,8 +44,9 @@ from typing import Any, Final
 import numpy as np
 
 REPO = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(REPO / "python")]
+sys.path[:0] = [str(REPO / "python"), str(REPO / "scripts")]
 
+from nncf_ptq import is_weight_quantizer  # noqa: E402
 from npu_bench.results import git_state  # noqa: E402
 from npu_compile.device import DeviceTimeout  # noqa: E402
 from npu_compile.pipeline import sha256_file  # noqa: E402
@@ -61,12 +63,6 @@ REPRO_SEEDS: Final[tuple[int, ...]] = (11, 12, 13, 14)
 REPRO_SHAPE: Final[tuple[int, int, int, int]] = (1, 16, 28, 28)
 
 
-def source_type(node: Any) -> str:
-    while node.get_type_name() == "Convert":
-        node = node.input_value(0).get_node()
-    return str(node.get_type_name())
-
-
 def per_tensor(core: Any, xml: Path) -> tuple[Any, int]:
     """NNCF's model with every per channel activation FakeQuantize per tensor."""
     import openvino.opset13 as ops
@@ -76,8 +72,8 @@ def per_tensor(core: Any, xml: Path) -> tuple[Any, int]:
     for op in model.get_ordered_ops():
         if op.get_type_name() != "FakeQuantize":
             continue
-        if source_type(op.input_value(0).get_node()) == "Constant":
-            continue  # a weight quantizer
+        if is_weight_quantizer(op):
+            continue
         limits = [op.input_value(i).get_node() for i in range(1, 5)]
         if all(np.size(limit.get_data()) == 1 for limit in limits):
             continue
@@ -94,9 +90,7 @@ def per_tensor(core: Any, xml: Path) -> tuple[Any, int]:
 def bypassed(core: Any, model: Any) -> Any:
     clone = model.clone()
     for op in clone.get_ordered_ops():
-        if op.get_type_name() != "FakeQuantize":
-            continue
-        if source_type(op.input_value(0).get_node()) == "Constant":
+        if op.get_type_name() != "FakeQuantize" or is_weight_quantizer(op):
             continue
         op.output(0).replace(op.input_value(0))
     clone.validate_nodes_and_infer_types()
@@ -172,67 +166,102 @@ def member_probe(core: Any, member: str, nncf: Path, work: Path) -> dict[str, An
 
 
 def repro(core: Any, work: Path) -> dict[str, Any]:
-    """The minimal graph of the module docstring, four cases."""
+    """The minimal graph of the module docstring, in every combination."""
     import openvino as ov
     import openvino.opset13 as ops
 
     rng = np.random.default_rng(20261224)
     channels = REPRO_SHAPE[1]
-    # Channels of very different ranges, as after a BN folded stem.
-    spread = np.geomspace(0.05, 20.0, channels).astype(np.float32)
+    # Channels of very different ranges after the clamp, as NNCF found in
+    # mobilenet_v2 (upper limits 0.06 to 6).
+    spread = np.geomspace(0.02, 2.0, channels).astype(np.float32)
     inputs = [
-        [
-            (
-                np.random.default_rng(seed).standard_normal(REPRO_SHAPE)
-                * spread[None, :, None, None]
-            ).astype(np.float32)
-        ]
+        [np.random.default_rng(seed).standard_normal(REPRO_SHAPE).astype(np.float32)]
         for seed in REPRO_SEEDS
     ]
-    low_c = (-3.0 * spread).reshape(1, channels, 1, 1)
-    high_c = (3.0 * spread).reshape(1, channels, 1, 1)
+    mixing = (np.eye(channels) * spread[:, None]).astype(np.float32)
+    mixing += 0.01 * rng.standard_normal((channels, channels)).astype(np.float32)
+    high_c = np.minimum(6.0, 3.0 * spread).astype(np.float32)
     depthwise = rng.standard_normal((channels, 1, 1, 3, 3)).astype(np.float32)
     dense = rng.standard_normal((channels, channels, 3, 3)).astype(np.float32) / 12.0
+
+    def constant(array: np.ndarray) -> Any:
+        return ops.constant(np.asarray(array, np.float32))
+
+    def weight_node(w: np.ndarray, quantized: bool) -> Any:
+        if not quantized:
+            return constant(w)
+        # As NNCF writes it: f16 constant, Convert, then for a group
+        # convolution a Reshape, then a per output channel FakeQuantize.
+        node: Any = ops.convert(ops.constant(w.astype(np.float16)), "f32")
+        shape = [w.shape[0]] + [1] * (w.ndim - 1)
+        limit = np.abs(w).reshape(w.shape[0], -1).max(axis=1).reshape(shape)
+        lo, hi = constant(-limit), constant(limit)
+        return ops.fake_quantize(node, lo, hi, lo, hi, 255)
+
     results: dict[str, Any] = {}
-
-    def limit(value: Any) -> Any:
-        array = np.asarray(value, np.float32)
-        shape = (1, channels, 1, 1) if array.size > 1 else (1, 1, 1, 1)
-        return ops.constant(array.reshape(shape))
-
-    for granularity in ("per_channel", "per_tensor", "none"):
-        for kind in ("depthwise", "dense"):
-            x = ops.parameter(list(REPRO_SHAPE), np.float32, name="x")
-            node: Any = x
-            if granularity != "none":
-                lo = low_c if granularity == "per_channel" else low_c.min()
-                hi = high_c if granularity == "per_channel" else high_c.max()
-                lo_c, hi_c = limit(lo), limit(hi)
-                node = ops.fake_quantize(node, lo_c, hi_c, lo_c, hi_c, 256)
-            if kind == "depthwise":
-                y = ops.group_convolution(
-                    node, ops.constant(depthwise), [1, 1], [1, 1], [1, 1], [1, 1]
+    for activation in ("per_channel", "per_tensor", "none"):
+        for weights in ("int8", "f32"):
+            for kind in ("depthwise", "dense"):
+                if activation == "none" and weights == "int8":
+                    continue
+                x = ops.parameter(list(REPRO_SHAPE), np.float32, name="x")
+                stem = ops.convolution(
+                    x,
+                    constant(mixing.reshape(channels, channels, 1, 1)),
+                    [1, 1],
+                    [0, 0],
+                    [0, 0],
+                    [1, 1],
                 )
-            else:
-                y = ops.convolution(
-                    node, ops.constant(dense), [1, 1], [1, 1], [1, 1], [1, 1]
+                node: Any = ops.clamp(stem, 0.0, 6.0)
+                if activation != "none":
+                    hi = high_c if activation == "per_channel" else high_c.max()
+                    shape = (1, channels, 1, 1) if np.size(hi) > 1 else (1, 1, 1, 1)
+                    lo_c = constant(np.zeros(shape))
+                    hi_c = constant(np.reshape(hi, shape))
+                    node = ops.fake_quantize(node, lo_c, hi_c, lo_c, hi_c, 256)
+                quantized = weights == "int8"
+                if kind == "depthwise":
+                    y = ops.group_convolution(
+                        node,
+                        weight_node(depthwise, quantized),
+                        [1, 1],
+                        [1, 1],
+                        [1, 1],
+                        [1, 1],
+                    )
+                else:
+                    y = ops.convolution(
+                        node,
+                        weight_node(dense, quantized),
+                        [1, 1],
+                        [1, 1],
+                        [1, 1],
+                        [1, 1],
+                    )
+                name = f"{activation}-{weights}-{kind}"
+                model = ov.Model([y], [x], f"repro_{name}")
+                on_cpu = cpu(core, model, inputs)
+                on_npu, blob = npu(core, model, work / f"repro-{name}.xml", inputs)
+                row = compare(on_npu, on_cpu)
+                row.pop("top1_agrees_with_cpu")
+                row["blob_sha256"] = blob
+                label = (
+                    f"{activation} activation FakeQuantize, {weights} weights, "
+                    f"{kind} convolution"
                 )
-            model = ov.Model([y], [x], f"repro_{granularity}_{kind}")
-            on_cpu = cpu(core, model, inputs)
-            on_npu, blob = npu(
-                core, model, work / f"repro-{granularity}-{kind}.xml", inputs
-            )
-            row = compare(on_npu, on_cpu)
-            row.pop("top1_agrees_with_cpu")
-            row["blob_sha256"] = blob
-            results[f"{granularity} fake quantize, {kind} convolution"] = row
-            print(granularity, kind, row, flush=True)
+                results[label] = row
+                print(label, row, flush=True)
     return {
-        "graph": "input (1x16x28x28) -> FakeQuantize (256 levels, limits +-3 "
-        "channel spreads geomspaced 0.05 to 20, per channel or their extremes "
-        "per tensor, or none) -> 3x3 convolution, pads 1, f32 weights "
-        "(GroupConvolution 16 groups, or dense) -> output",
-        "inputs": f"standard normal times the channel spread, seeds {list(REPRO_SEEDS)}",
+        "graph": "input (1x16x28x28) -> 1x1 convolution giving the channels "
+        "spreads geomspaced 0.02 to 2 -> clamp 0 to 6 -> activation "
+        "FakeQuantize (256 levels, [0, min(6, 3 spread)] per channel, or "
+        "[0, the largest] per tensor, or none) -> 3x3 convolution, pads 1 "
+        "(GroupConvolution of 16 groups, or dense) whose weights are f32, or "
+        "int8 as NNCF writes them (f16 Constant, Convert, Reshape, per output "
+        "channel FakeQuantize of 255 levels) -> output",
+        "inputs": f"standard normal, seeds {list(REPRO_SEEDS)}",
         "error": "RMS of NPU minus CPU over RMS of CPU, CPU f32",
         "cases": results,
     }
