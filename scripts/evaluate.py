@@ -1,0 +1,380 @@
+# SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+"""Accuracy of a trained member on a listed dataset, per image (P7).
+
+    python scripts/evaluate.py run --member resnet18 --variant fp32 \\
+        --dataset imagenetv2 --scratch <dir>
+    python scripts/evaluate.py summary [--check]
+
+Variants:
+
+* `fp32`: the member's ONNX file in onnxruntime on the CPU (the reference);
+* `fp16`: this project's -O0 build on the NPU;
+* `int8-<config>`: the same build after `npu-quantize` with `<config>`.
+  Refused unless the D-0080 guard report of that model, compiler type and
+  config passed and names the same IR and the same blob sha256 (ADR 0050):
+  no INT8 number exists for a model whose quantizers were not shown applied;
+* `nncf`: an NNCF quantized OpenVINO IR (`--xml`), refused unless its
+  report under `experiments/p7/nncf/` passed the profile check for the same
+  blob.
+
+Each run writes `experiments/p7/accuracy/<dataset>/<member>-<variant>.json`
+with its manifest, the rank of the true label per image and the top-1 class
+per image (`npu_quant.accuracy`). `summary` writes
+`experiments/p7/accuracy/summary.json` from those files alone; `--check`
+recomputes it and compares (CI does the same, `test_quantization_accuracy.py`).
+
+A run that names a prediction (`--prediction`) records the commit that
+added it; the INT8 ImageNetV2 runs name `p7-int8-accuracy`, which must
+have landed before them (law 4, `test_predictions.py`).
+
+Exit codes: 0 done, 1 refused, 2 environment, 3 the NPU did not answer.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime
+import json
+import platform
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(REPO / "python")]
+
+from npu_bench import predictions as prediction_log  # noqa: E402
+from npu_bench.results import git_state  # noqa: E402
+from npu_compile.device import DeviceTimeout  # noqa: E402
+from npu_compile.pipeline import Quantization, build_ir, sha256_file  # noqa: E402
+from npu_quant import accuracy, device, feeds, methods  # noqa: E402
+from npu_suite import dataset  # noqa: E402
+from npu_suite import manifest as suite  # noqa: E402
+
+SCHEMA = "npu-accuracy/1"
+TRAINED = ("resnet18", "mobilenet_v2", "mobilenet_v3_small", "efficientnet_b0")
+DATASETS = {
+    "imagenetv2": dataset.DATASETS["imagenetv2"],
+    "selection": dataset.SELECTION,
+}
+LISTINGS = {
+    "imagenetv2": dataset.ImageNetV2().listing,
+    "selection": dataset.SELECTION.listing,
+}
+OUT = REPO / "experiments" / "p7" / "accuracy"
+GUARD = REPO / "experiments" / "p7" / "guard"
+NNCF = REPO / "experiments" / "p7" / "nncf"
+CALIBRATION = REPO / "experiments" / "p7" / "calibration"
+EXIT_OK, EXIT_REFUSED, EXIT_ENVIRONMENT, EXIT_TIMEOUT = 0, 1, 2, 3
+VARIANTS = ("fp32", "fp16", *(f"int8-{c}" for c in methods.CONFIGS), "nncf")
+
+
+class Refused(RuntimeError):
+    pass
+
+
+def member_of(name: str) -> Any:
+    return {m.name: m for m in suite.members(suite.load_manifest())}[name]
+
+
+def result_path(data: str, member: str, variant: str) -> Path:
+    return OUT / data / f"{member}-{variant}.json"
+
+
+# =============================================================================
+# The variants.
+# =============================================================================
+
+
+def run_fp32(member: str, tensors: np.ndarray) -> tuple[np.ndarray, dict[str, Any]]:
+    import onnxruntime as ort
+
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 8
+    path = member_of(member).onnx_path(suite.cache_root())
+    session = ort.InferenceSession(
+        str(path), options, providers=["CPUExecutionProvider"]
+    )
+    name = session.get_inputs()[0].name
+    logits = np.stack(
+        [
+            session.run(None, {name: tensors[i : i + 1]})[0][0]
+            for i in range(len(tensors))
+        ]
+    )
+    return logits, {
+        "runtime": "onnxruntime",
+        "onnxruntime_version": ort.__version__,
+        "providers": ["CPUExecutionProvider"],
+        "precision": "fp32",
+    }
+
+
+def guard_report(member: str, config: str, compiler: str) -> dict[str, Any]:
+    path = GUARD / f"{member}-{config}-{compiler}.json"
+    if not path.is_file():
+        raise Refused(f"no D-0080 guard report {path.name}; run scripts/int8_guard.py")
+    report: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    if not report["passed"]:
+        raise Refused(f"{path.name} did not pass: this model is not shown to be INT8")
+    return report
+
+
+def run_npu(
+    core: Any,
+    member: str,
+    variant: str,
+    tensors: np.ndarray,
+    work: Path,
+    compiler: str,
+    xml: Path | None,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    model = suite.load_verified(member_of(member), suite.cache_root())
+    record: dict[str, Any] = {
+        "runtime": "OpenVINO NPU plugin",
+        "compiler_type": compiler,
+    }
+    if variant == "fp16":
+        ir_xml = build_ir(model, work / member / "fp16", member).xml
+        record["precision"] = "fp16 (this project, -O0)"
+    elif variant.startswith("int8-"):
+        config = variant.removeprefix("int8-")
+        report = guard_report(member, config, compiler)
+        ir = build_ir(
+            model,
+            work / member / config / "int8",
+            member,
+            quantization=Quantization(CALIBRATION / f"{member}.json", config, True),
+        )
+        if sha256_file(ir.npu) != report["ir"]["npu_mlir_sha256"]:
+            raise Refused("the quantized module differs from the one the guard checked")
+        ir_xml = ir.xml
+        record["precision"] = f"int8 (this project, npu-quantize {config}, -O0)"
+        record["guard"] = {
+            "report": f"experiments/p7/guard/{member}-{config}-{compiler}.json",
+            "blob_sha256": report["blob"]["sha256"],
+        }
+    elif variant == "nncf":
+        if xml is None:
+            raise Refused("the nncf variant needs --xml")
+        report_path = NNCF / f"{member}-{compiler}.json"
+        if not report_path.is_file():
+            raise Refused(f"no NNCF report {report_path.name}; run scripts/nncf_ptq.py")
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        if not report["profile"]["passed"]:
+            raise Refused(f"{report_path.name}: the profile check did not pass")
+        if sha256_file(xml) != report["ir"]["xml_sha256"]:
+            raise Refused("the NNCF IR differs from the one its report checked")
+        ir_xml = xml
+        record["precision"] = "int8 (NNCF default post training quantization)"
+        record["guard"] = {
+            "report": f"experiments/p7/nncf/{member}-{compiler}.json",
+            "blob_sha256": report["blob"]["sha256"],
+        }
+    else:
+        raise Refused(f"unknown variant {variant}")
+    blob = device.compile_ir(core, ir_xml, compiler)
+    if "guard" in record and blob.sha256 != record["guard"]["blob_sha256"]:
+        raise Refused(
+            f"the blob compiled now ({blob.sha256[:12]}) is not the one its "
+            f"report checked ({record['guard']['blob_sha256'][:12]})"
+        )
+    record["blob"] = {
+        "sha256": blob.sha256,
+        "bytes": len(blob.data),
+        "config": blob.config,
+    }
+    record["xml_sha256"] = sha256_file(ir_xml)
+    runner = device.Runner(core, blob.data)
+    start = time.perf_counter()
+    logits = np.stack(
+        [
+            out[0].reshape(-1)
+            for out in runner.run_all(
+                ([tensors[i : i + 1]] for i in range(len(tensors))), in_flight=4
+            )
+        ]
+    )
+    record["wall_s"] = round(time.perf_counter() - start, 1)
+    record["environment"] = device.environment(core, compiler)
+    return logits, record
+
+
+# =============================================================================
+# Commands.
+# =============================================================================
+
+
+def run(args: argparse.Namespace) -> int:
+    member, variant, data = args.member, args.variant, args.dataset
+    if member not in TRAINED:
+        raise Refused(f"{member} is not a trained member")
+    target = result_path(data, member, variant)
+    prediction = None
+    if args.prediction:
+        if args.prediction not in prediction_log.load_predictions():
+            raise Refused(f"no committed prediction {args.prediction}")
+        landed = prediction_log.landing_sha(args.prediction)
+        if landed is None:
+            raise Refused(f"prediction {args.prediction} is not committed")
+        prediction = {"id": args.prediction, "sha": landed}
+    sha, dirty = git_state()
+    if dirty and not args.allow_dirty:
+        raise Refused("tracked files outside experiments/ differ from HEAD")
+    if prediction is not None and (
+        sha is None or not prediction_log.is_ancestor(prediction["sha"], sha)
+    ):
+        raise Refused("HEAD does not descend from the prediction's commit")
+
+    cache = suite.cache_root()
+    samples = DATASETS[data].samples(cache)
+    labels = [s.label for s in samples]
+    transform = dataset.PREPROCESSING[member]
+    tensors = feeds.image_tensors(
+        samples,
+        transform,
+        LISTINGS[data],
+        args.scratch / "tensors",
+        f"{data}-{transform.resize}-{transform.crop}-{transform.interpolation}",
+    )
+    start = time.perf_counter()
+    if variant == "fp32":
+        logits, record = run_fp32(member, np.asarray(tensors))
+    else:
+        import openvino as ov
+
+        core = ov.Core()
+        if "NPU" not in core.available_devices:
+            print(f"no NPU: OpenVINO sees {core.available_devices}", file=sys.stderr)
+            return EXIT_ENVIRONMENT
+        logits, record = run_npu(
+            core,
+            member,
+            variant,
+            tensors,
+            args.scratch / "work",
+            args.compiler_type,
+            args.xml,
+        )
+    elapsed = time.perf_counter() - start
+    ranks = accuracy.ranks_of(logits, labels)
+    document = {
+        "schema": SCHEMA,
+        "member": member,
+        "variant": variant,
+        "dataset": data,
+        "listing": {
+            "file": LISTINGS[data].relative_to(REPO).as_posix(),
+            "sha256": dataset.listing_sha256(LISTINGS[data]),
+            "images": len(samples),
+        },
+        "transform": transform.source,
+        "model_sha256": suite.sha256_file(member_of(member).onnx_path(cache)),
+        "calibration": (
+            {
+                "file": f"experiments/p7/calibration/{member}.json",
+                "sha256": sha256_file(CALIBRATION / f"{member}.json"),
+            }
+            if variant.startswith("int8-")
+            else None
+        ),
+        "prediction_id": prediction["id"] if prediction else None,
+        "prediction_sha": prediction["sha"] if prediction else None,
+        "manifest": {
+            "git_sha": sha,
+            "git_dirty": dirty,
+            "timestamp_utc": datetime.datetime.now(datetime.UTC).isoformat(
+                timespec="seconds"
+            ),
+            "os": platform.platform(),
+            "python": platform.python_version(),
+            "numpy": np.__version__,
+            **record,
+        },
+        "elapsed_s": round(elapsed, 1),
+        "top1": accuracy.accuracy(ranks, 1),
+        "top5": accuracy.accuracy(ranks, 5),
+        "ranks": ranks,
+        "top1_class": " ".join(str(c) for c in accuracy.top1_of(logits)),
+    }
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(dumps(document), encoding="utf-8", newline="\n")
+    print(
+        f"{member} {variant} {data}: top-1 {document['top1']['value']:.4f} "
+        f"top-5 {document['top5']['value']:.4f} ({elapsed:.0f} s) -> "
+        f"{target.relative_to(REPO).as_posix()}"
+    )
+    return EXIT_OK
+
+
+def dumps(document: dict[str, Any]) -> str:
+    """Sorted JSON; the per image fields are strings, one line each."""
+    return json.dumps(document, indent=1, sort_keys=True) + "\n"
+
+
+def summary_document() -> dict[str, Any]:
+    """Every committed accuracy file's top-1, top-5 and paired deltas: INT8
+    and NNCF against FP32 and against FP16, FP16 against FP32."""
+    out: dict[str, Any] = {"schema": "npu-accuracy-summary/1", "datasets": {}}
+    for folder in sorted(p for p in OUT.iterdir() if p.is_dir()):
+        members: dict[str, Any] = {}
+        for member in TRAINED:
+            runs = {}
+            for path in sorted(folder.glob(f"{member}-*.json")):
+                document = json.loads(path.read_text(encoding="utf-8"))
+                runs[document["variant"]] = document["ranks"]
+            if runs:
+                members[member] = accuracy.summary(
+                    runs, {"fp32": "fp32", "fp16": "fp16"}
+                )
+        out["datasets"][folder.name] = members
+    return out
+
+
+def summary(args: argparse.Namespace) -> int:
+    target = OUT / "summary.json"
+    text = json.dumps(summary_document(), indent=1, sort_keys=True) + "\n"
+    if args.check:
+        same = target.is_file() and target.read_text(encoding="utf-8") == text
+        print("summary: identical" if same else "summary: DIFFERS")
+        return EXIT_OK if same else EXIT_REFUSED
+    target.write_text(text, encoding="utf-8", newline="\n")
+    print(f"wrote {target.relative_to(REPO).as_posix()}")
+    return EXIT_OK
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    one = commands.add_parser("run")
+    one.add_argument("--member", required=True, choices=TRAINED)
+    one.add_argument("--variant", required=True, choices=VARIANTS)
+    one.add_argument("--dataset", required=True, choices=sorted(DATASETS))
+    one.add_argument("--scratch", type=Path, required=True)
+    one.add_argument("--compiler-type", choices=device.COMPILER_TYPES, default="PLUGIN")
+    one.add_argument("--xml", type=Path)
+    one.add_argument("--prediction")
+    one.add_argument("--allow-dirty", action="store_true")
+    total = commands.add_parser("summary")
+    total.add_argument("--check", action="store_true")
+    args = parser.parse_args(argv)
+    try:
+        return run(args) if args.command == "run" else summary(args)
+    except Refused as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return EXIT_REFUSED
+    except DeviceTimeout as exc:
+        print(
+            f"the NPU did not answer: {exc}. Stopping; nothing is done to the device.",
+            file=sys.stderr,
+        )
+        return EXIT_TIMEOUT
+
+
+if __name__ == "__main__":
+    sys.exit(main())
