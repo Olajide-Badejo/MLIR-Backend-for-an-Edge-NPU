@@ -1,0 +1,390 @@
+{
+ "schema": "npu-band-study-log/1",
+ "config": {
+  "schedule": [
+   "cold",
+   "warm",
+   "cold",
+   "warm",
+   "cold",
+   "warm",
+   "cold",
+   "warm"
+  ],
+  "cold_idle_min": 30.0,
+  "warm_load_min": 10.0,
+  "free_min": 30.0,
+  "load_build": "build-ci",
+  "runs": 200,
+  "warmup": 20,
+  "warmup_ms": 2000,
+  "profile_runs": 0,
+  "cooldown_s": 2.0,
+  "first_seed": 101
+ },
+ "phases": [
+  {
+   "phase": "cold condition",
+   "session": "s1",
+   "started": "2026-12-24T03:48:48+00:00"
+  },
+  {
+   "phase": "session",
+   "session": "s1",
+   "condition": "cold",
+   "detail": "no NPU work and no heavy CPU work from this project's processes for 30.0 min before the session",
+   "state_at_start": {
+    "power_source": {
+     "source": "ac",
+     "battery_percent": 80,
+     "api": "GetSystemPowerStatus"
+    },
+    "power_mode": {
+     "scheme_guid": "381b4222-f694-41f0-9685-ff5bb260df2e",
+     "scheme": "Balanced",
+     "overlay_effective_guid": "961cc777-2547-4f9d-8174-7d86181b8a7a",
+     "overlay_effective": "Best power efficiency",
+     "overlay_actual_guid": "ded574b5-45a0-4f42-8737-46345c09c238",
+     "overlay_actual": "Best performance",
+     "api": "powrprof PowerGetActiveScheme, PowerGetEffectiveOverlayScheme and PowerGetActualOverlayScheme (the overlay calls are exported but not documented by Microsoft)"
+    },
+    "cpu_load": {
+     "busy_fraction": 0.0508,
+     "interval_s": 1.0,
+     "api": "GetSystemTimes"
+    },
+    "thermal": {
+     "zones_celsius": {
+      "\\_TZ.THRM": 30.05
+     },
+     "source": "performance counter \\Thermal Zone Information(*)\\High Precision Temperature (tenths of a kelvin)",
+     "what": "ACPI thermal zones: the firmware's view, not a die sensor"
+    }
+   },
+   "started": "2026-12-24T04:18:51+00:00",
+   "exit": 0,
+   "stderr_tail": "",
+   "ended": "2026-12-24T04:23:19+00:00"
+  },
+  {
+   "phase": "warm condition",
+   "session": "s2",
+   "started": "2026-12-24T04:23:19+00:00"
+  },
+  {
+   "phase": "session",
+   "session": "s2",
+   "condition": "warm",
+   "detail": "directly after 10.0 min of sustained CPU load: 32 clean rebuild(s) of the build tree build-ci (cmake --build --clean-first)",
+   "state_at_start": {
+    "power_source": {
+     "source": "ac",
+     "battery_percent": 80,
+     "api": "GetSystemPowerStatus"
+    },
+    "power_mode": {
+     "scheme_guid": "381b4222-f694-41f0-9685-ff5bb260df2e",
+     "scheme": "Balanced",
+     "overlay_effective_guid": "961cc777-2547-4f9d-8174-7d86181b8a7a",
+     "overlay_effective": "Best power efficiency",
+     "overlay_actual_guid": "ded574b5-45a0-4f42-8737-46345c09c238",
+     "overlay_actual": "Best performance",
+     "api": "powrprof PowerGetActiveScheme, PowerGetEffectiveOverlayScheme and PowerGetActualOverlayScheme (the overlay calls are exported but not documented by Microsoft)"
+    },
+    "cpu_load": {
+     "busy_fraction": 0.0346,
+     "interval_s": 1.0,
+     "api": "GetSystemTimes"
+    },
+    "thermal": {
+     "zones_celsius": {
+      "\\_TZ.THRM": 62.05
+     },
+     "source": "performance counter \\Thermal Zone Information(*)\\High Precision Temperature (tenths of a kelvin)",
+     "what": "ACPI thermal zones: the firmware's view, not a die sensor"
+    }
+   },
+   "started": "2026-12-24T04:33:22+00:00",
+   "exit": 0,
+   "stderr_tail": "",
+   "ended": "2026-12-24T04:37:49+00:00"
+  },
+  {
+   "phase": "free window",
+   "started": "2026-12-24T04:37:49+00:00",
+   "minutes": 30.0
+  },
+  {
+   "phase": "cold condition",
+   "session": "s3",
+   "started": "2026-12-24T05:07:49+00:00"
+  },
+  {
+   "phase": "session",
+   "session": "s3",
+   "condition": "cold",
+   "detail": "no NPU work and no heavy CPU work from this project's processes for 30.0 min before the session",
+   "state_at_start": {
+    "power_source": {
+     "source": "ac",
+     "battery_percent": 80,
+     "api": "GetSystemPowerStatus"
+    },
+    "power_mode": {
+     "scheme_guid": "381b4222-f694-41f0-9685-ff5bb260df2e",
+     "scheme": "Balanced",
+     "overlay_effective_guid": "961cc777-2547-4f9d-8174-7d86181b8a7a",
+     "overlay_effective": "Best power efficiency",
+     "overlay_actual_guid": "ded574b5-45a0-4f42-8737-46345c09c238",
+     "overlay_actual": "Best performance",
+     "api": "powrprof PowerGetActiveScheme, PowerGetEffectiveOverlayScheme and PowerGetActualOverlayScheme (the overlay calls are exported but not documented by Microsoft)"
+    },
+    "cpu_load": {
+     "busy_fraction": 0.0215,
+     "interval_s": 1.0,
+     "api": "GetSystemTimes"
+    },
+    "thermal": {
+     "zones_celsius": {
+      "\\_TZ.THRM": 30.05
+     },
+     "source": "performance counter \\Thermal Zone Information(*)\\High Precision Temperature (tenths of a kelvin)",
+     "what": "ACPI thermal zones: the firmware's view, not a die sensor"
+    }
+   },
+   "started": "2026-12-24T05:37:52+00:00",
+   "exit": 0,
+   "stderr_tail": "",
+   "ended": "2026-12-24T05:42:19+00:00"
+  },
+  {
+   "phase": "warm condition",
+   "session": "s4",
+   "started": "2026-12-24T05:42:19+00:00"
+  },
+  {
+   "phase": "session",
+   "session": "s4",
+   "condition": "warm",
+   "detail": "directly after 10.2 min of sustained CPU load: 33 clean rebuild(s) of the build tree build-ci (cmake --build --clean-first)",
+   "state_at_start": {
+    "power_source": {
+     "source": "ac",
+     "battery_percent": 80,
+     "api": "GetSystemPowerStatus"
+    },
+    "power_mode": {
+     "scheme_guid": "381b4222-f694-41f0-9685-ff5bb260df2e",
+     "scheme": "Balanced",
+     "overlay_effective_guid": "961cc777-2547-4f9d-8174-7d86181b8a7a",
+     "overlay_effective": "Best power efficiency",
+     "overlay_actual_guid": "ded574b5-45a0-4f42-8737-46345c09c238",
+     "overlay_actual": "Best performance",
+     "api": "powrprof PowerGetActiveScheme, PowerGetEffectiveOverlayScheme and PowerGetActualOverlayScheme (the overlay calls are exported but not documented by Microsoft)"
+    },
+    "cpu_load": {
+     "busy_fraction": 0.0667,
+     "interval_s": 1.0,
+     "api": "GetSystemTimes"
+    },
+    "thermal": {
+     "zones_celsius": {
+      "\\_TZ.THRM": 62.05
+     },
+     "source": "performance counter \\Thermal Zone Information(*)\\High Precision Temperature (tenths of a kelvin)",
+     "what": "ACPI thermal zones: the firmware's view, not a die sensor"
+    }
+   },
+   "started": "2026-12-24T05:52:35+00:00",
+   "exit": 0,
+   "stderr_tail": "",
+   "ended": "2026-12-24T05:57:02+00:00"
+  },
+  {
+   "phase": "free window",
+   "started": "2026-12-24T05:57:02+00:00",
+   "minutes": 30.0
+  },
+  {
+   "phase": "cold condition",
+   "session": "s5",
+   "started": "2026-12-24T06:27:02+00:00"
+  },
+  {
+   "phase": "session",
+   "session": "s5",
+   "condition": "cold",
+   "detail": "no NPU work and no heavy CPU work from this project's processes for 30.0 min before the session",
+   "state_at_start": {
+    "power_source": {
+     "source": "ac",
+     "battery_percent": 80,
+     "api": "GetSystemPowerStatus"
+    },
+    "power_mode": {
+     "scheme_guid": "381b4222-f694-41f0-9685-ff5bb260df2e",
+     "scheme": "Balanced",
+     "overlay_effective_guid": "961cc777-2547-4f9d-8174-7d86181b8a7a",
+     "overlay_effective": "Best power efficiency",
+     "overlay_actual_guid": "ded574b5-45a0-4f42-8737-46345c09c238",
+     "overlay_actual": "Best performance",
+     "api": "powrprof PowerGetActiveScheme, PowerGetEffectiveOverlayScheme and PowerGetActualOverlayScheme (the overlay calls are exported but not documented by Microsoft)"
+    },
+    "cpu_load": {
+     "busy_fraction": 0.0366,
+     "interval_s": 1.0,
+     "api": "GetSystemTimes"
+    },
+    "thermal": {
+     "zones_celsius": {
+      "\\_TZ.THRM": 30.05
+     },
+     "source": "performance counter \\Thermal Zone Information(*)\\High Precision Temperature (tenths of a kelvin)",
+     "what": "ACPI thermal zones: the firmware's view, not a die sensor"
+    }
+   },
+   "started": "2026-12-24T06:57:05+00:00",
+   "exit": 0,
+   "stderr_tail": "",
+   "ended": "2026-12-24T07:01:33+00:00"
+  },
+  {
+   "phase": "warm condition",
+   "session": "s6",
+   "started": "2026-12-24T07:01:33+00:00"
+  },
+  {
+   "phase": "session",
+   "session": "s6",
+   "condition": "warm",
+   "detail": "directly after 10.0 min of sustained CPU load: 32 clean rebuild(s) of the build tree build-ci (cmake --build --clean-first)",
+   "state_at_start": {
+    "power_source": {
+     "source": "ac",
+     "battery_percent": 80,
+     "api": "GetSystemPowerStatus"
+    },
+    "power_mode": {
+     "scheme_guid": "381b4222-f694-41f0-9685-ff5bb260df2e",
+     "scheme": "Balanced",
+     "overlay_effective_guid": "961cc777-2547-4f9d-8174-7d86181b8a7a",
+     "overlay_effective": "Best power efficiency",
+     "overlay_actual_guid": "ded574b5-45a0-4f42-8737-46345c09c238",
+     "overlay_actual": "Best performance",
+     "api": "powrprof PowerGetActiveScheme, PowerGetEffectiveOverlayScheme and PowerGetActualOverlayScheme (the overlay calls are exported but not documented by Microsoft)"
+    },
+    "cpu_load": {
+     "busy_fraction": 0.0445,
+     "interval_s": 1.0,
+     "api": "GetSystemTimes"
+    },
+    "thermal": {
+     "zones_celsius": {
+      "\\_TZ.THRM": 62.05
+     },
+     "source": "performance counter \\Thermal Zone Information(*)\\High Precision Temperature (tenths of a kelvin)",
+     "what": "ACPI thermal zones: the firmware's view, not a die sensor"
+    }
+   },
+   "started": "2026-12-24T07:11:37+00:00",
+   "exit": 0,
+   "stderr_tail": "",
+   "ended": "2026-12-24T07:16:04+00:00"
+  },
+  {
+   "phase": "free window",
+   "started": "2026-12-24T07:16:04+00:00",
+   "minutes": 30.0
+  },
+  {
+   "phase": "cold condition",
+   "session": "s7",
+   "started": "2026-12-24T07:46:04+00:00"
+  },
+  {
+   "phase": "session",
+   "session": "s7",
+   "condition": "cold",
+   "detail": "no NPU work and no heavy CPU work from this project's processes for 30.0 min before the session",
+   "state_at_start": {
+    "power_source": {
+     "source": "ac",
+     "battery_percent": 80,
+     "api": "GetSystemPowerStatus"
+    },
+    "power_mode": {
+     "scheme_guid": "381b4222-f694-41f0-9685-ff5bb260df2e",
+     "scheme": "Balanced",
+     "overlay_effective_guid": "961cc777-2547-4f9d-8174-7d86181b8a7a",
+     "overlay_effective": "Best power efficiency",
+     "overlay_actual_guid": "ded574b5-45a0-4f42-8737-46345c09c238",
+     "overlay_actual": "Best performance",
+     "api": "powrprof PowerGetActiveScheme, PowerGetEffectiveOverlayScheme and PowerGetActualOverlayScheme (the overlay calls are exported but not documented by Microsoft)"
+    },
+    "cpu_load": {
+     "busy_fraction": 0.0314,
+     "interval_s": 1.0,
+     "api": "GetSystemTimes"
+    },
+    "thermal": {
+     "zones_celsius": {
+      "\\_TZ.THRM": 30.05
+     },
+     "source": "performance counter \\Thermal Zone Information(*)\\High Precision Temperature (tenths of a kelvin)",
+     "what": "ACPI thermal zones: the firmware's view, not a die sensor"
+    }
+   },
+   "started": "2026-12-24T08:16:06+00:00",
+   "exit": 0,
+   "stderr_tail": "",
+   "ended": "2026-12-24T08:20:34+00:00"
+  },
+  {
+   "phase": "warm condition",
+   "session": "s8",
+   "started": "2026-12-24T08:20:34+00:00"
+  },
+  {
+   "phase": "session",
+   "session": "s8",
+   "condition": "warm",
+   "detail": "directly after 10.0 min of sustained CPU load: 32 clean rebuild(s) of the build tree build-ci (cmake --build --clean-first)",
+   "state_at_start": {
+    "power_source": {
+     "source": "ac",
+     "battery_percent": 80,
+     "api": "GetSystemPowerStatus"
+    },
+    "power_mode": {
+     "scheme_guid": "381b4222-f694-41f0-9685-ff5bb260df2e",
+     "scheme": "Balanced",
+     "overlay_effective_guid": "961cc777-2547-4f9d-8174-7d86181b8a7a",
+     "overlay_effective": "Best power efficiency",
+     "overlay_actual_guid": "ded574b5-45a0-4f42-8737-46345c09c238",
+     "overlay_actual": "Best performance",
+     "api": "powrprof PowerGetActiveScheme, PowerGetEffectiveOverlayScheme and PowerGetActualOverlayScheme (the overlay calls are exported but not documented by Microsoft)"
+    },
+    "cpu_load": {
+     "busy_fraction": 0.075,
+     "interval_s": 1.0,
+     "api": "GetSystemTimes"
+    },
+    "thermal": {
+     "zones_celsius": {
+      "\\_TZ.THRM": 62.05
+     },
+     "source": "performance counter \\Thermal Zone Information(*)\\High Precision Temperature (tenths of a kelvin)",
+     "what": "ACPI thermal zones: the firmware's view, not a die sensor"
+    }
+   },
+   "started": "2026-12-24T08:30:37+00:00",
+   "exit": 0,
+   "stderr_tail": "",
+   "ended": "2026-12-24T08:35:04+00:00"
+  },
+  {
+   "phase": "done",
+   "at": "2026-12-24T08:35:04+00:00"
+  }
+ ]
+}
