@@ -229,6 +229,16 @@ def test_every_configuration_gives_valid_parameters() -> None:
         assert low <= p.zero_point <= high
 
 
+def test_a_constant_tensor_gets_the_floor_range() -> None:
+    """A value that is 0 on every calibration input (mobilenet_v3_small has
+    one) gets a valid quantizer of width `MIN_RANGE` from every method."""
+    s = stats_of(np.zeros(1000))
+    for config in methods.CONFIGS:
+        p = methods.configure(s, config)
+        assert math.isclose(p.hi - p.lo, methods.MIN_RANGE), config
+        assert p.zero_point == 0 and p.storage == "ui8", config
+
+
 def test_an_unknown_configuration_is_refused() -> None:
     s = stats_of(np.array([0.0, 1.0]))
     with pytest.raises(methods.CalibrationError, match="unknown configuration"):

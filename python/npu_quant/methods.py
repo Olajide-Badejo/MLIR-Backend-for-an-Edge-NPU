@@ -395,6 +395,14 @@ def clipping_range(
     """The range `method` chooses; symmetric ranges are `(-a, a)` or `(0, a)`."""
     if method not in METHODS:
         raise CalibrationError(f"unknown method {method!r}; expected one of {METHODS}")
+    if stats.maximum == stats.minimum:
+        # A tensor that took one value on every calibration input (a branch
+        # that is always zero): every method's range is that point, which
+        # `parameters` widens to `MIN_RANGE`.
+        if symmetric:
+            a = abs(stats.maximum)
+            return (0.0, a) if stats.nonnegative else (-a, a)
+        return stats.minimum, stats.maximum
     if symmetric:
         levels = symmetric_levels(stats.nonnegative)
         h = stats.absolute
