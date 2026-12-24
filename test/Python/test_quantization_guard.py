@@ -1,0 +1,296 @@
+# SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+"""The D-0080 guard's arithmetic (ADR 0050): that it passes a device that
+applied every quantizer and goes red on one that dropped any.
+
+The device is emulated here by the reference interpreter: an output that
+applied every quantizer is the quantized module's exact output plus a small
+noise, one that dropped quantizer `i` is the exact output of the module
+without it. The guard on the real device is `scripts/int8_guard.py`.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import onnx
+import pytest
+from conftest import find_tool
+from npu_quant import calibration, guard
+from onnx import TensorProto, helper, numpy_helper
+
+# =============================================================================
+# The attribution fit on hand made directions.
+# =============================================================================
+
+
+def synthetic(columns: int, rows: int = 400, seed: int = 0) -> guard.Attribution:
+    rng = np.random.default_rng(seed)
+    directions = rng.normal(size=(rows, columns))
+    reference = rng.normal(size=rows)
+    pairs = [guard.Quantizer(f"%q{i}", f"%d{i}", f"q{i}") for i in range(columns)]
+    return guard.Attribution(
+        pairs, reference, directions, reference + directions.sum(axis=1)
+    )
+
+
+def test_a_device_that_applied_every_quantizer_passes() -> None:
+    refs = synthetic(3)
+    noise = np.random.default_rng(1).normal(scale=0.01, size=refs.reference.shape)
+    result = guard.attribute(refs, refs.reference + noise)
+    assert result["passed"]
+    assert result["dropped"] == [] and result["unobservable"] == []
+    assert result["max_abs_c"] < 0.01
+
+
+def test_a_device_that_dropped_one_quantizer_fails_on_it() -> None:
+    refs = synthetic(3)
+    device = refs.reference + refs.directions[:, 1]
+    result = guard.attribute(refs, device)
+    assert not result["passed"]
+    assert result["dropped"] == ["q1"]
+    assert abs(result["rows"][1]["c"] - 1.0) < 1e-9
+
+
+def test_a_device_that_dropped_every_quantizer_fails() -> None:
+    refs = synthetic(4)
+    result = guard.attribute(refs, refs.all_removed)
+    assert not result["passed"]
+    assert result["dropped"] == ["q0", "q1", "q2", "q3"]
+    assert result["distance_to_all_removed"] < 1e-9
+
+
+def test_a_quantizer_the_outputs_cannot_show_fails() -> None:
+    refs = synthetic(2)
+    refs.directions[:, 1] = 0.0  # removing it changes nothing visible
+    result = guard.attribute(refs, refs.reference)
+    assert not result["passed"]
+    assert result["unobservable"] == ["q0", "q1"]  # rank deficient: no std at all
+
+
+def test_a_noisy_fit_is_unobservable_not_applied() -> None:
+    # Tiny directions under a large residual: c near 0 but its standard
+    # error is far above the bound, so the check refuses to call it applied.
+    refs = synthetic(2)
+    refs.directions *= 1e-3
+    noise = np.random.default_rng(2).normal(size=refs.reference.shape)
+    result = guard.attribute(refs, refs.reference + noise)
+    assert not result["passed"]
+    assert result["unobservable"] == ["q0", "q1"]
+
+
+# =============================================================================
+# The profile check.
+# =============================================================================
+
+
+class Op:
+    def __init__(self, name: str, location: str) -> None:
+        self.name, self.location = name, location
+
+
+def profile(monkeypatch: pytest.MonkeyPatch, layers: list[dict[str, Any]]) -> Any:
+    ops = [Op("conv2d", "conv1"), Op("conv2d", "conv2"), Op("matmul", "fc")]
+    monkeypatch.setattr(guard, "quantized_ops", lambda function: ops)
+    return guard.profile_check(None, layers)  # type: ignore[arg-type]
+
+
+def layer(name: str, layer_type: str, exec_type: str = "DPU") -> dict[str, Any]:
+    return {"name": name, "layer_type": layer_type, "exec_type": exec_type}
+
+
+def test_every_quantized_op_found_by_name_on_the_dpu_passes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    result = profile(
+        monkeypatch,
+        [
+            layer("conv1", "Convolution"),
+            layer("conv2", "Convolution"),
+            layer("fc", "MatMul"),
+            layer("conv1/quantize", "FakeQuantize", "Shave"),
+        ],
+    )
+    assert result["passed"] and result["present_on_dpu"] == 3
+    assert {r["matched_by"] for r in result["rows"]} == {"name"}
+    assert all(r["precision"] is None for r in result["rows"])
+    assert result["fake_quantize_layers"] == [
+        {"name": "conv1/quantize", "exec_type": "Shave"}
+    ]
+
+
+def test_a_renamed_fused_layer_is_matched_in_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    result = profile(
+        monkeypatch,
+        [
+            layer("conv1", "Convolution"),
+            layer("Multiply_17639", "Convolution"),
+            layer("fc", "MatMul"),
+        ],
+    )
+    assert result["passed"]
+    row = result["rows"][1]
+    assert (row["layer"], row["matched_by"]) == (
+        "Multiply_17639",
+        "a renamed contraction layer",
+    )
+
+
+def test_a_missing_layer_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    result = profile(
+        monkeypatch,
+        [layer("conv1", "Convolution"), layer("fc", "MatMul"), layer("x", "Add")],
+    )
+    assert not result["passed"]
+    assert result["missing"] == ["conv2"]
+
+
+def test_a_layer_off_the_dpu_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    result = profile(
+        monkeypatch,
+        [
+            layer("conv1", "Convolution"),
+            layer("conv2", "Convolution", "Shave"),
+            layer("fc", "MatMul"),
+        ],
+    )
+    assert not result["passed"]
+    assert result["not_a_dpu_contraction"] == ["conv2"]
+
+
+# =============================================================================
+# The whole guard on a quantized module, with an emulated device.
+# =============================================================================
+
+
+def two_layer_model() -> onnx.ModelProto:
+    """conv, relu, conv, relu, flatten, gemm: three activation quantizers
+    (the input, each ReLU's output) and three quantized ops."""
+    rng = np.random.default_rng(11)
+
+    def tensor(name: str, *shape: int) -> onnx.TensorProto:
+        return numpy_helper.from_array(
+            rng.normal(scale=0.5, size=shape).astype(np.float32), name
+        )
+
+    nodes = [
+        helper.make_node(
+            "Conv", ["x", "w1", "b1"], ["c1"], name="conv1", pads=[1, 1, 1, 1]
+        ),
+        helper.make_node("Relu", ["c1"], ["r1"], name="relu1"),
+        helper.make_node(
+            "Conv", ["r1", "w2", "b2"], ["c2"], name="conv2", pads=[1, 1, 1, 1]
+        ),
+        helper.make_node("Relu", ["c2"], ["r2"], name="relu2"),
+        helper.make_node("Flatten", ["r2"], ["f"], name="flatten"),
+        helper.make_node("Gemm", ["f", "fc"], ["y"], name="fc", transB=1),
+    ]
+    graph = helper.make_graph(
+        nodes,
+        "two_layer",
+        [helper.make_tensor_value_info("x", TensorProto.FLOAT, [1, 2, 4, 4])],
+        [helper.make_tensor_value_info("y", TensorProto.FLOAT, [1, 6])],
+        [
+            tensor("w1", 4, 2, 3, 3),
+            tensor("b1", 4),
+            tensor("w2", 4, 4, 3, 3),
+            tensor("b2", 4),
+            tensor("fc", 6, 64),
+        ],
+    )
+    model = helper.make_model(graph, opset_imports=[helper.make_opsetid("", 23)])
+    model.ir_version = 11
+    return model
+
+
+@pytest.fixture(scope="module")
+def quantized(tmp_path_factory: pytest.TempPathFactory) -> Any:
+    from npu_compile.pipeline import Quantization, quantize
+    from npu_frontend import import_model
+    from npu_frontend.mlir_reader import read_function
+    from npu_frontend.verify import verify
+
+    mp = pytest.MonkeyPatch()
+    mp.setenv("NPU_OPT", str(find_tool("npu-opt")))
+    tmp = tmp_path_factory.mktemp("guard")
+    imported = import_model(two_layer_model())
+    function = read_function(imported.generic)
+    rng = np.random.default_rng(5)
+    feeds = [rng.normal(size=(1, 2, 4, 4)).astype(np.float32) for _ in range(8)]
+    stats = calibration.collect(function, lambda: ([x] for x in feeds))
+    path = Path(tmp) / "two_layer.json"
+    calibration.write(
+        path, calibration.document("two_layer", function, imported.generic, stats, {})
+    )
+
+    def build(activations: bool) -> Any:
+        text = quantize(
+            imported.text, Quantization(path, "minmax-symmetric", activations)
+        )
+        return read_function(verify(text).generic)
+
+    stress = [[x * guard.STRESS_GAIN] for x in feeds]
+    yield build(True), build(False), stress
+    mp.undo()
+
+
+def test_the_module_has_its_quantizers_and_quantized_ops(quantized: Any) -> None:
+    function, doctored, _ = quantized
+    assert len(guard.activation_quantizers(function)) == 3
+    assert [op.location for op in guard.quantized_ops(function)] == [
+        "conv1",
+        "conv2",
+        "fc",
+    ]
+    assert guard.activation_quantizers(doctored) == []
+    assert len(guard.quantized_ops(doctored)) == 3
+
+
+def test_without_removes_exactly_the_named_quantizers(quantized: Any) -> None:
+    function, _, _ = quantized
+    pairs = guard.activation_quantizers(function)
+    reduced = guard.without(function, pairs[1:2])
+    assert guard.activation_quantizers(reduced) == [pairs[0], pairs[2]]
+    assert len(reduced.operations) == len(function.operations) - 2
+
+
+def test_the_guard_passes_an_applied_device_and_fails_a_doctored_one(
+    quantized: Any,
+) -> None:
+    function, doctored, stress = quantized
+    refs = guard.attribution_references(function, stress)
+    scale = float(np.max(np.abs(refs.reference)))
+    noise = np.random.default_rng(3).normal(
+        scale=1e-3 * scale, size=refs.reference.shape
+    )
+    applied = guard.attribute(refs, refs.reference + noise)
+    assert applied["passed"], applied
+
+    # The doctored module (weights quantized, no activation quantizer) run
+    # exactly: what a device that dropped every quantizer computes.
+    dropped_all = guard.exact_outputs(doctored, stress)
+    result = guard.attribute(refs, dropped_all)
+    assert not result["passed"]
+
+    # One dropped quantizer is named.
+    pairs = guard.activation_quantizers(function)
+    one = guard.exact_outputs(guard.without(function, pairs[1:2]), stress)
+    result = guard.attribute(refs, one)
+    assert not result["passed"]
+    assert result["dropped"] == [pairs[1].location]
+
+
+def test_the_bound_check_passes_the_exact_reference(quantized: Any) -> None:
+    function, _, stress = quantized
+    feeds = [[x / guard.STRESS_GAIN for x in feed] for feed in stress]
+    from npu_frontend import refexec
+
+    device = [
+        [r.value for r in refexec.execute(function, feed, samples=0)] for feed in feeds
+    ]
+    assert guard.bound_check(function, feeds, device)["passed"]
