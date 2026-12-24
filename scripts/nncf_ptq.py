@@ -158,6 +158,21 @@ def quantized_contractions(model: Any) -> list[str]:
     ]
 
 
+#: Ops that only convert or reshape a constant on its way to a weight
+#: quantizer: NNCF writes a depthwise convolution's weights as Constant,
+#: Convert, Reshape, FakeQuantize (D-0096).
+WEIGHT_PATH = ("Convert", "Reshape", "Unsqueeze", "Squeeze", "Transpose")
+
+
+def is_weight_quantizer(op: Any) -> bool:
+    """Whether a FakeQuantize's data input is a constant, through the ops of
+    `WEIGHT_PATH`."""
+    node = op.input_value(0).get_node()
+    while node.get_type_name() in WEIGHT_PATH:
+        node = node.input_value(0).get_node()
+    return bool(node.get_type_name() == "Constant")
+
+
 def bypassed(core: Any, xml: Path) -> Any:
     """The model with every activation FakeQuantize replaced by its input."""
     model = core.read_model(str(xml))
@@ -165,7 +180,7 @@ def bypassed(core: Any, xml: Path) -> Any:
     for op in model.get_ordered_ops():
         if op.get_type_name() != "FakeQuantize":
             continue
-        if source_type(op.input_value(0).get_node()) == "Constant":
+        if is_weight_quantizer(op):
             continue  # a weight quantizer stays
         op.output(0).replace(op.input_value(0))
         removed += 1

@@ -244,3 +244,40 @@ def test_the_crosscheck_summary_sees_one_changed_rank(
     original = module.summary_document()
     monkeypatch.setattr(module, "OUT", copy)
     assert module.summary_document() != original
+
+
+def nncf_script() -> ModuleType:
+    spec = importlib.util.spec_from_file_location(
+        "nncf_ptq", REPO / "scripts" / "nncf_ptq.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules["nncf_ptq"] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_nncf_bypass_keeps_a_depthwise_weight_quantizer(tmp_path: Path) -> None:
+    """D-0096: NNCF writes a depthwise convolution's weights as Constant,
+    Convert, Reshape, FakeQuantize; the bypass took that quantizer for an
+    activation one and removed it too."""
+    ov = pytest.importorskip("openvino")
+    ops = pytest.importorskip("openvino.opset13")
+    x = ops.parameter([1, 2, 4, 4], np.float32, name="x")
+    lo, hi = ops.constant(np.float32(-1.0)), ops.constant(np.float32(1.0))
+    act = ops.fake_quantize(x, lo, hi, lo, hi, 256)
+    weights = ops.constant(np.ones((2, 1, 3, 3), np.float16))
+    shaped = ops.reshape(
+        ops.convert(weights, "f32"), ops.constant(np.array([2, 1, 1, 3, 3])), False
+    )
+    wlo = ops.constant(np.full((2, 1, 1, 1, 1), -1.0, np.float32))
+    whi = ops.constant(np.full((2, 1, 1, 1, 1), 1.0, np.float32))
+    wq = ops.fake_quantize(shaped, wlo, whi, wlo, whi, 255)
+    y = ops.group_convolution(act, wq, [1, 1], [1, 1], [1, 1], [1, 1])
+    xml = tmp_path / "model.xml"
+    ov.save_model(ov.Model([y], [x], "dw"), str(xml), compress_to_fp16=False)
+    module = nncf_script()
+    model, removed = module.bypassed(ov.Core(), xml)
+    assert removed == 1
+    kinds = [op.get_type_name() for op in model.get_ordered_ops()]
+    assert kinds.count("FakeQuantize") == 1
