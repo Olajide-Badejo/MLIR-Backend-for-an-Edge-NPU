@@ -267,7 +267,7 @@ def check(args: argparse.Namespace) -> int:
     (args.work / "check.json").write_text(
         json.dumps(
             {
-                "baseline": str(args.baseline),
+                "baseline": shown(args.baseline),
                 "condition": args.condition,
                 "confirmed": doubtful,
                 "findings": [f.as_json() for f in findings],
@@ -281,6 +281,15 @@ def check(args: argparse.Namespace) -> int:
     if "regression" in kinds:
         return EXIT_REGRESSION
     return EXIT_REBASELINE if "rebaseline" in kinds else EXIT_OK
+
+
+def shown(path: Path) -> str:
+    """A path as recorded: relative to the repository when inside it, so a
+    committed check names no local directory."""
+    try:
+        return path.resolve().relative_to(REPO).as_posix()
+    except ValueError:
+        return path.name
 
 
 def csv(text: str) -> list[str]:
