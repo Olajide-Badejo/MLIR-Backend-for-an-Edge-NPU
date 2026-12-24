@@ -59,3 +59,4 @@ on `main`, 0011 to 0014 on `phase/p14-int8`) and stay readable at tag
 | 0052 | [The headline INT8 configuration, and NNCF as the comparator](adr/0052-headline-config-and-nncf.md) | Accepted | 2026-12-24 |
 | 0053 | [FP8 on the NPU 5010: accepted as storage, dropped as arithmetic](adr/0053-fp8-on-the-npu-5010.md) | Accepted | 2026-12-24 |
 | 0054 | [The compiler type of INT8 results: DRIVER where PLUGIN drops quantizers](adr/0054-int8-compiler-type.md) | Accepted | 2026-12-24 |
+| 0055 | [The INT8 accuracy audit: the collapses come from the policy and the method, and NNCF's failures from the compiler](adr/0055-int8-accuracy-audit.md) | Accepted | 2026-12-24 |

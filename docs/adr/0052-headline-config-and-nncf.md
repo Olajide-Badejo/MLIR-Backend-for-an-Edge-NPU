@@ -101,7 +101,8 @@ selection, and 0.21 and 0.32 percent top-1 on ImageNetV2.
 **NNCF.** NNCF's check passes only for `resnet18` (D-0089, D-0095). On
 ImageNetV2 it gets 56.97 percent top-1, 0.06 points above the headline
 `mse-symmetric` build. Its model is wrong on the NPU for the other three
-members, so no NNCF number is reported for them. For `efficientnet_b0`
+members, so no NNCF number is reported for them. The audit of ADR 0055
+later found the cause in Intel's compiler, not in NNCF (D-0089). For `efficientnet_b0`
 the check first passed at the stress scale alone. The ImageNetV2 run then
 showed chance accuracy, which led to the regular scale check (D-0095).
 

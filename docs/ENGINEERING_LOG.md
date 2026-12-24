@@ -7615,3 +7615,107 @@ item 6) are left to P7: P6 ran entirely on 2026-12-24.
 open question 1, a revised form validated on a new held-out set) is
 skipped for 3.0.0. It will be done after the release, together with the
 optional real ImageNet step.
+
+### P7, continued: the INT8 accuracy audit before merge
+
+**Why.** P7 put its three collapses down to the method or the networks,
+and NNCF's failures on the NPU to "upstream, not located". Nothing
+independent had checked either claim. The audit had to settle both before
+P7 merges, using only the Imagenette selection split. ImageNetV2 was
+never read (ADR 0055).
+
+**The cross-check.**
+- onnxruntime 1.32.0 with this project's policy, as far as it can
+  express it (`scripts/crosscheck.py`).
+- NNCF's models on OpenVINO's CPU plugin.
+- This project's own IR on the CPU plugin.
+
+On the selection split, this project's IR on the CPU is within 3.6
+points of its NPU runs everywhere, and mostly within 2. onnxruntime with
+the same policy collapses where this project collapses:
+- `mobilenet_v3_small`, at min-max and percentile: 3.6 to 10.4 percent,
+  against 4.2 to 18.6 for this project.
+- `efficientnet_b0` at min-max: 4.4 and 55.4, against 3.2 and 53.8.
+
+NNCF on the CPU survives `mobilenet_v3_small` (76.0 against FP32's 74.4),
+because it quantizes depthwise inputs per channel. So the collapses are
+not in the NPU, and an independent implementation of the same policy
+reproduces them.
+
+**Two onnxruntime traps.**
+- `CalibMaxIntermediateOutputs` throws away the MinMax calibrator's data,
+  so the calibration ended with "No data is collected".
+- `quantize_static` passes neither `num_bins` nor `num_quantized_bins` to
+  the entropy calibrator. Its defaults, 128 and 128, leave a single window,
+  so "entropy" at the defaults is min-max.
+
+The script drives the calibrator itself, 50 images at a time, writes
+onnxruntime's own calibration cache, and runs entropy a second time at
+2048 bins.
+
+**Localization.** Each quantizer was switched on alone in the reference
+interpreter, activations apart from weights.
+- In `mobilenet_v3_small`, one activation quantizer alone takes the output
+  from 18.8 dB (weights only) to 2.2 dB. It is the stem's hard swish
+  feeding the first depthwise convolution. One channel reaches 95 and
+  sets the range. Five channels each vary by less than 0.3 and get two
+  levels, and the BN fold gave those same channels depthwise weights up
+  to 24.6.
+  With that quantizer in float, the model scores 366 of 500 against
+  FP32's 372.
+- In `efficientnet_b0` at `minmax-asymmetric`, it is the same pattern:
+  the stem's SiLU into the first depthwise convolution, alone at 1.3 dB,
+  with nine milder culprits after it. One channel reaches 103, and the
+  narrow channels have depthwise weights up to 76. With the culprits in
+  float or per channel, the model scores 432 of 500 against FP32's 435.
+- In `mobilenet_v2` at `entropy-symmetric`, 21 quantizers each break the
+  model alone: 20 ReLU6 outputs clipped to 0.96 to 4.4 of 6, and the
+  classifier's input.
+- The two layers above 100 dB have inputs that are 0 on every SQNR image.
+  Their output is their bias, and the SQNR is the i32 bias rounding.
+
+**Entropy.** TensorRT's search as published clips the ReLU6 outputs harder
+than this project does: 0.747 of 6.0 against 1.49. The cause is the zero
+spike, 55 to 64 percent of the values in bin 0. The search cannot widen
+past twice the levels without spreading that bin over two bins of `Q`.
+NVIDIA's pytorch-quantization fixes it with `bins[0] = bins[1]`.
+onnxruntime's entropy at 2048 bins collapses `mobilenet_v2` to 0 of 500.
+
+**NNCF: a lucky false fix led to the real cause.**
+- The first probe made NNCF's per channel activation quantizers per
+  tensor. That seemed to fix `mobilenet_v2`, but the probe had changed 34
+  quantizers, and the model has only 17 per channel activation
+  quantizers.
+- The other 17 were depthwise weight quantizers. NNCF writes those as
+  Constant, Convert, Reshape, FakeQuantize, and the probe took them for
+  activations because of the Reshape. The NNCF check's bypass had the
+  same flaw (D-0096, fixed and measured again; no verdict changed).
+- With the probe corrected, the per tensor change fixes nothing. Reducing
+  the depthwise weight limits from (G, 1, 1, 1, kw) to one per output
+  channel fixes all three models on the NPU.
+- A minimal graph reproduces it with PLUGIN and DRIVER: 0.341 of the RMS
+  against 0.0038.
+
+So D-0089 is Intel's compiler, not NNCF. NNCF's models are right on the
+CPU, except that `efficientnet_b0` loses 15.0 points there, and that loss
+is NNCF's own.
+
+**Two defects of mine in the audit tool, both caught before any result
+used them.**
+- The culprit record found a quantized op's float counterpart by name
+  alone. It took a Gemm's bias add for the matmul and crashed (D-0097).
+- The per channel counterfactual gave a pair stored `i8` the zero points
+  of `ui8`. It reported per channel quantization as worse than per tensor
+  (D-0098).
+
+Both were fixed with a red test first. The affected runs were repeated.
+
+**The machine.** Four localization processes at the default thread count
+oversubscribed the 16 cores, and `efficientnet_b0` crawled at about one
+quantizer a minute. With four threads per process, and the weights one
+layer at a time skipped where they did not matter (`--skip-weights`, a
+new option), the same work went several times faster.
+
+**What did not change.** No INT8 model, policy, number or prediction
+changed. P8 gets the per channel counterfactuals as its starting
+evidence for mixed precision.

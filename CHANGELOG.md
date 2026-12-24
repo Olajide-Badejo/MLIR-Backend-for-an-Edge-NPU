@@ -73,6 +73,38 @@ written.
 - **Ties round half to even on the NPU**, the same as ONNX, under both
   compiler types (`scripts/rounding_probe.py`). This closes ADR 0024's
   TO VERIFY items.
+- **The INT8 accuracy audit** (ADR 0055). It ran on the Imagenette
+  selection split only, never on ImageNetV2.
+  - A CPU cross-check (`scripts/crosscheck.py`):
+    - onnxruntime 1.32.0 static quantization, set as close to this
+      project's policy as it can express;
+    - NNCF's models on OpenVINO's CPU plugin;
+    - this project's own IR on the CPU, beside its NPU runs.
+
+    `experiments/p7/crosscheck/summary.json` is recomputed in CI.
+  - Localization by quantizer in the reference interpreter
+    (`scripts/quant_audit.py`, `npu_quant.audit`). The
+    `mobilenet_v3_small` and `efficientnet_b0` collapses each come from
+    one activation quantizer: the stem's output, per tensor, into the
+    first depthwise convolution. onnxruntime with the same policy
+    collapses the same way.
+  - Entropy, checked against TensorRT's search as published, NVIDIA's
+    pytorch-quantization and onnxruntime. The `mobilenet_v2` collapse
+    comes from TensorRT's method on a ReLU6 output, whose zero bin holds
+    most of the mass. It is not a defect of this implementation.
+  - NNCF on the NPU (`scripts/nncf_attribution.py`). The failures of
+    D-0089 are Intel's compiler, which miscomputes a depthwise weight
+    FakeQuantize with one range per kernel column. The same models are
+    right on the CPU.
+  - Three defects of this project, each fixed after a red test:
+    - the NNCF check's bypassed model also removed the depthwise weight
+      quantizers (D-0096);
+    - the audit tool matched a float op by name alone and read a Gemm's
+      bias as its weights (D-0097);
+    - its per channel counterfactual clipped a pair stored `i8` (D-0098).
+
+    No verdict or reported number changed. No INT8 model changed, so the
+    policy and every result stay as they were.
 
 ### Phase P6: the cost model
 

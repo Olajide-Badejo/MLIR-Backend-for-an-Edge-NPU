@@ -30,6 +30,21 @@ latency measured.** It covers:
 - the FP8 probe;
 - two predictions committed before their measurements.
 
+**Then P7 was audited before merge** (ADR 0055). The audit used a CPU
+cross-check against onnxruntime and NNCF, and localization by quantizer in
+the reference interpreter, on the Imagenette selection split only. Its
+findings:
+- No INT8 collapse is a defect of this project. The `mobilenet_v3_small`
+  and `efficientnet_b0` collapses come from per tensor activation
+  quantization at the first depthwise input. The `mobilenet_v2` entropy
+  collapse comes from TensorRT's KL method on ReLU6 outputs.
+- NNCF's failures on the NPU are Intel's compiler (D-0089, corrected).
+- Three defects were fixed, each with a red test first, and none changed
+  a verdict:
+  - one in the NNCF check's bypass (D-0096);
+  - two in the audit's own tool (D-0097, D-0098).
+- No INT8 model, policy, number or prediction changed.
+
 Branch `phase/v3-p7-quantization`, cut from `main` at 19d9211. Local
 commits only; nothing pushed. P6's gate table is in the git history of
 this file. The details are in `docs/QUANTIZATION.md`.
@@ -56,13 +71,22 @@ this file. The details are in `docs/QUANTIZATION.md`.
    upstream with `efficientnet_b0`'s IR. The guard keeps every such build
    out of the numbers.
 3. **NNCF's defaults are wrong on this NPU for three of the four networks**
-   (D-0089). The comparator stands for `resnet18` only. Two options: report
-   upstream, or try NNCF's non-default presets (not asked for by the brief).
+   (D-0089). The audit located the cause in Intel's compiler, PLUGIN and
+   DRIVER alike: it miscomputes a depthwise weight FakeQuantize that has
+   one range per kernel column, which is how NNCF writes them. The models
+   are right on the CPU. The comparator stands for `resnet18` only. This
+   is worth reporting upstream with the minimal graph of
+   `scripts/nncf_attribution.py`.
 4. **The two mobile networks with SiLU and hard swish lose most of their
    accuracy in INT8.** `mobilenet_v3_small` drops 45.46 points and
    `efficientnet_b0` 2.25. Per channel activations, or keeping the stem's
    first depthwise layer in f16, would change the float policy (ADR 0049).
-   That decision belongs to P8 or later.
+   That decision belongs to P8 or later. The audit measured the evidence
+   on the selection split (ADR 0055). With the one stem quantizer per
+   channel, `mobilenet_v3_small` scores 73.2 percent at its headline,
+   against 18.4 as built and 74.4 for FP32. `efficientnet_b0` at
+   `minmax-asymmetric` scores 86.4 percent with its ten culprit quantizers
+   per channel, against 54.2 as built and 87.0 for FP32.
 5. **The bands on another day** (P6 item 6, P7 Deliverable 9). P7 ran
    entirely on 2026-12-24 UTC, so the two checks under
    `band_study.py condition`, cold and warm, are left to P8.
@@ -89,7 +113,7 @@ this file. The details are in `docs/QUANTIZATION.md`.
   member (`experiments/p7/headline.json`).
 - `run_benchmarks.py prepare` takes `--quantize`, `--nncf` and
   `--compiler-type`.
-- Next free ids: ADR 0055, defect D-0096.
+- Next free ids: ADR 0056, defect D-0099.
 
 ## Next command
 
@@ -102,4 +126,5 @@ cmake --build C:/dev/npu-mlir/build --target check-npu
 .venv\Scripts\python scripts\headline.py --check
 .venv\Scripts\python scripts\evaluate.py summary --check
 .venv\Scripts\python scripts\readme_measured.py --check
+.venv\Scripts\python scripts\crosscheck.py summary --check
 ```

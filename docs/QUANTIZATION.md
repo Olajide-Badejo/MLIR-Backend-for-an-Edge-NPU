@@ -27,11 +27,14 @@ The decisions behind this document are recorded in these ADRs:
 | [0052](adr/0052-headline-config-and-nncf.md) | The headline configuration, and NNCF as the comparator |
 | [0053](adr/0053-fp8-on-the-npu-5010.md) | FP8 on the NPU 5010 |
 | [0054](adr/0054-int8-compiler-type.md) | Which compiler type builds the INT8 results |
+| [0055](adr/0055-int8-accuracy-audit.md) | The INT8 accuracy audit: the collapses, entropy and NNCF |
 
 Every number below is quoted from `experiments/p7/summary.json`, which
 `scripts/quant_summary.py` builds from the committed result files and CI
-recomputes. The exception is the FP8 numbers, which come from
-`experiments/p7/fp8_probe.json`.
+recomputes. There are two exceptions:
+- the FP8 numbers, which come from `experiments/p7/fp8_probe.json`;
+- the audit's numbers, which come from `experiments/p7/crosscheck/`,
+  `experiments/p7/audit/` and `experiments/p7/nncf/attribution.json`.
 
 ## Pipeline
 
@@ -364,10 +367,186 @@ In `mobilenet_v3_small` and `efficientnet_b0`, a per tensor activation
 range after the stem's hard swish or SiLU leaves the first depthwise
 convolution only a few levels. Per channel activations, or keeping that
 layer in f16, are the obvious next steps (P8 and later). Neither is part
-of this phase's policy.
+of this phase's policy. The audit below confirmed this by localization
+and by an independent implementation.
 
 Entropy calibration clips ReLU6 outputs. It destroys `mobilenet_v2`
-(0.21 and 0.32 percent top-1) and costs `resnet18` 2.2 to 3.0 points.
+(0.21 and 0.32 percent top-1) and costs `resnet18` 2.2 to 3.0 points. The
+audit traced this to TensorRT's method itself, not to this
+implementation.
 
 NNCF at its defaults computes wrong results on the NPU for three of the
-four networks (D-0089). For `resnet18` it ties with this project's build.
+four networks (D-0089). The audit found the cause in Intel's compiler,
+not in NNCF. For `resnet18` it ties with this project's build.
+
+## The audit (ADR 0055)
+
+Before P7 merged, an audit asked of each collapse whether it is a defect
+of this project or what per tensor post-training quantization does to that
+network. It used the Imagenette selection split only and never read
+ImageNetV2. Its verdicts, with the reasoning, are in ADR 0055:
+- No collapse is a defect of this project.
+- Three defects were found and fixed, none of which changed a verdict:
+  one in the NNCF check (D-0096) and two in the audit's own tool (D-0097,
+  D-0098).
+- NNCF's failures on the NPU come from Intel's compiler (D-0089).
+
+### Steps and commands
+
+```
+# The CPU cross-check: onnxruntime, NNCF's IR, this project's IR
+python scripts/crosscheck.py ort --member M --work <dir>
+python scripts/crosscheck.py nncf-cpu --member M --xml <nncf>/M/model.xml --work <dir>
+python scripts/crosscheck.py project-cpu --member M --work <dir>
+python scripts/crosscheck.py summary [--check]
+# Localization by quantizer, in the reference interpreter
+python scripts/quant_audit.py localize --member M --config C --work <dir>
+python scripts/quant_audit.py entropy --member mobilenet_v2 --selection --work <dir>
+python scripts/quant_audit.py high-sqnr --member mobilenet_v3_small --config percentile-asymmetric --work <dir>
+# NNCF: the CPU against the NPU, one change at a time, and a minimal graph
+python scripts/nncf_attribution.py --nncf <nncf> --work <dir>
+```
+
+The results are under `experiments/p7/crosscheck/`, `experiments/p7/audit/`
+and `experiments/p7/nncf/attribution.json`. pytest recomputes the
+cross-check summary and the entropy thresholds from the committed files.
+
+### The cross-check (selection top-1 of 500, percent)
+
+A `-` in the NPU column marks a configuration whose guard failed under the
+member's compiler type, so it was not run. onnxruntime has no MSE
+calibrator. "2048 bins" is onnxruntime's entropy at 2048 histogram bins
+and 255 quantized bins. Its defaults (128 and 128) hardly search. The
+versions:
+- onnxruntime 1.32.0 on its CPU execution provider;
+- NNCF 3.5.0 and OpenVINO 2026.5.1, CPU plugin at f32.
+
+**`resnet18`** (FP32 75.4; NNCF on the CPU 75.6; this project's NPU runs with PLUGIN):
+
+| Configuration | This project, NPU | This project's IR, CPU | onnxruntime, CPU |
+|---|---|---|---|
+| `minmax-symmetric` | 76.2 | 76.0 | 76.2 |
+| `minmax-asymmetric` | 76.6 | 76.0 | 77.0 |
+| `percentile-symmetric` | 76.4 | 76.2 | 75.4 |
+| `percentile-asymmetric` | 76.4 | 75.8 | 76.2 |
+| `mse-symmetric` | 76.8 | 76.6 | no MSE |
+| `mse-asymmetric` | 76.2 | 76.2 | no MSE |
+| `entropy-symmetric` | 72.4 | 72.8 | 76.0 |
+| `entropy-asymmetric` | 72.2 | 72.0 | 76.4 |
+| `entropy-symmetric`, 2048 bins | - | - | 33.4 |
+| `entropy-asymmetric`, 2048 bins | - | - | 32.6 |
+
+**`mobilenet_v2`** (FP32 72.8; NNCF on the CPU 73.6; this project's NPU runs with PLUGIN):
+
+| Configuration | This project, NPU | This project's IR, CPU | onnxruntime, CPU |
+|---|---|---|---|
+| `minmax-symmetric` | 73.2 | 72.6 | 72.0 |
+| `minmax-asymmetric` | 72.8 | 73.2 | 72.8 |
+| `percentile-symmetric` | 72.4 | 72.6 | 72.2 |
+| `percentile-asymmetric` | 73.0 | 72.6 | 72.2 |
+| `mse-symmetric` | 73.0 | 72.8 | no MSE |
+| `mse-asymmetric` | 73.0 | 73.0 | no MSE |
+| `entropy-symmetric` | 0.0 | 0.0 | 73.2 |
+| `entropy-asymmetric` | 0.2 | 0.2 | 72.4 |
+| `entropy-symmetric`, 2048 bins | - | - | 0.0 |
+| `entropy-asymmetric`, 2048 bins | - | - | 0.0 |
+
+**`mobilenet_v3_small`** (FP32 74.4; NNCF on the CPU 76.0; this project's NPU runs with DRIVER):
+
+| Configuration | This project, NPU | This project's IR, CPU | onnxruntime, CPU |
+|---|---|---|---|
+| `minmax-symmetric` | - | 5.4 | 3.6 |
+| `minmax-asymmetric` | 4.6 | 4.2 | 4.4 |
+| `percentile-symmetric` | 5.4 | 7.2 | 4.8 |
+| `percentile-asymmetric` | 18.6 | 18.6 | 10.4 |
+| `mse-symmetric` | 4.6 | 4.6 | no MSE |
+| `mse-asymmetric` | 5.6 | 6.0 | no MSE |
+| `entropy-symmetric` | 13.8 | 13.8 | 1.2 |
+| `entropy-asymmetric` | 14.4 | 14.4 | 4.0 |
+| `entropy-symmetric`, 2048 bins | - | - | 0.0 |
+| `entropy-asymmetric`, 2048 bins | - | - | 0.2 |
+
+**`efficientnet_b0`** (FP32 87.0; NNCF on the CPU 72.0; this project's NPU runs with DRIVER):
+
+| Configuration | This project, NPU | This project's IR, CPU | onnxruntime, CPU |
+|---|---|---|---|
+| `minmax-symmetric` | 3.0 | 3.2 | 4.4 |
+| `minmax-asymmetric` | 52.6 | 53.8 | 55.4 |
+| `percentile-symmetric` | 64.8 | 63.4 | 65.0 |
+| `percentile-asymmetric` | 83.8 | 82.6 | 82.2 |
+| `mse-symmetric` | 54.4 | 50.8 | no MSE |
+| `mse-asymmetric` | - | 76.2 | no MSE |
+| `entropy-symmetric` | 80.4 | 80.2 | 25.8 |
+| `entropy-asymmetric` | - | 83.8 | 65.2 |
+| `entropy-symmetric`, 2048 bins | - | - | 65.2 |
+| `entropy-asymmetric`, 2048 bins | - | - | 72.4 |
+
+onnxruntime was set as close to this policy as it can express. The gaps
+are listed in ADR 0055:
+- symmetric activations are always int8, `a / 127`, even after a ReLU;
+- scales are f32, with no f16 limits;
+- there is no MSE calibrator;
+- the asymmetric percentile cuts half as much on each side;
+- entropy ranges are always symmetric;
+- histograms are rebinned between calibration chunks.
+
+### Localization
+
+| Collapse | Output SQNR, all / weights only / activations only, dB | Culprit (alone, dB) | Selection top-1 as built / culprit in float / culprit per channel (FP32) |
+|---|---|---|---|
+| `mobilenet_v3_small`, `percentile-asymmetric` | 2.44 / 18.79 / 2.16 | stem hard swish into the first depthwise convolution (2.22) | 18.4 / 73.2 / 73.2 (74.4) |
+| `mobilenet_v3_small`, `minmax-asymmetric` | 1.03 / 21.29 / 1.10 | the same (1.45), and `node_relu_2` (16.35) | 4.6 / 74.4 / 74.0 (74.4) |
+| `efficientnet_b0`, `minmax-asymmetric` | -0.72 / 20.66 / -0.35 | stem SiLU into the first depthwise convolution (1.28), and 9 milder | 54.2 / 86.4 / 86.4 (87.0) |
+| `efficientnet_b0`, `minmax-symmetric` | -1.41 / 20.58 / -1.43 | the same stem SiLU (2.76), and 15 milder, all stored `i8` | 3.6 / 84.0 / 84.8 (87.0) |
+| `mobilenet_v2`, `entropy-symmetric` | -0.77 / 19.34 / -0.78 | 20 ReLU6 outputs and the classifier's input (0.05 to 19.3) | 0.0 / 71.6 / 71.6 (72.8) |
+| `mobilenet_v2`, `entropy-asymmetric` | -0.33 / 19.36 / -0.33 | the same 21 (0.33 to 19.4) | 0.2 / 71.4 / 71.4 (72.8) |
+
+In `mobilenet_v3_small`, the culprit's range is set by one channel that
+reaches 95. Five channels each vary by less than 0.3, which spans about two
+of the 255 levels. The BN fold gave those same five channels the layer's largest
+depthwise weights, up to 24.6.
+
+The layers above 100 dB in the SQNR table (`mobilenet_v3_small`'s
+`node_conv2d_3` and `node_conv2d_14`) have inputs that are 0 on every SQNR
+image. Their output is their bias, and the SQNR is the i32 bias rounding.
+
+### Entropy against TensorRT, pytorch-quantization and onnxruntime
+
+The thresholds on `mobilenet_v2`'s committed histograms, in the
+activation's units (`experiments/p7/audit/mobilenet_v2-entropy.json`):
+
+| Tensor (consumer) | This project | TensorRT, 128 levels | TensorRT, this project's levels | pytorch-quantization | This project, first bin replaced | onnxruntime, defaults | onnxruntime, 2048 bins |
+|---|---|---|---|---|---|---|---|
+| `op:52` (`node_Conv_837`) | 1.488 | 0.747 | 2.997 | 4.397 | 4.714 | 6.000 | 0.750 |
+| `op:64` (`node_Conv_843`) | 0.958 | 0.747 | 1.497 | 4.087 | 4.251 | 6.000 | 0.750 |
+| `op:72` (`node_Conv_847`) | 1.494 | 2.622 | 1.497 | 6.000 | 6.000 | 6.000 | 2.244 |
+| `op:202` (`node_linear`) | 1.281 | 0.646 | 1.294 | 3.220 | 3.352 | 3.402 | 0.419 |
+
+The first three are ReLU6 outputs, with a maximum of 6.0. The last is the
+classifier's input, with a maximum of 5.185. This project's search clips
+13 of the network's 34 ReLU6 outputs below 1.5 of 6.0. In those 13, bin 0
+holds 55 to 78 percent of all values.
+
+This project follows TensorRT's published search. With 256 levels for an
+unsigned tensor it clips less than TensorRT's own 128. The collapse comes
+from the method: a zero spike in bin 0 stays in a chunk of its own only
+while the window is narrower than twice the levels, so the search stops
+there. NVIDIA's pytorch-quantization sets `bins[0] = bins[1]` first. With
+its ranges in place of this project's, `entropy-symmetric` scores 364 of
+500 on the selection split, which is FP32's 364. As built it scores 0.
+onnxruntime's entropy at 2048 bins collapses the model too (0 of 500).
+
+### NNCF on the CPU and on the NPU
+
+NNCF writes each depthwise weight FakeQuantize with limits of shape
+(G, 1, 1, 1, kw), one range per output channel and kernel column. Intel's
+compiler, PLUGIN and DRIVER alike, computes such a convolution wrongly. In
+a minimal graph the NPU's output is 0.341 of the RMS away from the CPU's,
+against 0.0038 with one range per output channel. Reducing NNCF's limits
+to one per output channel makes the NPU agree with the CPU on all three
+models (`experiments/p7/nncf/attribution.json`).
+
+On the CPU, NNCF's models score 75.6 (`resnet18`), 73.6 (`mobilenet_v2`),
+76.0 (`mobilenet_v3_small`) and 72.0 (`efficientnet_b0`, against 87.0 for
+FP32).
+
