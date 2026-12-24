@@ -6,12 +6,18 @@
 #
 #   lint            dash lint and its self test, reuse lint, ruff, black, mypy,
 #                   clang-format, the law 2 reachability check, the dialect
-#                   coverage check (docs/EXEMPTIONS.md, docs/adr/0025) and the
-#                   ovir, lowering and serializer coverage check (adr/0032)
-#   python          pytest on Windows and Linux, which includes compiling a
-#                   blob for NPU platform 5010 on a runner with no NPU; the
-#                   Windows job is the offline proof, because the Linux
-#                   OpenVINO wheel ships no NPU compiler (D-0075)
+#                   coverage check (docs/EXEMPTIONS.md, docs/adr/0025), the
+#                   ovir, lowering and serializer coverage check (adr/0032),
+#                   the regression baseline re-derived from the committed
+#                   variance study, and the README's measured section
+#                   regenerated from the committed results (adr/0039)
+#   python          pytest on Windows and Linux under coverage.py, which
+#                   includes compiling a blob for NPU platform 5010 on a
+#                   runner with no NPU, the result schema, prediction, band
+#                   arithmetic and README traceability tests; the Windows
+#                   job is the offline proof, because the Linux OpenVINO
+#                   wheel ships no NPU compiler (D-0075), and enforces the
+#                   Python line coverage floor (adr/0043)
 #   build-and-test  configure against the prebuilt LLVM 23.1.8 release asset,
 #                   build (npu-opt, npu-translate, npu-run, npu-objdump), run
 #                   check-npu (lit plus the GoogleTest suite), regenerate the
@@ -137,6 +143,18 @@ jobs:
       - name: ovir coverage
         run: python scripts/ovir_coverage.py
 
+      # The performance and correctness baseline must be what the committed
+      # variance study gives (docs/MEASUREMENT.md); its band arithmetic and
+      # the comparison rules are tested by pytest in the python jobs.
+      - name: regression baseline is derived from the variance study
+        run: python scripts/regression_baseline.py verify
+
+      # The README's measured section is what the committed results give;
+      # test_traceability.py, in the python jobs, traces every number in it
+      # and refuses a measurement outside it.
+      - name: README measured section is current
+        run: python scripts/readme_measured.py --check
+
   python:
     strategy:
       fail-fast: false
@@ -145,8 +163,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
+      # Full history: the prediction tests ask git whether a prediction's
+      # commit precedes the results that answer it, which a shallow
+      # checkout cannot say (docs/adr/0039).
       - name: Check out the repository
         uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v7
@@ -167,9 +190,22 @@ jobs:
       # reports compiler-unavailable and the test skips, naming the missing
       # library. A compiler that loads and then fails is red on both. The
       # on-device test is skipped and -ra prints why.
-      - name: pytest
+      # Under coverage.py (docs/adr/0043). On Windows the line coverage
+      # must reach the floor set in pyproject.toml from measurement; on
+      # Linux, where the offline compile has no compiler to load, it is
+      # reported and not gated.
+      - name: pytest under coverage
         shell: bash
-        run: python -m pytest
+        run: python -m coverage run -m pytest
+
+      - name: Python coverage floor
+        shell: bash
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            python -m coverage report
+          else
+            python -m coverage report --fail-under=0
+          fi
 
       - name: Keep the offline probe report
         if: always()
