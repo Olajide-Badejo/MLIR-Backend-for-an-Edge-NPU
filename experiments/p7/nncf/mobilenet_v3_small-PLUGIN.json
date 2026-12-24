@@ -2,8 +2,8 @@
  "schema": "npu-nncf/1",
  "member": "mobilenet_v3_small",
  "compiler_type": "PLUGIN",
- "timestamp_utc": "2026-12-24T15:57:08+00:00",
- "git_sha": "e9bb5c3dafe9e5b6a22d8d83d4f982b9d0f422c0",
+ "timestamp_utc": "2026-12-24T16:24:25+00:00",
+ "git_sha": "67df92a9dbdf9fbd31f9cf1dd8748678252727f0",
  "git_dirty": false,
  "environment": {
   "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
@@ -100,13 +100,26 @@
  "agreement": {
   "distance_to_quantized": 263.9257067359186,
   "distance_to_bypassed": 214.33060432613968,
+  "effect_of_bypassing_all": 198.19361270665746,
   "ratio": 1.3316559657578366,
+  "threshold": 0.5,
   "passed": false
+ },
+ "agreement_regular": {
+  "distance_to_quantized": 296.4820094634393,
+  "distance_to_bypassed": 283.66736194015783,
+  "effect_of_bypassing_all": 71.30445711933449,
+  "ratio": 4.157973027790531,
+  "threshold": 1.0,
+  "passed": false,
+  "top1_agrees_with_cpu": 0
  },
  "doctored": {
   "distance_to_quantized": 197.94734116750783,
   "distance_to_bypassed": 1.848617657022939,
+  "effect_of_bypassing_all": 198.19361270665746,
   "ratio": 0.9987574193951743,
+  "threshold": 0.5,
   "passed": false,
   "failed_as_required": true
  },
@@ -193,12 +206,12 @@
     "exec_type": "DPU"
    },
    {
-    "name": "node_Conv_567/WithoutBiases/fq_weights_1",
-    "exec_type": "Shave"
-   },
-   {
     "name": "node_hardsigmoid_6/fq_output_0",
     "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_567/WithoutBiases/fq_weights_1",
+    "exec_type": "Shave"
    },
    {
     "name": "node_hardsigmoid_7/fq_output_0",
@@ -589,31 +602,31 @@
    "name": "input",
    "layer_type": "Parameter",
    "exec_type": "DMA",
-   "real_time_us_median": 19.0
+   "real_time_us_median": 18.0
   },
   {
    "name": "node_Conv_507/WithoutBiases/fq_weights_1",
    "layer_type": "FakeQuantize",
    "exec_type": "Shave",
-   "real_time_us_median": 105.0
+   "real_time_us_median": 103.0
   },
   {
    "name": "node_Conv_505/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 115.0
+   "real_time_us_median": 113.0
   },
   {
    "name": "node_Conv_525/WithoutBiases",
    "layer_type": "GroupConvolution",
    "exec_type": "DPU",
-   "real_time_us_median": 1783.0
+   "real_time_us_median": 1784.0
   },
   {
    "name": "node_Conv_537/WithoutBiases",
    "layer_type": "GroupConvolution",
    "exec_type": "DPU",
-   "real_time_us_median": 6659.0
+   "real_time_us_median": 6661.0
   },
   {
    "name": "node_hardsigmoid_4/fq_output_0",
@@ -625,19 +638,19 @@
    "name": "node_Conv_555/WithoutBiases",
    "layer_type": "GroupConvolution",
    "exec_type": "DPU",
-   "real_time_us_median": 12174.0
+   "real_time_us_median": 12171.0
   },
   {
    "name": "node_Conv_561/WithoutBiases",
    "layer_type": "GroupConvolution",
    "exec_type": "DPU",
-   "real_time_us_median": 17636.0
+   "real_time_us_median": 17630.0
   },
   {
    "name": "node_Conv_567/WithoutBiases",
    "layer_type": "GroupConvolution",
    "exec_type": "DPU",
-   "real_time_us_median": 23026.0
+   "real_time_us_median": 23097.0
   },
   {
    "name": "input/fq_output_0",
@@ -661,55 +674,55 @@
    "name": "node_Conv_531/WithoutBiases",
    "layer_type": "GroupConvolution",
    "exec_type": "DPU",
-   "real_time_us_median": 4208.0
+   "real_time_us_median": 4209.0
   },
   {
    "name": "node_Conv_543/WithoutBiases",
    "layer_type": "GroupConvolution",
    "exec_type": "DPU",
-   "real_time_us_median": 7889.999999999999
+   "real_time_us_median": 7892.0
   },
   {
    "name": "node_Conv_549/WithoutBiases",
    "layer_type": "GroupConvolution",
    "exec_type": "DPU",
-   "real_time_us_median": 9427.0
+   "real_time_us_median": 9426.0
   },
   {
    "name": "node_mul_6",
    "layer_type": "Multiply",
    "exec_type": "DPU",
-   "real_time_us_median": 17617.0
+   "real_time_us_median": 17612.0
   },
   {
    "name": "node_mul_7",
    "layer_type": "Multiply",
    "exec_type": "DPU",
-   "real_time_us_median": 23006.0
+   "real_time_us_median": 23078.0
   },
   {
    "name": "node_mul_8",
    "layer_type": "Multiply",
    "exec_type": "DPU",
-   "real_time_us_median": 23070.0
+   "real_time_us_median": 23141.0
   },
   {
    "name": "node_Conv_507/WithoutBiases",
    "layer_type": "GroupConvolution",
    "exec_type": "DPU",
-   "real_time_us_median": 100.0
+   "real_time_us_median": 98.0
   },
   {
    "name": "node_conv2d_2/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 103.0
+   "real_time_us_median": 101.0
   },
   {
    "name": "node_Conv_513/WithoutBiases/fq_weights_1",
    "layer_type": "FakeQuantize",
    "exec_type": "Shave",
-   "real_time_us_median": 466.0
+   "real_time_us_median": 465.0
   },
   {
    "name": "node_Conv_519/WithoutBiases/fq_weights_1",
@@ -727,31 +740,31 @@
    "name": "node_Conv_511/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 1736.0
+   "real_time_us_median": 1737.0
   },
   {
    "name": "node_Conv_525/WithoutBiases/fq_weights_1",
    "layer_type": "FakeQuantize",
    "exec_type": "Shave",
-   "real_time_us_median": 1732.0
+   "real_time_us_median": 1733.0
   },
   {
    "name": "node_conv2d_3/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 98.0
+   "real_time_us_median": 96.0
   },
   {
    "name": "node_Conv_509/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 815.0
+   "real_time_us_median": 816.0
   },
   {
    "name": "node_relu_2/fq_output_0",
    "layer_type": "FakeQuantize",
    "exec_type": "DPU",
-   "real_time_us_median": 1660.0
+   "real_time_us_median": 1662.0
   },
   {
    "name": "node_mean",
@@ -763,37 +776,37 @@
    "name": "node_hardsigmoid",
    "layer_type": "HardSigmoid",
    "exec_type": "Shave",
-   "real_time_us_median": 6.0
+   "real_time_us_median": 7.0
   },
   {
    "name": "node_Conv_515/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 1646.0
+   "real_time_us_median": 1648.0
   },
   {
    "name": "node_Conv_517/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 1645.0
+   "real_time_us_median": 1647.0
   },
   {
    "name": "node_hardsigmoid/fq_output_0",
    "layer_type": "FakeQuantize",
    "exec_type": "DPU",
-   "real_time_us_median": 354.0
+   "real_time_us_median": 355.0
   },
   {
    "name": "node_relu_4/fq_output_0",
    "layer_type": "FakeQuantize",
    "exec_type": "DPU",
-   "real_time_us_median": 1288.0
+   "real_time_us_median": 1289.0
   },
   {
    "name": "node_Conv_523/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 1292.0
+   "real_time_us_median": 1293.0
   },
   {
    "name": "node_Conv_521/WithoutBiases",
@@ -841,7 +854,7 @@
    "name": "node_conv2d_18/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 2451.0
+   "real_time_us_median": 2450.0
   },
   {
    "name": "node_add",
@@ -853,19 +866,19 @@
    "name": "node_conv2d_19/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 2447.0
+   "real_time_us_median": 2448.0
   },
   {
    "name": "node_Conv_537/WithoutBiases/fq_weights_1",
    "layer_type": "FakeQuantize",
    "exec_type": "Shave",
-   "real_time_us_median": 4868.0
+   "real_time_us_median": 4869.0
   },
   {
    "name": "node_mul_2",
    "layer_type": "Multiply",
    "exec_type": "DPU",
-   "real_time_us_median": 2459.0
+   "real_time_us_median": 2461.0
   },
   {
    "name": "node_mean_1",
@@ -877,7 +890,7 @@
    "name": "node_Conv_533/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 2455.0
+   "real_time_us_median": 2457.0
   },
   {
    "name": "node_hardsigmoid_1",
@@ -895,7 +908,7 @@
    "name": "node_Conv_535/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 2451.0
+   "real_time_us_median": 2453.0
   },
   {
    "name": "node_conv2d_23/WithoutBiases",
@@ -925,7 +938,7 @@
    "name": "node_mul_3",
    "layer_type": "Multiply",
    "exec_type": "DPU",
-   "real_time_us_median": 3664.0
+   "real_time_us_median": 3666.0
   },
   {
    "name": "node_hardsigmoid_2",
@@ -949,25 +962,25 @@
    "name": "node_Conv_539/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 1240.0
+   "real_time_us_median": 1242.0
   },
   {
    "name": "node_Conv_541/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 1242.0
+   "real_time_us_median": 1243.0
   },
   {
    "name": "node_conv2d_29/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 1251.0
+   "real_time_us_median": 1253.0
   },
   {
    "name": "node_conv2d_28/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 1250.0
+   "real_time_us_median": 1252.0
   },
   {
    "name": "node_mean_3",
@@ -979,31 +992,31 @@
    "name": "node_Conv_549/WithoutBiases/fq_weights_1",
    "layer_type": "FakeQuantize",
    "exec_type": "Shave",
-   "real_time_us_median": 2764.0
+   "real_time_us_median": 2765.0
   },
   {
    "name": "node_mul_4",
    "layer_type": "Multiply",
    "exec_type": "DPU",
-   "real_time_us_median": 2765.0
+   "real_time_us_median": 2764.0
   },
   {
    "name": "node_Conv_547/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 2766.0
+   "real_time_us_median": 2765.0
   },
   {
    "name": "node_hardsigmoid_3",
    "layer_type": "HardSigmoid",
    "exec_type": "Shave",
-   "real_time_us_median": 5.0
+   "real_time_us_median": 6.0
   },
   {
    "name": "node_hardsigmoid_3/fq_output_0",
    "layer_type": "FakeQuantize",
    "exec_type": "DPU",
-   "real_time_us_median": 1215.0
+   "real_time_us_median": 1216.0
   },
   {
    "name": "node_Conv_545/WithoutBiases",
@@ -1012,28 +1025,28 @@
    "real_time_us_median": 1539.0
   },
   {
-   "name": "node_conv2d_33/WithoutBiases",
-   "layer_type": "Convolution",
-   "exec_type": "DPU",
-   "real_time_us_median": 1548.0
-  },
-  {
    "name": "node_add_2",
    "layer_type": "Add",
    "exec_type": "DPU",
    "real_time_us_median": 0.0
   },
   {
+   "name": "node_conv2d_33/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 1547.0
+  },
+  {
    "name": "node_conv2d_34/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 1546.0
+   "real_time_us_median": 1545.0
   },
   {
    "name": "node_Conv_555/WithoutBiases/fq_weights_1",
    "layer_type": "FakeQuantize",
    "exec_type": "Shave",
-   "real_time_us_median": 4268.0
+   "real_time_us_median": 4265.0
   },
   {
    "name": "node_mean_4",
@@ -1051,25 +1064,25 @@
    "name": "node_mul_5",
    "layer_type": "Multiply",
    "exec_type": "DPU",
-   "real_time_us_median": 4259.0
+   "real_time_us_median": 4257.0
   },
   {
    "name": "node_Conv_551/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 2738.0
+   "real_time_us_median": 2736.0
   },
   {
    "name": "node_Conv_553/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 2740.0
+   "real_time_us_median": 2738.0
   },
   {
    "name": "node_conv2d_38/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 2741.0
+   "real_time_us_median": 2740.0
   },
   {
    "name": "node_mean_5",
@@ -1081,19 +1094,19 @@
    "name": "node_conv2d_39/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 2739.0
+   "real_time_us_median": 2738.0
   },
   {
    "name": "node_Conv_561/WithoutBiases/fq_weights_1",
    "layer_type": "FakeQuantize",
    "exec_type": "Shave",
-   "real_time_us_median": 8180.0
+   "real_time_us_median": 8179.000000000001
   },
   {
    "name": "node_hardsigmoid_5",
    "layer_type": "HardSigmoid",
    "exec_type": "Shave",
-   "real_time_us_median": 5.0
+   "real_time_us_median": 4.0
   },
   {
    "name": "node_hardsigmoid_5/fq_output_0",
@@ -1105,7 +1118,7 @@
    "name": "node_Conv_557/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 5461.0
+   "real_time_us_median": 5458.0
   },
   {
    "name": "node_add_3",
@@ -1117,19 +1130,19 @@
    "name": "node_Conv_559/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 5459.0
-  },
-  {
-   "name": "node_conv2d_43/WithoutBiases",
-   "layer_type": "Convolution",
-   "exec_type": "DPU",
-   "real_time_us_median": 5467.0
+   "real_time_us_median": 5455.0
   },
   {
    "name": "node_mean_6",
    "layer_type": "ReduceMean",
    "exec_type": "DPU",
    "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_conv2d_43/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 5463.0
   },
   {
    "name": "node_hardsigmoid_6",
@@ -1141,13 +1154,7 @@
    "name": "node_conv2d_44/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 5460.0
-  },
-  {
-   "name": "node_Conv_567/WithoutBiases/fq_weights_1",
-   "layer_type": "FakeQuantize",
-   "exec_type": "Shave",
-   "real_time_us_median": 10822.0
+   "real_time_us_median": 5458.0
   },
   {
    "name": "node_hardsigmoid_6/fq_output_0",
@@ -1156,16 +1163,22 @@
    "real_time_us_median": 5438.0
   },
   {
+   "name": "node_Conv_567/WithoutBiases/fq_weights_1",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 10899.0
+  },
+  {
    "name": "node_Conv_563/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 5388.0
+   "real_time_us_median": 5465.0
   },
   {
    "name": "node_Conv_565/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 5387.0
+   "real_time_us_median": 5464.0
   },
   {
    "name": "node_mean_7",
@@ -1177,7 +1190,7 @@
    "name": "node_conv2d_48/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 5394.0
+   "real_time_us_median": 5470.0
   },
   {
    "name": "node_hardsigmoid_7",
@@ -1189,19 +1202,19 @@
    "name": "node_conv2d_49/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 5389.0
+   "real_time_us_median": 5465.0
   },
   {
    "name": "node_hardsigmoid_7/fq_output_0",
    "layer_type": "FakeQuantize",
    "exec_type": "DPU",
-   "real_time_us_median": 5366.0
+   "real_time_us_median": 5442.0
   },
   {
    "name": "node_Conv_569/WithoutBiases",
    "layer_type": "Convolution",
    "exec_type": "DPU",
-   "real_time_us_median": 5435.0
+   "real_time_us_median": 5509.0
   },
   {
    "name": "node_add_4",
@@ -1219,7 +1232,7 @@
    "name": "node_linear/WithoutBiases",
    "layer_type": "MatMul",
    "exec_type": "DPU",
-   "real_time_us_median": 68.0
+   "real_time_us_median": 67.0
   },
   {
    "name": "node_mean_8",
@@ -1237,13 +1250,13 @@
    "name": "node_hardsigmoid_8/fq_output_0",
    "layer_type": "FakeQuantize",
    "exec_type": "DPU",
-   "real_time_us_median": 11.0
+   "real_time_us_median": 12.0
   },
   {
    "name": "node_linear_1/WithoutBiases",
    "layer_type": "MatMul",
    "exec_type": "DPU",
-   "real_time_us_median": 46.0
+   "real_time_us_median": 44.0
   },
   {
    "name": "node_add_5",
