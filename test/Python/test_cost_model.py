@@ -6,8 +6,9 @@
 The inventory's mapping rules on small hand made IRs; the constants file's
 labels (law 4) and the trace of every calibrated constant to committed sweep
 results, none of them a suite member; the model's arithmetic; and the
-committed calibration, recomputed here from the committed inventory and
-sweep results. Each check is shown able to fail.
+committed calibration and validation reports, recomputed here from the
+committed inventories, results and constants. Each check is shown able to
+fail.
 """
 
 from __future__ import annotations
@@ -20,13 +21,14 @@ from typing import Any
 
 import pytest
 from npu_bench import results
-from npu_cost import calibrate, data, inventory, model
+from npu_cost import calibrate, data, inventory, model, validate
 
 REPO = Path(__file__).resolve().parents[2]
 P6 = REPO / "experiments" / "p6"
 SWEEP_INVENTORY = P6 / "inventory" / "sweep.json"
 SUITE_INVENTORY = P6 / "inventory" / "suite.json"
 CALIBRATION = P6 / "calibration.json"
+VALIDATION = P6 / "validation_error.json"
 
 
 # =============================================================================
@@ -437,6 +439,48 @@ def test_a_class_without_constants_falls_back_and_says_so() -> None:
 # =============================================================================
 # The committed reports, recomputed.
 # =============================================================================
+
+
+def _validation_inputs() -> tuple[dict[str, Any], dict[str, Any]]:
+    report = json.loads(VALIDATION.read_text(encoding="utf-8"))
+    paths = sorted(
+        {REPO / f for m in report["members"].values() for f in m["result_files"]}
+    )
+    return report, data.measured_models(paths, REPO)
+
+
+def test_the_committed_validation_error_is_recomputed() -> None:
+    report, measured = _validation_inputs()
+    inv = data.load_inventory(SUITE_INVENTORY)
+    constants = model.load_constants()
+    again = validate.validate(
+        inv, measured, constants, prediction=report["prediction_id"]
+    )
+    assert results.dumps(again) + "\n" == VALIDATION.read_text(encoding="utf-8")
+    assert len(report["members"]) == 38
+    # Every profiled layer is in the report: SHAVE and DMA layers too.
+    for name, m in measured.items():
+        assert len(report["layers"][name]) == len(m.layers), name
+    units = {row["type"].split("/")[1] for v in report["layers"].values() for row in v}
+    assert units == {"DPU", "Shave", "DMA"}
+    # The check goes red when a constant moves.
+    document = copy.deepcopy(constants.document)
+    document["constants"]["conv.efficiency"]["value"] *= 1.01
+    moved = validate.validate(
+        inv, measured, model.Constants(document), prediction=report["prediction_id"]
+    )
+    assert results.dumps(moved) + "\n" != VALIDATION.read_text(encoding="utf-8")
+
+
+def test_the_validation_names_its_prediction_and_never_read_a_sweep() -> None:
+    report, _ = _validation_inputs()
+    assert report["prediction_id"] == "p6-cost-model-error"
+    for name, member in report["members"].items():
+        assert not name.startswith("sw_")
+        for f in member["result_files"]:
+            document = results.load_result(REPO / f)
+            assert document["prediction_id"] == "p6-cost-model-error"
+            assert "sweep_model" not in document["manifest"]
 
 
 def test_the_calibration_is_reproduced_from_the_sweep() -> None:

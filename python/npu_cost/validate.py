@@ -137,6 +137,7 @@ def validate(
             k: error_summary(v) for k, v in sorted(dma_by_type.items())
         },
         "busy_all_layers": error_summary([p for v in by_type.values() for p in v]),
+        "dma_all_layers": error_summary([p for v in dma_by_type.values() for p in v]),
         "measured_zero_busy": dict(sorted(zero_measured.items())),
         "layers_by_mapping": dict(sorted(by_mapping.items())),
         "device": error_summary(
