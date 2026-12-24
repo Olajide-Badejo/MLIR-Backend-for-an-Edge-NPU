@@ -64,11 +64,11 @@ PLAN = [
 
 
 SURVEY_PROCESSES = 3
-VARIANCE = REPO / "experiments" / "p5" / "variance"
+VARIANCE = REPO / "experiments" / "p5" / "variance-steady"
 
 
 def whole_model_threshold(member: str, precision: str) -> float | None:
-    """The variance study's split of the member's pooled device time, if
+    """The second variance study's split of the member's pooled device time, if
     the study found it bimodal (device time is unaffected by D-0086)."""
     path = VARIANCE / f"{member}-O0-{precision}-variance.json"
     if not path.exists():
@@ -292,7 +292,7 @@ def main(argv: list[str] | None = None) -> int:
         "content_hash": results.content_hash(),
         "thresholds_from": (
             "the survey: each bimodal layer's split of its pooled durations; "
-            "the whole model's from experiments/p5/variance"
+            "the whole model's from experiments/p5/variance-steady"
         ),
         "plan_warmup_warmup_ms_idle_us": [list(p) for p in PLAN],
         "survey": surveyed,
