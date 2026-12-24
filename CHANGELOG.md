@@ -37,9 +37,18 @@ written.
   as much as on the SHAVE.
 - **The regression baseline** (`scripts/regression_baseline.py`,
   `experiments/baseline/baseline.json`): exact per blob for correctness,
-  bands from the second study's session spread for timing; a timing-only
+  bands from the session spread for timing (see below); a timing-only
   violation must repeat in a second session to stand. `--inject hash` and
   `--inject slow` prove it fails.
+- **The band robustness study** (`scripts/band_study.py`,
+  `experiments/p5/band-robustness`, ADR 0044): 8 more sessions over four
+  hours, alternating cold (30 minutes idle) and warm (after 10 minutes of
+  rebuilds), each condition recorded in the manifests. The bands are now
+  derived from both studies, 14 sessions, with the rule unchanged, and a
+  cold and a warm check in fresh sessions passed with zero confirmed
+  failures (`experiments/p5/band-validation`). A band whose lower limit is
+  below zero prints as `0 (slowdown only)`; `regression_baseline.py --out`
+  is now `--baseline`.
 - **Energy** (`experiments/p5/energy_sources.json`, ADR 0042): no NPU power
   source exists on Windows Home without elevation or an install; the
   package RAPL counter is read and recorded, and energy per inference stays
