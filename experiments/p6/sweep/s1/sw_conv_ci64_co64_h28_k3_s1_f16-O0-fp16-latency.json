@@ -1,0 +1,261 @@
+{
+ "cell": {
+  "group": "sweep",
+  "member": "sw_conv_ci64_co64_h28_k3_s1_f16",
+  "mode": "latency",
+  "name": "sw_conv_ci64_co64_h28_k3_s1_f16-O0-fp16-latency",
+  "opt_level": "O0",
+  "precision": "fp16"
+ },
+ "content_hash": "28bb3883a27964491b48e6b6620d92ebde9bb9589ce4705812499818e5610d9b",
+ "energy": {
+  "npu_energy_mj_per_inference": null,
+  "npu_energy_mj_per_inference_null_reason": "no NPU power or energy source is exposed on Windows 11 Home without an install; the package's RAPL counters include the CPU cores, the graphics and the uncore, so an NPU share would be an estimate, and this project never estimates (ADR 0042, experiments/p5/energy_sources.json)",
+  "package_energy_mj_per_inference": null,
+  "package_energy_mj_per_inference_null_reason": "the package RAPL energy counter (Energy Meter, RAPL_Package0_PKG) is readable, but a per inference figure needs the idle package draw subtracted, and that draw moves by more than an inference's share on this machine (ADR 0042, experiments/p5/energy_sources.json); recorded as not trustworthy rather than estimated"
+ },
+ "kind": "latency",
+ "manifest": {
+  "blob": {
+   "bin_sha256": "ff773fe1043675c6ef4376825aeddccf925cbb82e1f040991824ea9390abff7b",
+   "bytes": 118913,
+   "file": "sw_conv_ci64_co64_h28_k3_s1_f16.blob",
+   "inputs": {
+    "input": {
+     "file": "input_0.npy",
+     "sha256": "73de3d6e6a64caedc6be13aef6c570b5a397dc7c6f1813f7af8782a4834edfd3"
+    }
+   },
+   "model_sha256": "e0dc7e11b922e9bc9fd2e9f15bb5955f96e3f5981528487071175efcff58b69f",
+   "sha256": "0285b8d5b37bcfce000403d3d50796a9a47382c43227dc30860e4f5b2f5c12b4",
+   "xml_sha256": "e3d99add65f7db8c53d10f5b4b44ea5ea013f25be2f8cfc1cba14400fffb2e11"
+  },
+  "compiler_type": "PLUGIN",
+  "compiler_version": 524293,
+  "cooldown_s": 2.0,
+  "cpu_load_at_start": {
+   "api": "GetSystemTimes",
+   "busy_fraction": 0.0254,
+   "interval_s": 1.0
+  },
+  "cpu_model": "Intel(R) Core(TM) Ultra 9 386H",
+  "device_architecture": "5010",
+  "device_name": "Intel(R) AI Boost",
+  "driver_version": 1004841,
+  "git_dirty": false,
+  "git_sha": "8a088c810a4ce167fd4ea124df4a200c6ac20914",
+  "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+  "os": "Windows-11-10.0.26300-SP0",
+  "pins": {
+   "compiler_type": "PLUGIN",
+   "inference_precision_hint": "f16",
+   "performance_hint": "LATENCY",
+   "platform": "5010"
+  },
+  "power_mode": {
+   "api": "powrprof PowerGetActiveScheme, PowerGetEffectiveOverlayScheme and PowerGetActualOverlayScheme (the overlay calls are exported but not documented by Microsoft)",
+   "overlay_actual": "Best performance",
+   "overlay_actual_guid": "ded574b5-45a0-4f42-8737-46345c09c238",
+   "overlay_effective": "Best power efficiency",
+   "overlay_effective_guid": "961cc777-2547-4f9d-8174-7d86181b8a7a",
+   "scheme": "Balanced",
+   "scheme_guid": "381b4222-f694-41f0-9685-ff5bb260df2e"
+  },
+  "power_source": {
+   "api": "GetSystemPowerStatus",
+   "battery_percent": 80,
+   "source": "ac"
+  },
+  "python": "3.12.10",
+  "run_order_position": 29,
+  "session": "p6-sweep-1",
+  "sweep_model": {
+   "generator": "npu_cost.sweep",
+   "generator_version": "1.0.0",
+   "model_sha256": "e0dc7e11b922e9bc9fd2e9f15bb5955f96e3f5981528487071175efcff58b69f",
+   "name": "sw_conv_ci64_co64_h28_k3_s1_f16",
+   "op": "conv",
+   "params": {
+    "ci": 64,
+    "co": 64,
+    "h": 28,
+    "k": 3,
+    "s": 1
+   },
+   "precision": "fp16"
+  },
+  "thermal_at_start": {
+   "source": "performance counter \\Thermal Zone Information(*)\\High Precision Temperature (tenths of a kelvin)",
+   "what": "ACPI thermal zones: the firmware's view, not a die sensor",
+   "zones_celsius": {
+    "\\_TZ.THRM": 38.05
+   }
+  },
+  "timestamp_utc": "2026-12-24T10:31:56+00:00",
+  "tools": {
+   "npu-run": {
+    "driver_api_version": "1.16",
+    "driver_umd_file_version": "32.0.100.4841",
+    "git_dirty": "false",
+    "git_sha": "051303250dc015bceed369b259525f509e0fe787",
+    "name": "npu-run.exe",
+    "sha256": "3a9de336cfde9b19dc317a426718b6bc245561a53ba7fb26ff4b29c225d5e060"
+   }
+  },
+  "vendor_profile": {
+   "meaning": "undocumented by ASUS; recorded raw. The values are compared between results, not interpreted",
+   "raw": {
+    "OPData.Mode": 2,
+    "ThrottleModeOnAC": 2,
+    "ThrottleModeOnDC": 1
+   },
+   "registry_key": "HKLM\\SOFTWARE\\ASUS\\Armoury Crate Service\\ThrottlePlugin\\ROG ATKStatus",
+   "vendor": "ASUS Armoury Crate"
+  }
+ },
+ "metrics": {
+  "device_time_source": "zeCommandListAppendWriteGlobalTimestamp before and after pfnAppendGraphExecute, converted with the device timer frequency",
+  "device_us": {
+   "ci95_high": 32.8125,
+   "ci95_low": 32.60351562500001,
+   "ci95_method": "percentile bootstrap of the median, 2000 resamples, seed 20261223",
+   "iqr": 0.6901041666666714,
+   "max": 34.6875,
+   "mean": 32.68776041666667,
+   "median": 32.68229166666667,
+   "min": 31.041666666666668,
+   "n": 200,
+   "p25": 32.34375,
+   "p75": 33.03385416666667
+  },
+  "host_latency_what": "zeCommandQueueExecuteCommandLists to the return of the event and fence waits, steady clock; no copies inside",
+  "host_overhead_us": {
+   "ci95_high": 37.05208333333333,
+   "ci95_low": 36.81666666666667,
+   "ci95_method": "percentile bootstrap of the median, 2000 resamples, seed 20261223",
+   "iqr": 1.25416666666667,
+   "max": 250.17291666666665,
+   "mean": 39.93423958333334,
+   "median": 36.938541666666666,
+   "min": 33.73333333333333,
+   "n": 200,
+   "p25": 36.19947916666667,
+   "p75": 37.45364583333334
+  },
+  "host_us": {
+   "ci95_high": 69.8,
+   "ci95_low": 69.5,
+   "ci95_method": "percentile bootstrap of the median, 2000 resamples, seed 20261223",
+   "iqr": 1.3999999999999915,
+   "max": 282.1,
+   "mean": 72.62200000000001,
+   "median": 69.65,
+   "min": 65.4,
+   "n": 200,
+   "p25": 68.9,
+   "p75": 70.3
+  },
+  "output_sha256": ["c1302876413d7daf7e2067f534ea72a437e8156f08a0d493b543b7ac7dd559ce"],
+  "profile": {
+   "alignment_error": null,
+   "blob_equals_pinned": false,
+   "blob_sha256": "5d1cd3d7432ab6b75c7a5ac6883196aaad3c4690675b64ece8796ce68316765f",
+   "compile_config": {
+    "INFERENCE_PRECISION_HINT": "f16",
+    "NPU_COMPILER_TYPE": "PLUGIN",
+    "NPU_PLATFORM": "5010",
+    "PERFORMANCE_HINT": "LATENCY",
+    "PERF_COUNT": "YES"
+   },
+   "device_us_while_profiling": {
+    "ci95_high": 42.70833333333333,
+    "ci95_low": 42.135416666666664,
+    "ci95_method": "percentile bootstrap of the median, 2000 resamples, seed 20261223",
+    "iqr": 0.78125,
+    "max": 49.010416666666664,
+    "mean": 42.69618055555556,
+    "median": 42.47395833333333,
+    "min": 37.34375,
+    "n": 30,
+    "p25": 41.979166666666664,
+    "p75": 42.760416666666664
+   },
+   "layers": [
+    {
+     "dma_us": {
+      "max": 24.108,
+      "mean": 23.079966666666667,
+      "median": 23.6155,
+      "min": 14.263,
+      "n": 30,
+      "p25": 23.537,
+      "p5": 19.012550000000005,
+      "p75": 23.7975,
+      "p95": 23.9868
+     },
+     "dpu_us": {
+      "max": 14.217,
+      "mean": 14.064033333333333,
+      "median": 14.061,
+      "min": 13.903,
+      "n": 30,
+      "p25": 14.00825,
+      "p5": 13.955,
+      "p75": 14.113,
+      "p95": 14.217
+     },
+     "duration_us": {
+      "ci95_high": 18.516624999999994,
+      "ci95_low": 18.333000000000002,
+      "ci95_method": "percentile bootstrap of the median, 2000 resamples, seed 20261223",
+      "iqr": 0.35124999999999673,
+      "max": 19.062,
+      "mean": 18.2013,
+      "median": 18.386,
+      "min": 13.593,
+      "n": 30,
+      "p25": 18.333000000000002,
+      "p75": 18.68425
+     },
+     "exec_type": "DPU",
+     "layer_type": "Convolution",
+     "name": "conv",
+     "samples_duration_ns": [14427, 13593, 18282, 18333, 18177, 18646, 18541, 18386, 18698, 18333, 18802, 18334, 18490, 18854, 18697, 18333, 18437, 18333, 18438, 18177, 18490, 18333, 18282, 18697, 18385, 18229, 18386, 18854, 19062, 19010],
+     "start_us_last_run": 0.0,
+     "sw_us": {
+      "max": 0.0,
+      "mean": 0.0,
+      "median": 0.0,
+      "min": 0.0,
+      "n": 30,
+      "p25": 0.0,
+      "p5": 0.0,
+      "p75": 0.0,
+      "p95": 0.0
+     }
+    }
+   ],
+   "layers_aligned_by": "name",
+   "runs": 30,
+   "runs_reordered": 0,
+   "samples_device_ns_while_profiling": [37343.75, 48854.166666666664, 42760.416666666664, 42760.416666666664, 42552.083333333336, 42760.416666666664, 41718.75, 41979.166666666664, 42187.5, 43125, 41822.916666666664, 41927.083333333336, 41197.916666666664, 49010.416666666664, 42552.083333333336, 41406.25, 42291.666666666664, 42812.5, 41666.666666666664, 42656.25, 43385.416666666664, 42135.416666666664, 41979.166666666664, 44427.083333333336, 42500, 42604.166666666664, 42187.5, 42447.916666666664, 43489.583333333336, 42343.75],
+   "samples_idle_ns": [100, 8953100, 399100, 338900, 381500, 324700, 326500, 380400, 347200, 359900, 317600, 315900, 313400, 372600, 364600, 312000, 356600, 303300, 335600, 352400, 352200, 315800, 344800, 306000, 300500, 303600, 353800, 299600, 305600, 302100],
+   "source": "pfnProfilingQueryGetData(ZE_GRAPH_PROFILING_LAYER_LEVEL)",
+   "warmup": 20,
+   "warmup_ms": 2000
+  },
+  "runs": 200,
+  "samples_device_ns": [33906.25, 32656.25, 32395.833333333332, 32968.75, 32447.916666666668, 32604.166666666668, 31666.666666666668, 32395.833333333332, 32500, 31718.75, 32343.75, 32395.833333333332, 32447.916666666668, 31666.666666666668, 32187.5, 32395.833333333332, 32968.75, 31510.416666666668, 32291.666666666668, 32291.666666666668, 31614.583333333332, 32656.25, 32447.916666666668, 31770.833333333332, 32343.75, 32604.166666666668, 32864.583333333336, 32656.25, 32343.75, 32708.333333333332, 31510.416666666668, 32812.5, 31093.75, 33020.833333333336, 32447.916666666668, 32447.916666666668, 32187.5, 32968.75, 32447.916666666668, 32708.333333333332, 31718.75, 32291.666666666668, 32291.666666666668, 32656.25, 32708.333333333332, 32552.083333333332, 32343.75, 31718.75, 32500, 32916.666666666664, 32760.416666666668, 32604.166666666668, 31041.666666666668, 32604.166666666668, 31927.083333333332, 32291.666666666668, 32500, 31770.833333333332, 32239.583333333332, 32864.583333333336, 32968.75, 33229.166666666664, 32500, 32500, 31666.666666666668, 32447.916666666668, 32447.916666666668, 31927.083333333332, 32447.916666666668, 33177.083333333336, 32604.166666666668, 32604.166666666668, 32447.916666666668, 32552.083333333332, 32239.583333333332, 32968.75, 33697.916666666664, 31979.166666666668, 33072.916666666664, 32552.083333333332, 32500, 32656.25, 32968.75, 32291.666666666668, 32864.583333333336, 32968.75, 32447.916666666668, 32500, 32968.75, 32968.75, 33229.166666666664, 34687.5, 32291.666666666668, 33645.833333333336, 32864.583333333336, 32708.333333333332, 32552.083333333332, 32656.25, 32343.75, 31510.416666666668, 31927.083333333332, 32604.166666666668, 31093.75, 31927.083333333332, 32395.833333333332, 32447.916666666668, 31458.333333333332, 33229.166666666664, 32864.583333333336, 33593.75, 33333.333333333336, 33489.583333333336, 33437.5, 33802.083333333336, 33437.5, 33125, 33541.666666666664, 33229.166666666664, 33177.083333333336, 33489.583333333336, 34010.416666666664, 32968.75, 32968.75, 33958.333333333336, 33125, 33177.083333333336, 33385.416666666664, 33177.083333333336, 33020.833333333336, 33072.916666666664, 32291.666666666668, 33072.916666666664, 32760.416666666668, 33854.166666666664, 33020.833333333336, 33281.25, 33177.083333333336, 33802.083333333336, 32916.666666666664, 33020.833333333336, 32187.5, 33072.916666666664, 33072.916666666664, 32812.5, 33385.416666666664, 33229.166666666664, 32968.75, 34635.416666666664, 32187.5, 33229.166666666664, 32395.833333333332, 32864.583333333336, 32083.333333333332, 33645.833333333336, 32968.75, 33020.833333333336, 31562.5, 33489.583333333336, 32812.5, 33385.416666666664, 32135.416666666668, 32552.083333333332, 32708.333333333332, 32343.75, 32864.583333333336, 33281.25, 32760.416666666668, 32395.833333333332, 33020.833333333336, 33125, 31979.166666666668, 33333.333333333336, 32916.666666666664, 32812.5, 32968.75, 32135.416666666668, 32864.583333333336, 32656.25, 33229.166666666664, 33072.916666666664, 32395.833333333332, 32187.5, 31718.75, 33437.5, 32812.5, 33177.083333333336, 32968.75, 32708.333333333332, 31614.583333333332, 32083.333333333332, 33593.75, 31927.083333333332, 32968.75, 32500, 33020.833333333336, 32083.333333333332, 32760.416666666668, 32500, 32812.5, 33072.916666666664],
+  "samples_host_ns": [68200, 68600, 66500, 68100, 66400, 68600, 65400, 68700, 68700, 69300, 133700, 99800, 72800, 70800, 70000, 69600, 69800, 69000, 69400, 70200, 69000, 69800, 69100, 69000, 69400, 70000, 69600, 70300, 69300, 70100, 68500, 69800, 68200, 70000, 69500, 69700, 70000, 70600, 69700, 70000, 68700, 69200, 70300, 70100, 71100, 70400, 69600, 69600, 69800, 70400, 69900, 70000, 68300, 70200, 69500, 70500, 69400, 68900, 68800, 70300, 69800, 70700, 69600, 70600, 68800, 70100, 67700, 282100, 108000, 88300, 84300, 82100, 89100, 70000, 85300, 87200, 89400, 86500, 82700, 80400, 78100, 69700, 69300, 71100, 70400, 72100, 69700, 66600, 69100, 88000, 111200, 74400, 71000, 71400, 70100, 80500, 89700, 103100, 68800, 66700, 66400, 69600, 66000, 67300, 67600, 69500, 65400, 73700, 69600, 68400, 70200, 69100, 70300, 70000, 69000, 69300, 69900, 70200, 68900, 70000, 69700, 68900, 68600, 70000, 68900, 69000, 69600, 71000, 70400, 70800, 69400, 70600, 69900, 71000, 69600, 69400, 69600, 69800, 68600, 68800, 68200, 70200, 70200, 70200, 70300, 70200, 69900, 70400, 68000, 69100, 68100, 68600, 67300, 69800, 69300, 69800, 68500, 70500, 68900, 69900, 69000, 68600, 68200, 68000, 69200, 69100, 68700, 68300, 68900, 68900, 68600, 70300, 69200, 69500, 70400, 68800, 69800, 69200, 69700, 69600, 68900, 68900, 68400, 70200, 70100, 70100, 69700, 69100, 68000, 68700, 71000, 68800, 69100, 69100, 70000, 68900, 69700, 69200, 69400, 69800],
+  "warmup": 20,
+  "warmup_done": {
+   "elapsed_ms": 2000.0161,
+   "runs": 21439
+  },
+  "warmup_ms": 2000
+ },
+ "prediction_id": null,
+ "prediction_sha": null,
+ "schema": "npu-result",
+ "schema_version": 1
+}
