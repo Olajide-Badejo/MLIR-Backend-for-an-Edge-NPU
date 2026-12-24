@@ -11,6 +11,7 @@ definitions in `npu_quant.methods`, not read back from the code.
 from __future__ import annotations
 
 import math
+from collections.abc import Iterator
 from pathlib import Path
 
 import numpy as np
@@ -347,7 +348,11 @@ def test_the_determinism_check_sees_one_changed_input(
     changed[2][0, 1, 2, 3] += 0.5
     texts = []
     for inputs in (feeds, changed):
-        stats = calibration.collect(function, lambda i=inputs: ([x] for x in i))
+
+        def source(i: list[np.ndarray] = inputs) -> Iterator[list[np.ndarray]]:
+            return ([x] for x in i)
+
+        stats = calibration.collect(function, source)
         doc = calibration.document("tiny", function, imported.generic, stats, {})
         texts.append(calibration.dumps(doc))
     assert texts[0] != texts[1]
