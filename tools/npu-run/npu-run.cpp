@@ -44,6 +44,7 @@
 #include <cstring>
 #include <ctime>
 #include <map>
+#include <optional>
 #include <thread>
 
 using namespace npu::rt;
@@ -559,6 +560,12 @@ int run(Report &report) {
   const double warmupElapsedMs =
       std::chrono::duration<double, std::milli>(Clock::now() - warmupStart)
           .count();
+  // The query attached at load has been there since the first warmup run;
+  // after a long warmup it reads back no layers at all (D-0087). The first
+  // timed run gets a fresh one, as every later run does.
+  if (gi.profilingQueryAttached && profile)
+    if (auto err = g.renewProfilingQuery())
+      return deviceFailure(report, std::move(err));
   std::vector<double> hostNs, deviceNs, overheadNs, idleNs;
   bool deviceComplete = true;
   std::vector<std::vector<LayerProfile>> profiles;
@@ -655,23 +662,37 @@ int run(Report &report) {
   timing["samples_device_ns"] = std::move(deviceSamples);
   report.root["timing"] = std::move(timing);
 
-  if (!profiles.empty()) {
+  // A run whose query reads back no layers gives no profile sample; which
+  // runs did is recorded (D-0087).
+  std::vector<size_t> kept;
+  json::Array runsWithoutLayers;
+  for (size_t r = 0; r < profiles.size(); ++r) {
+    if (profiles[r].empty())
+      runsWithoutLayers.push_back(static_cast<int64_t>(r));
+    else
+      kept.push_back(r);
+  }
+  if (!kept.empty()) {
     json::Array layers;
-    const auto &last = profiles.back();
+    const auto &last = profiles[kept.back()];
     // The driver's order changes between runs where branches run side by
     // side, so every run's layers are lined up with the last run's by name
     // (D-0086). Position would mix two layers' samples.
     std::vector<std::vector<std::string>> names;
-    for (const auto &p : profiles) {
+    for (size_t r : kept) {
       std::vector<std::string> run;
-      for (const auto &l : p)
+      for (const auto &l : profiles[r])
         run.push_back(l.name);
       names.push_back(std::move(run));
     }
-    auto aligned = alignLayersByName(names, profiles.size() - 1);
+    // Taken out of the Expected at once: testing an Expected after its
+    // error was taken marks it unchecked again.
+    std::optional<LayerAlignment> aligned;
     std::string alignmentError;
-    if (!aligned)
-      alignmentError = llvm::toString(aligned.takeError());
+    if (auto a = alignLayersByName(names, names.size() - 1))
+      aligned = std::move(*a);
+    else
+      alignmentError = llvm::toString(a.takeError());
     for (size_t l = 0; l < last.size(); ++l) {
       json::Object layer{
           {"name", last[l].name},
@@ -689,8 +710,8 @@ int run(Report &report) {
       };
       if (aligned) {
         std::vector<double> dur, dpu, sw, dma;
-        for (size_t r = 0; r < profiles.size(); ++r) {
-          const LayerProfile &run = profiles[r][aligned->index[r][l]];
+        for (size_t k = 0; k < kept.size(); ++k) {
+          const LayerProfile &run = profiles[kept[k]][aligned->index[k][l]];
           dur.push_back(static_cast<double>(run.durationNs));
           dpu.push_back(static_cast<double>(run.dpuNs));
           sw.push_back(static_cast<double>(run.swNs));
@@ -711,8 +732,9 @@ int run(Report &report) {
         {"level", "layer"},
         {"source", "pfnProfilingQueryGetData(ZE_GRAPH_PROFILING_LAYER_LEVEL)"},
         {"iterations_profiled", static_cast<int64_t>(profiles.size())},
+        {"runs_without_layers", std::move(runsWithoutLayers)},
         {"aligned_by", "name"},
-        {"layers_aligned", static_cast<bool>(aligned)},
+        {"layers_aligned", aligned.has_value()},
         {"layers", std::move(layers)},
     };
     if (aligned)
@@ -721,6 +743,17 @@ int run(Report &report) {
     else
       profileJson["alignment_error"] = alignmentError;
     report.root["profile"] = std::move(profileJson);
+  } else if (!profiles.empty()) {
+    report.root["profile"] = json::Object{
+        {"level", "layer"},
+        {"source", "pfnProfilingQueryGetData(ZE_GRAPH_PROFILING_LAYER_LEVEL)"},
+        {"iterations_profiled", static_cast<int64_t>(profiles.size())},
+        {"runs_without_layers", std::move(runsWithoutLayers)},
+        {"aligned_by", "name"},
+        {"layers_aligned", false},
+        {"alignment_error", "no profiled run read back any layer"},
+        {"layers", json::Array()},
+    };
   } else if (profile) {
     report.root["profile"] = nullptr;
   }

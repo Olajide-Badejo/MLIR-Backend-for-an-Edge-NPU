@@ -4697,3 +4697,56 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
 - **Resolved:** 2026-12-23. When constants were written and the weights are
   empty, the serializer writes one zero byte, which no Const covers;
   `test/Target/OpenVINOIR/empty-weights.mlir` checks the layer and the byte.
+
+### D-0086 npu-run built each layer's profile samples by position, and the driver's order moves
+
+- **Found:** 2026-12-23, P5, when the variance study's summary refused to
+  pool the profiled layers of `efficientnet_b0` across sessions: the
+  sessions listed `node_mul_8` and `node_mul_13` in opposite orders.
+- **Reproduce:** at ea61679, `npu-run <member>.profile.blob --profile
+  --warmup 20 --iterations 30` on `efficientnet_b0`, three processes. The
+  layer listed at position 12 is `node_mul_14` in two of them and
+  `node_Conv_780` in the third, and its 30 samples hold both layers'
+  durations: median 27.6 us with a maximum of 778 us in one process,
+  median 764.7 us with a minimum of 27.0 us in another. Four of the five
+  trained models showed the same in the study; `lenet` and the
+  microbenchmarks did not.
+- **What was wrong:** npu-run summarised position `l` of every run's
+  profile as one layer. The driver lists a run's layers in an order of its
+  own that changes from run to run where branches can run side by side (a
+  squeeze and excitation block, an attention block): with layers lined up
+  by name, 20 to 28 of 30 runs of `mobilenet_v3_small`, `efficientnet_b0`
+  and `vit_tiny_patch16_224` list them in another order than the last run,
+  and 0 of 30 of `lenet`. The P1 cross-check used models whose order did
+  not move, which is why it did not show there. Whole model device time
+  is not affected.
+- **Resolved:** 2026-12-24. `alignLayersByName` lines every run up with the
+  last run's names and refuses a repeated or missing name (gtest
+  `Profile.*`); npu-run reports `aligned_by`, `runs_reordered`, or the
+  alignment error and no samples. The variance study's per layer modes,
+  recorded by position, are null with this reason, and
+  `scripts/shave_modes.py` measures them again by name. With alignment,
+  `node_mul_14` is 754 to 779 us in all 30 runs.
+
+### D-0087 npu-run's first profiled run read a query attached since the first warmup run
+
+- **Found:** 2026-12-24, P5, when the second variance study's first session
+  stopped at `mobilenet_v3_small`: with `--warmup-ms 2000` the first
+  profiled run read back no layers.
+- **Reproduce:** at 4b93f57, `npu-run mobilenet_v3_small.profile.blob
+  --profile --warmup 20 --warmup-ms 2000 --iterations 30` reports
+  `run 0 lists 0 layers, the reference 90`. The same build then aborted
+  instead of reporting it, because the code tested the `Expected` holding
+  the alignment again after taking its error, which marks it unchecked.
+- **What was wrong:** the query attached when the graph loads is renewed
+  after every timed run (D-0076) but not after the warmup, so the first
+  timed run read a query that had been attached since the first warmup
+  run. By D-0076's rule that reports the first warmup's execution; after
+  thousands of warmup runs it reported nothing. With the query renewed
+  after the warmup, a run occasionally still reads back no layers after a
+  long warmup (run 4 of 30 for `efficientnet_b0`, runs 1 and 6 for
+  `vit_tiny_patch16_224`); why is not known.
+- **Resolved:** 2026-12-24. The query is renewed after the warmup; a run
+  that reads back no layers gives no profile sample and is listed in
+  `profile.runs_without_layers`; the alignment is taken out of its
+  `Expected` at once.
