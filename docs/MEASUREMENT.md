@@ -38,6 +38,9 @@ python scripts/variance_study.py summarise --raw R3 --out experiments/p5/band-ro
     --prediction p5-band-robustness
 python scripts/band_study.py excursions --variance experiments/p5/band-robustness \
     --baseline-rev REV --out experiments/p5/band-robustness/excursions.json
+python scripts/run_benchmarks.py latency --work W --warmup-ms 2000 \
+    --prediction p6-cost-model-error --out experiments/p6/validation/s1
+python scripts/cost_sweep.py latency --work SW --out experiments/p6/sweep/s1   # docs/COST_MODEL.md
 python scripts/regression_baseline.py record               # experiments/baseline/
 python scripts/regression_baseline.py check --work W2      # the local regression check
 python scripts/band_study.py condition warm --load-build build-ci -- \
@@ -109,7 +112,15 @@ waits), `host_overhead_us` (per run, host minus device), each a summary;
 profiling, how npu-run lined the runs' layers up (`layers_aligned_by`:
 `name`; `position` in results from before D-0086), how many runs listed
 them in another order (`runs_reordered`), and per layer `name`,
-`layer_type`, `exec_type`, a summary of `duration_us` and every sample.
+`layer_type`, `exec_type`, a summary of `duration_us` (the span: first
+task's start to last compute task's end) and every sample; since P6 also
+summaries of `dpu_us`, `sw_us` and `dma_us` (each engine's busy time, summed
+over the layer's tasks, tiles and DMA engines) and `start_us_last_run`.
+The cost model predicts the busy times, not the span (ADR 0045). A sweep
+result (`scripts/cost_sweep.py`, group `sweep`) also carries
+`manifest.sweep_model`: the generator, its version, the model's name, op,
+precision, parameters and sha256, which must equal the blob's
+`model_sha256`.
 
 **`throughput`**: `route` (ADR 0040), `in_flight` (the K values),
 `window_s`, `windows`, and per K a summary of inferences per second over

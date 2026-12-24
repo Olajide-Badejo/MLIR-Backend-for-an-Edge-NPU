@@ -49,3 +49,6 @@ on `main`, 0011 to 0014 on `phase/p14-int8`) and stay readable at tag
 | 0042 | [Energy: no trustworthy NPU power source on Windows 11 Home, so energy is null](adr/0042-energy-measurement.md) | Accepted | 2026-12-24 |
 | 0043 | [Coverage floors: a Python floor by coverage.py, and the C++ gap](adr/0043-coverage-floors.md) | Accepted | 2026-12-24 |
 | 0044 | [Timing bands from cold and warm sessions, validated in fresh checks](adr/0044-band-robustness.md) | Accepted | 2026-12-24 |
+| 0045 | [The cost model's form, its validation target, and the layer inventory](adr/0045-cost-model-form-and-layer-inventory.md) | Accepted | 2026-12-24 |
+| 0046 | [The cost model's calibration on a sweep, and its validation on the suite](adr/0046-cost-model-calibration-and-validation.md) | Accepted | 2026-12-24 |
+| 0047 | [The cross-check against Intel's VPUNN cost model](adr/0047-intel-cost-model-cross-check.md) | Accepted | 2026-12-24 |

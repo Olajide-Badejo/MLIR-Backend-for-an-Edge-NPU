@@ -12,6 +12,39 @@ place of the simulated edge NPU. The repository is renamed
 v2 line's entries, which shipped as `v2.0.0` (tag at e1a94d3); they are left as
 written.
 
+### Phase P6: the cost model
+
+- **The layer inventory** (`npu_cost.inventory`, ADR 0045): each profiled
+  layer mapped to the IR by name, by type and order when the compiler
+  renamed it, or reported as a compiler layer, never dropped; every other
+  IR node joins a layer; the layer list of an IR predicted from fusion
+  rules. Inventories of the sweep and the suite in
+  `experiments/p6/inventory`.
+- **The harness keeps each profiled layer's DPU, SHAVE and DMA busy
+  times** (`dpu_us`, `sw_us`, `dma_us`), and `latency --prediction`
+  records the committed prediction a cell answers.
+- **The sweep** (`npu_cost.sweep`, `scripts/cost_sweep.py`, ADR 0046): 152
+  deterministic single op models in FP16, INT8 through QDQ and FP16 with
+  FP32 graph boundaries, each identified by its parameters and content
+  hash, never in the suite; two sessions with the P5 protocol in
+  `experiments/p6/sweep`.
+- **The analytic model** (`npu_cost.model`, `python -m npu_cost`): per
+  layer busy time on its own engine as a smooth roofline per class, DMA
+  busy time with a spill past the scratchpad, wall time with each unit's
+  effective parallelism, device time; every constant labelled in
+  `python/npu_cost/constants_5010.json` as an assumption with its source,
+  calibrated with its fit and result files, or inferred with its evidence.
+- **Calibrated on the sweep only, validated on the suite** (ADR 0046):
+  prediction `p6-cost-model-error` committed first; 11 of its 17 points
+  met. Single op models and MatMul, Add, MVN, Convert and Transpose layers
+  are predicted usefully; convolutions, depthwise convolutions, broadcast
+  Multiplies, pools and SHAVE activations inside a network, and a
+  network's device time, are not. `experiments/p6/validation_error.json`,
+  recomputed in CI; a traced README section.
+- **The cross-check against Intel's VPUNN cost model** (ADR 0047): Apache
+  2.0, supports NPU 5, built locally with no install; per layer DPU
+  predictions compared in `experiments/p6/intel_crosscheck.json`.
+
 ### Phase P5: measurement, the variance studies, the baselines
 
 - **The result schema, manifest and content hash** (`npu_bench.results`,
