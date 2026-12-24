@@ -62,6 +62,10 @@ from npu_quant import device, feeds, guard, methods  # noqa: E402
 from npu_suite import manifest as suite  # noqa: E402
 
 SCHEMA = "npu-int8-guard/2"
+#: The input scales a quantizer inert on the stress inputs is looked at again
+#: with (1 is the regular inputs).
+INERT_GAINS = (1.0, 0.5, 0.25, 2.0)
+STRESS_AND_INERT_GAINS = "4, 1, 0.5, 0.25, 2"
 TRAINED = ("resnet18", "mobilenet_v2", "mobilenet_v3_small", "efficientnet_b0")
 SYNTHETIC = (
     "lenet",
@@ -304,24 +308,39 @@ def differential_stage(
     checked_on = ["stress"] * len(references)
     function = read_function(verify(text).generic)
     # A quantizer inert on the stress inputs may only be saturated there (a
-    # squeeze and excitation gate at 0 or 1): check it on the regular ones.
+    # squeeze and excitation gate at 0 or 1): look again on the regular
+    # inputs and on scaled copies of them, in `INERT_GAINS` order, and judge
+    # it on the first where the reference sees it.
     inert = [i for i, r in enumerate(references) if not np.any(r)]
     if inert:
         regular = regular_feeds(member)
-        q_regular = guard.exact_outputs(function, regular)
-        base_regular = stress_outputs(device.Runner(core, blob.data), regular)
+        variant_blobs = {i: device.compile_ir(core, xmls[i], compiler) for i in inert}
+        base_runner = device.Runner(core, blob.data)
+        for gain in INERT_GAINS:
+            pending = [i for i in inert if checked_on[i] == "stress"]
+            if not pending:
+                break
+            inputs = feeds.stressed(regular, gain)
+            q_out = guard.exact_outputs(function, inputs)
+            base_out = stress_outputs(base_runner, inputs)
+            for i in pending:
+                change = (
+                    guard.exact_outputs(
+                        guard.without(function, [refs.quantizers[i]]), inputs
+                    )
+                    - q_out
+                )
+                if not np.any(change):
+                    continue
+                references[i] = change
+                device_changes[i] = (
+                    stress_outputs(device.Runner(core, variant_blobs[i].data), inputs)
+                    - base_out
+                )
+                checked_on[i] = f"inputs times {gain:g}"
         for i in inert:
-            quantizer = refs.quantizers[i]
-            references[i] = (
-                guard.exact_outputs(guard.without(function, [quantizer]), regular)
-                - q_regular
-            )
-            variant_blob = device.compile_ir(core, xmls[i], compiler)
-            device_changes[i] = (
-                stress_outputs(device.Runner(core, variant_blob.data), regular)
-                - base_regular
-            )
-            checked_on[i] = "regular"
+            if checked_on[i] == "stress":
+                checked_on[i] = f"inert at gains {STRESS_AND_INERT_GAINS}"
     differential = guard.differential_check(
         [q.location for q in refs.quantizers], references, device_changes
     )
