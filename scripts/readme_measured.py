@@ -190,7 +190,7 @@ def _delta(run: dict[str, Any] | None, key: str) -> str:
     if run is None or key not in run["percent"]:
         return "not run"
     d = run["percent"][key]["top1"]
-    return f"{d['delta']:+.1f} [{d['ci95'][0]:+.1f} to {d['ci95'][1]:+.1f}]"
+    return f"{d['delta']:+.2f} [{d['ci95'][0]:+.2f} to {d['ci95'][1]:+.2f}]"
 
 
 def _device(times: list[float | None]) -> str:
@@ -205,7 +205,14 @@ def int8_section() -> str:
     (which ``test_quantization_accuracy.py`` recomputes from the committed
     accuracy, guard and latency files)."""
     summary = json.loads(P7_SUMMARY.read_text(encoding="utf-8"))
-    environment = summary.get("environment", {})
+    env = summary.get("environment", {})
+    compilers = env.get("compiler_versions", {})
+    versions = (
+        f"OpenVINO {env.get('openvino_version')}, NPU driver "
+        f"`{env.get('npu_driver_version')}`, compiler `{compilers.get('PLUGIN')}` "
+        f"(PLUGIN) and `{compilers.get('DRIVER')}` (DRIVER) as OpenVINO reports "
+        f"them, NNCF {env.get('nncf_version')}"
+    )
     lines = [
         "",
         "**INT8 post-training quantization, ImageNetV2 matched frequency (10000 "
@@ -219,10 +226,11 @@ def int8_section() -> str:
         "the device by the D-0080 guard (`docs/adr/0050-the-d0080-guard.md`). "
         "NNCF is OpenVINO's own quantizer at its defaults on the same "
         "calibration images, for comparison. Device time is the median of each "
-        "of two sessions (`docs/QUANTIZATION.md`); it is Intel's compiler's "
+        "of two sessions (`docs/QUANTIZATION.md`); FP16's accuracy and device "
+        "time are measured with the row's compiler type. It is Intel's compiler's "
         "work at `-O0`, an ablation, not this project's. Compiler type per row "
         "(`docs/adr/0054-int8-compiler-type.md`); versions: "
-        f"{environment.get('versions', 'see the result manifests')}. Generated "
+        f"{versions}. Generated "
         "by `scripts/readme_measured.py` from `experiments/p7/summary.json`.",
         "",
         "| Model | Compiler type | Headline | FP32 top-1 | FP16 top-1 | "
@@ -237,14 +245,17 @@ def int8_section() -> str:
             continue
         runs = acc["runs"]
         fp16 = runs.get("fp16_driver") or runs.get("fp16")
+        failed = "fails its check (`D-0089`)"
+        nncf_failed = acc.get("nncf_check_passed") is False
         lines.append(
             f"| `{member}` | {acc['compiler_type']} | `{acc['headline_config']}` | "
             f"{_acc(runs.get('fp32'))} | {_acc(fp16)} | "
             f"{_acc(runs.get('int8_headline'))} | "
             f"{_delta(runs.get('int8_headline'), 'delta_vs_fp32')} | "
-            f"{_acc(runs.get('nncf'))} | {_device(lat['device_us']['fp16_partner'])} | "
+            f"{failed if nncf_failed else _acc(runs.get('nncf'))} | "
+            f"{_device(lat['device_us']['fp16_partner'])} | "
             f"{_device(lat['device_us']['int8'])} | "
-            f"{_device(lat['device_us']['nncf'])} |"
+            f"{failed if nncf_failed else _device(lat['device_us']['nncf'])} |"
         )
     lines.append("")
     return "\n".join(lines)

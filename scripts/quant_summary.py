@@ -19,7 +19,8 @@ cells of `experiments/p7/`, and writes `experiments/p7/summary.json`:
   prediction `p7-int8-latency` names, each with its bracket and whether it
   was met;
 * `coverage`: per member, the INT8 build's DPU contraction layers and their
-  summed span against FP16's same layers, from the latency cells' profile;
+  summed DPU busy time against FP16's same layers (median over the
+  profiled runs of the first session's latency cell);
 * `sqnr`: computed output SQNR of every configuration and device SQNR.
 
 docs/QUANTIZATION.md and the README's INT8 table quote this file; CI
@@ -78,6 +79,74 @@ def within(value: float | None, bracket: tuple[float, float]) -> bool | None:
 
 def suffix(compiler: str) -> str:
     return "" if compiler == "PLUGIN" else f"-{compiler}"
+
+
+# The brackets of experiments/predictions/p7-int8-accuracy.md, as written,
+# in percentage points of top-1 and top-5 (the same bracket for both).
+ACCURACY_PREDICTION = "p7-int8-accuracy"
+INT8_MINUS_FP32 = {
+    "resnet18": (-1.5, 0.3),
+    "mobilenet_v2": (-3.0, 0.3),
+    "mobilenet_v3_small": (-52.7, -39.7),
+    "efficientnet_b0": (-12.0, -2.0),
+}
+WITHIN_BEST = 1.0
+NNCF_MINUS_INT8 = {"resnet18": (-1.0, 1.0), "efficientnet_b0": (-1.0, 10.0)}
+FP16_DRIVER_MINUS_FP32 = (-0.3, 0.3)
+
+
+def accuracy_answers(acc: dict[str, Any]) -> dict[str, Any]:
+    """Each point of `p7-int8-accuracy`, with its value and whether it was
+    met; None where the value does not exist (and why)."""
+    out: dict[str, Any] = {}
+    for member, entry in acc.items():
+        runs = entry["runs"]
+        ours = runs.get("int8_headline")
+        points: dict[str, Any] = {}
+        for k in ("top1", "top5"):
+            value = (
+                ours["percent"]["delta_vs_fp32"][k]["delta"]
+                if ours is not None
+                else None
+            )
+            points[f"int8_minus_fp32_{k}"] = {
+                "value": value,
+                "bracket": INT8_MINUS_FP32[member],
+                "met": within(value, INT8_MINUS_FP32[member]),
+            }
+        best = max(
+            (100 * c["top1"]["value"] for c in entry["int8_configs"].values()),
+            default=None,
+        )
+        gap = None if best is None or ours is None else best - ours["percent"]["top1"]
+        points["headline_within_1_of_best"] = {
+            "best_top1": best,
+            "gap": gap,
+            "met": None if gap is None else gap <= WITHIN_BEST,
+        }
+        if member in NNCF_MINUS_INT8:
+            delta = entry.get("nncf_vs_int8_headline")
+            value = None if delta is None else delta["percent"]["top1"]["delta"]
+            points["nncf_minus_int8_top1"] = {
+                "value": value,
+                "bracket": NNCF_MINUS_INT8[member],
+                "met": within(value, NNCF_MINUS_INT8[member]),
+                "why_none": (
+                    None
+                    if value is not None
+                    else "NNCF's model failed its check (D-0089, D-0095)"
+                ),
+            }
+        driver = runs.get("fp16_driver")
+        if driver is not None:
+            value = driver["percent"]["delta_vs_fp32"]["top1"]["delta"]
+            points["fp16_driver_minus_fp32_top1"] = {
+                "value": value,
+                "bracket": FP16_DRIVER_MINUS_FP32,
+                "met": within(value, FP16_DRIVER_MINUS_FP32),
+            }
+        out[member] = points
+    return {"prediction": ACCURACY_PREDICTION, "members": out}
 
 
 # =============================================================================
@@ -163,9 +232,11 @@ def accuracy_summary(headline: dict[str, Any]) -> dict[str, Any]:
         ):
             if run is not None and run in rows:
                 picked[label] = {"run": run, **rows[run], "percent": percent(rows[run])}
+        nncf_report = load(P7 / "nncf" / f"{member}-PLUGIN.json")
         entry: dict[str, Any] = {
             "headline_config": config,
             "compiler_type": compiler,
+            "nncf_check_passed": None if nncf_report is None else nncf_report["passed"],
             "runs": picked,
             "int8_configs": {
                 name: {
@@ -349,6 +420,8 @@ CONTRACTIONS = ("Convolution", "GroupConvolution", "MatMul", "FullyConnected")
 
 
 def contraction_layers(document: Any) -> dict[str, float] | None:
+    """Each contraction layer's median DPU busy time, by name (ADR 0045:
+    the busy time, not the span, is a property of the layer)."""
     if document is None:
         return None
     layers = document["metrics"].get("profile", {}).get("layers") or []
@@ -356,8 +429,8 @@ def contraction_layers(document: Any) -> dict[str, float] | None:
     for layer in layers:
         if not any(c in layer["layer_type"] for c in CONTRACTIONS):
             continue
-        if layer.get("duration_us"):
-            out[layer["name"]] = float(layer["duration_us"]["median"])
+        if layer.get("dpu_us"):
+            out[layer["name"]] = float(layer["dpu_us"]["median"])
     return out
 
 
@@ -374,8 +447,8 @@ def coverage_entry(member: str, partner: str) -> dict[str, Any]:
         "contraction_layers_int8": len(int8),
         "matched_by_name": len(common),
         "int8_faster": faster,
-        "span_us_fp16": sum(fp16[n] for n in common),
-        "span_us_int8": sum(int8[n] for n in common),
+        "dpu_busy_us_fp16": sum(fp16[n] for n in common),
+        "dpu_busy_us_int8": sum(int8[n] for n in common),
     }
 
 
@@ -407,14 +480,32 @@ def sqnr_summary() -> dict[str, Any]:
     return out
 
 
+def environment() -> dict[str, Any]:
+    """The versions behind the numbers, from a guard and an NNCF report."""
+    guard = load(P7 / "guard" / "resnet18-minmax-symmetric-PLUGIN.json")
+    nncf = load(P7 / "nncf" / "resnet18-PLUGIN.json")
+    if guard is None:
+        return {}
+    env = guard["environment"]
+    return {
+        "openvino_version": env["openvino_version"].split("-")[0],
+        "npu_driver_version": env["driver_version"],
+        "compiler_versions": env["compiler_versions"],
+        "nncf_version": nncf["nncf"]["nncf_version"] if nncf else None,
+    }
+
+
 def document() -> dict[str, Any]:
     headline = load(P7 / "headline.json") or {"headline": {}, "compiler_type": {}}
+    acc = accuracy_summary(headline)
     return {
         "schema": "npu-p7-summary/1",
+        "environment": environment(),
         "headline": headline["headline"],
         "compiler_type": headline["compiler_type"],
         "guard": guard_summary(),
-        "accuracy": accuracy_summary(headline),
+        "accuracy": acc,
+        "accuracy_prediction": accuracy_answers(acc),
         "latency": latency_summary(headline),
         "sqnr": sqnr_summary(),
     }

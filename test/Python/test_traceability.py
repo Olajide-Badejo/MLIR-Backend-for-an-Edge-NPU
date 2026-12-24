@@ -33,6 +33,16 @@ END: Final[str] = "<!-- measured:end -->"
 COST_BEGIN: Final[str] = "<!-- cost-model:begin -->"
 COST_END: Final[str] = "<!-- cost-model:end -->"
 VALIDATION: Final[Path] = REPO / "experiments" / "p6" / "validation_error.json"
+INT8_BEGIN: Final[str] = "<!-- int8:begin -->"
+INT8_END: Final[str] = "<!-- int8:end -->"
+P7_SUMMARY: Final[Path] = REPO / "experiments" / "p7" / "summary.json"
+
+#: A number with its sign, a plus included: the INT8 section prints deltas.
+_DELTA = re.compile(r"(?<![\w.])([+-]?\d+(?:\.\d+)?)(?![\w.])")
+
+#: Numbers the INT8 section's prose may print that are not measurements:
+#: the interval's confidence level and the optimisation level.
+INT8_NOT_MEASUREMENTS: Final[frozenset[str]] = frozenset({"95", "0"})
 
 _NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)(?![\w.])")
 
@@ -126,6 +136,8 @@ def untraced(text: str, by_member: dict[str, set[float]]) -> list[str]:
     outside = text.replace(block, "") if block else text
     cost = section(outside, COST_BEGIN, COST_END)
     outside = outside.replace(cost, "") if cost else outside
+    int8 = section(outside, INT8_BEGIN, INT8_END)
+    outside = outside.replace(int8, "") if int8 else outside
     for match in _MEASUREMENT.finditer(re.sub(r"`[^`]*`", "", outside)):
         problems.append(f"{match.group(0)!r} outside the measured section")
     return problems
@@ -173,6 +185,39 @@ def cost_untraced(text: str, report: dict[str, Any]) -> list[str]:
     return problems
 
 
+def int8_untraced(text: str, summary: dict[str, Any]) -> list[str]:
+    """Every number of the INT8 section that is not a rounding of P7's
+    summary (which CI recomputes from the committed accuracy, guard and
+    latency files, ``test_quantization_accuracy.py``): a row's numbers from
+    that member's accuracy and latency entries, the prose from the whole
+    summary."""
+    problems: list[str] = []
+    block = section(text, INT8_BEGIN, INT8_END)
+    everything = numeric_leaves(summary)
+    for row in table_rows(block):
+        member = row[0].strip("` ")
+        if member not in summary.get("accuracy", {}):
+            problems.append(f"the row {row[0]!r} names no member of the summary")
+            continue
+        recorded = numeric_leaves(summary["accuracy"][member]) | numeric_leaves(
+            summary["latency"]["members"].get(member, {})
+        )
+        for cell in row[1:]:
+            for match in _DELTA.finditer(re.sub(r"`[^`]*`", "", cell)):
+                if not is_a_faithful_rounding(match.group(1), recorded):
+                    problems.append(f"{match.group(1)} in the INT8 row of {member}")
+    prose = "\n".join(
+        line for line in block.splitlines() if not line.strip().startswith("|")
+    )
+    for match in _NUMBER.finditer(re.sub(r"`[^`]*`|\[[^\]]*\]\([^)]*\)", "", prose)):
+        number = match.group(1)
+        if number not in INT8_NOT_MEASUREMENTS and not is_a_faithful_rounding(
+            number, everything
+        ):
+            problems.append(f"{number} in the INT8 section's prose")
+    return problems
+
+
 # =============================================================================
 # The committed README.
 # =============================================================================
@@ -199,6 +244,43 @@ def test_every_cost_model_number_traces_to_the_validation_report() -> None:
     report = json.loads(VALIDATION.read_text(encoding="utf-8"))
     problems = cost_untraced(text, report)
     assert not problems, "untraced cost model numbers:\n" + "\n".join(problems)
+
+
+def test_every_int8_number_traces_to_the_p7_summary() -> None:
+    text = README.read_text(encoding="utf-8")
+    assert table_rows(section(text, INT8_BEGIN, INT8_END)), "no INT8 table"
+    summary = json.loads(P7_SUMMARY.read_text(encoding="utf-8"))
+    problems = int8_untraced(text, summary)
+    assert not problems, "untraced INT8 numbers:\n" + "\n".join(problems)
+
+
+def test_a_typed_int8_number_is_caught() -> None:
+    summary = {
+        "accuracy": {"m": {"runs": {"fp32": {"percent": {"top1": 57.27}}}}},
+        "latency": {"members": {"m": {"device_us": {"int8": [650.2, 655.9]}}}},
+        "other": {"n": 10000},
+    }
+    sample = (
+        f"{INT8_BEGIN}\n10000 images, 95 percent intervals.\n\n"
+        "| Model | FP32 | Delta | Device |\n|---|---|---|---|\n"
+        f"| `m` | 57.3 | -57.3 | 650 / 656 |\n{INT8_END}\n"
+    )
+    # A sign is part of the number.
+    assert int8_untraced(sample, summary) == ["-57.3 in the INT8 row of m"]
+    sample = sample.replace("-57.3", "+57.27")
+    assert int8_untraced(sample, summary) == []
+    assert int8_untraced(sample.replace("| 57.3 |", "| 57.4 |"), summary) == [
+        "57.4 in the INT8 row of m"
+    ]
+    assert int8_untraced(sample.replace("650 /", "651 /"), summary) == [
+        "651 in the INT8 row of m"
+    ]
+    assert int8_untraced(sample.replace("10000", "10001"), summary) == [
+        "10001 in the INT8 section's prose"
+    ]
+    # A measurement beside the section, outside it, is caught.
+    text = sample + "INT8 is 2 ms faster.\n"
+    assert untraced(text, {}) == ["'2 ms' outside the measured section"]
 
 
 def test_a_typed_cost_model_number_is_caught() -> None:

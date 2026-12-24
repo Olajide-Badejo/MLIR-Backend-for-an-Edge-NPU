@@ -1,0 +1,156 @@
+{
+ "cell": {
+  "group": "trained",
+  "member": "mobilenet_v3_small",
+  "mode": "throughput",
+  "name": "mobilenet_v3_small-O0-int8-percentile-asymmetric-throughput",
+  "opt_level": "O0",
+  "precision": "int8-percentile-asymmetric"
+ },
+ "content_hash": "e56ef78fc49156178c8d505c791a99066a59a52e9043381004c472e9133d06b7",
+ "energy": {
+  "npu_energy_mj_per_inference": null,
+  "npu_energy_mj_per_inference_null_reason": "no NPU power or energy source is exposed on Windows 11 Home without an install; the package's RAPL counters include the CPU cores, the graphics and the uncore, so an NPU share would be an estimate, and this project never estimates (ADR 0042, experiments/p5/energy_sources.json)",
+  "package_energy_mj_per_inference": null,
+  "package_energy_mj_per_inference_null_reason": "the package RAPL energy counter (Energy Meter, RAPL_Package0_PKG) is readable, but a per inference figure needs the idle package draw subtracted, and that draw moves by more than an inference's share on this machine (ADR 0042, experiments/p5/energy_sources.json); recorded as not trustworthy rather than estimated"
+ },
+ "kind": "throughput",
+ "manifest": {
+  "blob": {
+   "bin_sha256": "38e062ab04c65d95bc6c80ad069c47b45ac729d23c1b99993ce42b4aadb7c3ba",
+   "bytes": 3215489,
+   "file": "mobilenet_v3_small.blob",
+   "inputs": {
+    "input": {
+     "file": "input_0.npy",
+     "sha256": "ea19272cee839395c069910db95bea60eb7fb619861067b44cff18c690d5bec7"
+    }
+   },
+   "model_sha256": "bb03c41e4d6a4e4cf114f321312b25dc399e2f551390c16c407dd316102c8bf0",
+   "sha256": "d0fc1e1193f687e8e71588a411aca4f3a6e9f8e784db676e413c7b5d347e3bbc",
+   "xml_sha256": "576646f01f422f2de68b6735893875a1ce168bf96a5dd15b3b5e44f95f095829"
+  },
+  "compiler_type": "PLUGIN",
+  "compiler_version": 524293,
+  "cooldown_s": 2.0,
+  "cpu_load_at_start": {
+   "api": "GetSystemTimes",
+   "busy_fraction": 0.0421,
+   "interval_s": 1.0
+  },
+  "cpu_model": "Intel(R) Core(TM) Ultra 9 386H",
+  "device_architecture": "5010",
+  "device_name": "Intel(R) AI Boost",
+  "driver_version": 1004841,
+  "git_dirty": false,
+  "git_sha": "6f8a7ab8ea5acf81782ae49b1359176635af2ff4",
+  "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+  "os": "Windows-11-10.0.26300-SP0",
+  "pins": {
+   "compiler_type": "DRIVER",
+   "inference_precision_hint": "f16",
+   "performance_hint": "LATENCY",
+   "platform": "the device"
+  },
+  "power_mode": {
+   "api": "powrprof PowerGetActiveScheme, PowerGetEffectiveOverlayScheme and PowerGetActualOverlayScheme (the overlay calls are exported but not documented by Microsoft)",
+   "overlay_actual": "Best performance",
+   "overlay_actual_guid": "ded574b5-45a0-4f42-8737-46345c09c238",
+   "overlay_effective": "Best power efficiency",
+   "overlay_effective_guid": "961cc777-2547-4f9d-8174-7d86181b8a7a",
+   "scheme": "Balanced",
+   "scheme_guid": "381b4222-f694-41f0-9685-ff5bb260df2e"
+  },
+  "power_source": {
+   "api": "GetSystemPowerStatus",
+   "battery_percent": 80,
+   "source": "ac"
+  },
+  "python": "3.12.10",
+  "run_order_position": 8,
+  "session": null,
+  "thermal_at_start": {
+   "source": "performance counter \\Thermal Zone Information(*)\\High Precision Temperature (tenths of a kelvin)",
+   "what": "ACPI thermal zones: the firmware's view, not a die sensor",
+   "zones_celsius": {
+    "\\_TZ.THRM": 49.05
+   }
+  },
+  "timestamp_utc": "2026-12-24T16:55:45+00:00",
+  "tools": {},
+  "vendor_profile": {
+   "meaning": "undocumented by ASUS; recorded raw. The values are compared between results, not interpreted",
+   "raw": {
+    "OPData.Mode": 2,
+    "ThrottleModeOnAC": 2,
+    "ThrottleModeOnDC": 1
+   },
+   "registry_key": "HKLM\\SOFTWARE\\ASUS\\Armoury Crate Service\\ThrottlePlugin\\ROG ATKStatus",
+   "vendor": "ASUS Armoury Crate"
+  }
+ },
+ "metrics": {
+  "in_flight": [1, 2, 4],
+  "inferences_per_s": [
+   {
+    "in_flight": 1,
+    "rate": {
+     "ci95_high": 1899.7663391375609,
+     "ci95_low": 1320.4487127688183,
+     "ci95_method": "percentile bootstrap of the median, 2000 resamples, seed 20261223",
+     "iqr": 287.70273143024997,
+     "max": 2481.486332462224,
+     "mean": 1608.3070719480756,
+     "median": 1419.769736448798,
+     "min": 1293.0046449714548,
+     "n": 10,
+     "p25": 1331.0734843314012,
+     "p75": 1618.7762157616512
+    },
+    "samples": [2481.486332462224, 1666.7401551715632, 1362.9477990191501, 1427.9930027810065, 1411.5464701165897, 1293.0046449714548, 1474.8843975319157, 1319.3709239148266, 1320.4487127688183, 2324.648280743206]
+   },
+   {
+    "in_flight": 2,
+    "rate": {
+     "ci95_high": 6848.0864654844,
+     "ci95_low": 6787.383026925847,
+     "ci95_method": "percentile bootstrap of the median, 2000 resamples, seed 20261223",
+     "iqr": 56.675610625416084,
+     "max": 6855.191087676589,
+     "mean": 6820.820328549077,
+     "median": 6835.961630999918,
+     "min": 6766.194822986558,
+     "n": 10,
+     "p25": 6791.294912364885,
+     "p75": 6847.970522990301
+    },
+    "samples": [6847.438510549554, 6855.191087676589, 6847.622695508003, 6803.030568682, 6848.381591216982, 6824.484751450282, 6848.0864654844, 6780.3897650105655, 6787.383026925847, 6766.194822986558]
+   },
+   {
+    "in_flight": 4,
+    "rate": {
+     "ci95_high": 7063.885553017717,
+     "ci95_low": 7044.053983726872,
+     "ci95_method": "percentile bootstrap of the median, 2000 resamples, seed 20261223",
+     "iqr": 16.957438413458476,
+     "max": 7068.457142472257,
+     "mean": 7055.17095276783,
+     "median": 7057.833772082522,
+     "min": 7038.2947632302585,
+     "n": 10,
+     "p25": 7046.119821647598,
+     "p75": 7063.077260061056
+    },
+    "samples": [7068.457142472257, 7044.053983726872, 7052.317335409776, 7058.704945530074, 7056.962598634969, 7038.2947632302585, 7041.702839516975, 7061.974600879159, 7065.796505156274, 7063.444813121689]
+   }
+  ],
+  "optimal_number_of_infer_requests": 1,
+  "route": "OpenVINO 2026.5.1 asynchronous API: import_model of the pinned blob, K infer requests kept in flight, the oldest waited on (wait_for 10000 ms) and resubmitted (ADR 0040)",
+  "window_s": 1.0,
+  "windows": 10
+ },
+ "prediction_id": null,
+ "prediction_sha": null,
+ "schema": "npu-result",
+ "schema_version": 1
+}
