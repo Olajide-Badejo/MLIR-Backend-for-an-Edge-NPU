@@ -10,6 +10,7 @@ serially, every cell through the result schema (``npu_bench.results``).
 Nothing of v2's simulator is here; the numbers are the NPU's.
 
     python scripts/run_benchmarks.py prepare --work DIR [--members a,b]
+        [--quantize HEADLINE.json | --nncf DIR]
     python scripts/run_benchmarks.py latency --work DIR --out DIR
         [--runs N] [--warmup N] [--warmup-ms MS] [--profile-runs N] [--cooldown-s S]
         [--session LABEL] [--order-seed N] [--members a,b]
@@ -29,6 +30,15 @@ the blob the device runs, ADR 0034), and once more with ``PERF_COUNT=YES``
 for the per layer profile (a different blob, recorded as such), and saves
 the seeded input. Its ``prepared.json`` names every blob by sha256, and
 every later mode runs exactly those blobs.
+
+``prepare --quantize`` builds each member with ``npu-quantize`` at the
+configuration a JSON file names for it (``{"member": "<config>"}``, the P7
+headline), precision ``int8-<config>``, and refuses a member whose D-0080
+guard report (``experiments/p7/guard``) did not pass or names another blob
+(ADR 0050). ``prepare --nncf DIR`` takes ``DIR/<member>/model.xml``, an NNCF
+quantized IR, precision ``int8-nncf``, refused unless its
+``experiments/p7/nncf`` report passed for the same blob. Each variant goes
+in its own ``--work`` directory.
 
 ``latency``: per cell, a cooldown, the machine state (CPU load, thermal),
 then one npu-run process: ``--warmup`` untimed runs and ``--runs`` back to
@@ -118,14 +128,67 @@ def precision_of(npu_mlir: Path) -> str:
     return "int8-qdq" if re.search(r"\bnpu\.quantize\b", text) else "fp16"
 
 
-def prepare(work: Path, members: list[str] | None) -> int:
+P7 = REPO / "experiments" / "p7"
+
+
+def guarded(report_path: Path, blob_sha256: str) -> None:
+    """Refuse a quantized blob whose guard report did not pass for it."""
+    if not report_path.is_file():
+        raise EnvironmentRefusal(f"no guard report {report_path.name}")
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    if not report["passed"]:
+        raise EnvironmentRefusal(f"{report_path.name} did not pass")
+    if report["blob"]["sha256"] != blob_sha256:
+        raise EnvironmentRefusal(
+            f"{report_path.name} checked blob {report['blob']['sha256'][:12]}, "
+            f"not {blob_sha256[:12]}"
+        )
+
+
+def compile_nncf(core: Any, source: Path, out: Path, name: str) -> dict[str, Any]:
+    """The `compile_onnx` record of an NNCF IR, copied in as `<name>.xml`."""
+    import shutil
+
+    from npu_compile.pipeline import compile_blob, environment
+
+    xml, binary = out / f"{name}.xml", out / f"{name}.bin"
+    shutil.copyfile(source, xml)
+    shutil.copyfile(source.with_suffix(".bin"), binary)
+    blob = compile_blob(core, xml, offline=True, repeats=0)
+    (out / f"{name}.blob").write_bytes(blob.data)
+    model = core.read_model(str(xml))
+    return {
+        "model": {"sha256": None},
+        "interface": {
+            "inputs": [i.get_any_name() for i in model.inputs],
+            "outputs": [o.get_any_name() for o in model.outputs],
+        },
+        "ir": {"xml_sha256": sha256_file(xml), "bin_sha256": sha256_file(binary)},
+        "blob": {
+            "file": f"{name}.blob",
+            "sha256": blob.sha256,
+            "bytes": len(blob.data),
+        },
+        "environment": environment(core, pins.COMPILER_TYPE),
+    }
+
+
+def prepare(
+    work: Path,
+    members: list[str] | None,
+    quantize: Path | None = None,
+    nncf: Path | None = None,
+) -> int:
     import openvino as ov
-    from npu_compile.pipeline import compile_blob, compile_onnx
+    from npu_compile.pipeline import Quantization, compile_blob, compile_onnx
     from npu_frontend.mapping_cases import seeded_inputs
     from npu_suite import manifest as suite
 
     every = {m.name: m for m in suite.members(suite.load_manifest())}
-    names = members or list(every)
+    headline: dict[str, str] = (
+        json.loads(quantize.read_text(encoding="utf-8")) if quantize else {}
+    )
+    names = members or (list(headline) if quantize else list(every))
     core = ov.Core()
     work.mkdir(parents=True, exist_ok=True)
     record: dict[str, Any] = {}
@@ -135,13 +198,33 @@ def prepare(work: Path, members: list[str] | None) -> int:
         model = suite.load_verified(member, suite.cache_root())
         out = work / name
         out.mkdir(parents=True, exist_ok=True)
-        compiled = compile_onnx(
-            member.onnx_path(suite.cache_root()),
-            out,
-            name=name,
-            mode="offline",
-            repeats=0,
-        )
+        if nncf is not None:
+            compiled = compile_nncf(core, nncf / name / "model.xml", out, name)
+            compiled["model"]["sha256"] = suite.sha256_file(
+                member.onnx_path(suite.cache_root())
+            )
+            guarded(P7 / "nncf" / f"{name}-PLUGIN.json", compiled["blob"]["sha256"])
+        else:
+            config = headline.get(name) if quantize else None
+            if quantize and config is None:
+                raise EnvironmentRefusal(f"{quantize.name} names no config for {name}")
+            compiled = compile_onnx(
+                member.onnx_path(suite.cache_root()),
+                out,
+                name=name,
+                mode="offline",
+                repeats=0,
+                quantization=(
+                    Quantization(P7 / "calibration" / f"{name}.json", config, True)
+                    if config
+                    else None
+                ),
+            )
+            if config:
+                guarded(
+                    P7 / "guard" / f"{name}-{config}-PLUGIN.json",
+                    compiled["blob"]["sha256"],
+                )
         profiling = compile_blob(
             core,
             out / f"{name}.xml",
@@ -157,7 +240,15 @@ def prepare(work: Path, members: list[str] | None) -> int:
             inputs[key] = {"file": path.name, "sha256": sha256_file(path)}
         record[name] = {
             "group": member.group,
-            "precision": precision_of(out / f"{name}.npu.mlir"),
+            "precision": (
+                "int8-nncf"
+                if nncf is not None
+                else (
+                    f"int8-{headline[name]}"
+                    if quantize
+                    else precision_of(out / f"{name}.npu.mlir")
+                )
+            ),
             "model_sha256": compiled["model"]["sha256"],
             "ir": compiled["ir"],
             "interface": compiled["interface"],
@@ -170,7 +261,7 @@ def prepare(work: Path, members: list[str] | None) -> int:
                 "equals_pinned_blob": profiling.sha256 == compiled["blob"]["sha256"],
             },
             "inputs": inputs,
-            "compile_manifest": f"{name}.manifest.json",
+            "compile_manifest": None if nncf is not None else f"{name}.manifest.json",
             "compile_environment": compiled["environment"],
         }
         print(
@@ -825,6 +916,9 @@ def main(argv: list[str] | None = None) -> int:
 
     p = sub.add_parser("prepare", help="compile every member once")
     common(p, out=False)
+    variant = p.add_mutually_exclusive_group()
+    variant.add_argument("--quantize", type=Path, help="member -> INT8 config JSON")
+    variant.add_argument("--nncf", type=Path, help="DIR/<member>/model.xml")
     p = sub.add_parser("latency", help="device time and host latency per member")
     common(p)
     p.add_argument("--runs", type=int, default=DEFAULT_RUNS)
@@ -865,7 +959,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     handlers = {
-        "prepare": lambda a: prepare(a.work, a.members),
+        "prepare": lambda a: prepare(a.work, a.members, a.quantize, a.nncf),
         "latency": latency,
         "throughput": throughput,
         "compile": compile_cells,
