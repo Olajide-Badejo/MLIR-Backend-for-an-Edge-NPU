@@ -755,6 +755,7 @@ def execute(
     seed: int = DEFAULT_SEED,
     precision: str | None = None,
     arithmetic: tolerances.Arithmetic | None = None,
+    observe: Callable[[str, Array], None] | None = None,
 ) -> list[Bounded]:
     """Run the function on `inputs` (one array per argument, in order).
 
@@ -770,6 +771,10 @@ def execute(
     argument and constant is rounded to it once and every op rounds in it,
     which is what the -O0 lowering does to an f32 module (ADR 0033). The
     exact value is unchanged.
+
+    `observe`, when given, is called with the SSA name and the exact value
+    (sample 0) of every argument and every op result as it is computed:
+    how calibration reads a float module's activations (ADR 0048).
     """
     arithmetic = arithmetic or tolerances.ONNXRUNTIME
     if precision is not None:
@@ -799,6 +804,8 @@ def execute(
         exact = np.asarray(array, dtype=tensor_type.dtype).astype(np.float64)
         values[name] = np.repeat(exact[None], samples + 1, axis=0)
         types[name] = tensor_type
+        if observe is not None:
+            observe(name, exact)
         element_type = tensor_type.element_type
         if (
             precision
@@ -857,6 +864,8 @@ def execute(
             value = op.perturb(value, scale)
         values[operation.result] = value
         types[operation.result] = operation.result_type
+        if observe is not None:
+            observe(operation.result, value[0])
     results = []
     for name in function.results:
         stacked = values[name]
