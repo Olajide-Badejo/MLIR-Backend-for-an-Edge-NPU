@@ -43,7 +43,7 @@ CONTROLS = [t + d for t in TIES for d in (-0.25, 0.25)]
 
 def model(values: int) -> Any:
     import openvino as ov
-    import openvino.opset13 as op  # type: ignore[import-untyped]
+    import openvino.opset13 as op
 
     x = op.parameter([1, 1, 1, values], ov.Type.f32, name="x")
     xh = op.convert(x, ov.Type.f16)

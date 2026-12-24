@@ -53,7 +53,7 @@ WAIT_MS = 10_000
 
 def graph(kind: str, weights: np.ndarray) -> Any:
     import openvino as ov
-    import openvino.opset13 as op  # type: ignore[import-untyped]
+    import openvino.opset13 as op
 
     x = op.parameter(SHAPE, ov.Type.f32, name="x")
     activation: Any = x
