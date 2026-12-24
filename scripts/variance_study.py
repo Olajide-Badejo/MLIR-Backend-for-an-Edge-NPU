@@ -277,6 +277,17 @@ def layer_modes(sessions: list[dict[str, Any]]) -> list[dict[str, Any]] | None:
     return out
 
 
+def session_conditions(cells: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
+    """Each session's recorded condition label (``band_study.py``), or None
+    for a session from before conditions were recorded."""
+    out: dict[str, Any] = {}
+    for group in cells.values():
+        for cell in group:
+            condition = cell["manifest"].get("condition") or {}
+            out[cell["manifest"]["session"]] = condition.get("label")
+    return dict(sorted(out.items(), key=lambda kv: int(kv[0].lstrip("s"))))
+
+
 def summarise(args: argparse.Namespace) -> int:
     cells: dict[str, list[dict[str, Any]]] = {}
     for session_dir in sorted(p for p in args.raw.iterdir() if p.is_dir()):
@@ -374,6 +385,8 @@ def summarise(args: argparse.Namespace) -> int:
         }
         top = dict(group[0]["manifest"])
         top["session"] = ",".join(s["label"] for s in sessions)
+        # Each session's condition is in its own manifest (band_study.py).
+        top.pop("condition", None)
         top["run_order_position"] = None
         document: dict[str, Any] = {
             "schema": results.SCHEMA,
@@ -460,6 +473,7 @@ def summarise(args: argparse.Namespace) -> int:
         "summarised_at_git_dirty": dirty,
         "measured_at_git_sha": next(iter(cells.values()))[0]["manifest"]["git_sha"],
         "sessions": sorted(labels, key=lambda label: int(label.lstrip("s"))),
+        "session_conditions": session_conditions(cells),
         "members": len(summary_rows),
         "prediction_id": args.prediction,
         "prediction_sha": prediction_sha,

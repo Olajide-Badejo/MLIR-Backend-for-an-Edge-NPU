@@ -169,6 +169,16 @@ def test_a_performance_cell_off_ac_power_is_refused() -> None:
     refuses(result, "requires AC")
 
 
+def test_a_recorded_condition_validates_and_an_unknown_one_is_refused() -> None:
+    result = a_latency_result()
+    result["manifest"]["condition"] = {"label": "warm", "detail": "after a build"}
+    results.validate_result(result)
+    result["manifest"]["condition"] = {"label": "tepid", "detail": ""}
+    refuses(result, "manifest.condition")
+    result["manifest"]["condition"] = {"label": "cold"}
+    refuses(result, "manifest.condition")
+
+
 def test_a_summary_out_of_order_is_refused() -> None:
     result = a_latency_result()
     result["metrics"]["device_us"]["median"] = 1e9

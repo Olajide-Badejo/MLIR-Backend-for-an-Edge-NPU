@@ -144,6 +144,14 @@ MANIFEST_KEYS: Final[tuple[str, ...]] = (
     "cooldown_s",
 )
 
+#: The conditions a session can be measured under (ADR 0041): ``cold``,
+#: after at least 30 minutes with no NPU work and no heavy CPU work from
+#: this project's processes; ``warm``, directly after at least 10 minutes
+#: of sustained CPU load. A manifest names one in its optional
+#: ``condition`` field, with what made it; results from before the field
+#: existed have none.
+CONDITIONS: Final[tuple[str, ...]] = ("cold", "warm")
+
 ENERGY_KEYS: Final[tuple[str, ...]] = (
     "npu_energy_mj_per_inference",
     "package_energy_mj_per_inference",
@@ -342,6 +350,7 @@ def manifest(
     session: str | None = None,
     run_order_position: int | None = None,
     cooldown_s: float | None = None,
+    condition: dict[str, str] | None = None,
     root: Path = REPO,
 ) -> dict[str, Any]:
     """A manifest from the OpenVINO environment ``npu`` (`npu_environment`),
@@ -397,6 +406,8 @@ def manifest(
         record.update(null("cooldown_s", "no cooldown before this cell"))
     else:
         record["cooldown_s"] = cooldown_s
+    if condition is not None:
+        record["condition"] = condition
     return record
 
 
@@ -425,6 +436,22 @@ def _check_nulls(block: dict[str, Any], where: str) -> None:
                 f"{where}: {key!r} has a value and a {reason}: the file says the "
                 "number is both present and absent"
             )
+
+
+def _check_condition(manifest: dict[str, Any]) -> None:
+    """The optional ``condition`` field: a known label and what made it."""
+    if "condition" not in manifest:
+        return
+    condition = manifest["condition"]
+    if (
+        not isinstance(condition, dict)
+        or condition.get("label") not in CONDITIONS
+        or not isinstance(condition.get("detail"), str)
+    ):
+        raise ResultSchemaError(
+            f"manifest.condition {condition!r} is not a label of {CONDITIONS} "
+            "with a detail"
+        )
 
 
 def _require(block: Any, keys: Iterable[str], where: str) -> None:
@@ -472,6 +499,7 @@ def validate_result(result: dict[str, Any]) -> None:
         raise ResultSchemaError("cell.mode differs from kind")
     _require(result["manifest"], MANIFEST_KEYS, "manifest")
     _check_nulls(result["manifest"], "manifest")
+    _check_condition(result["manifest"])
     _require(result["energy"], ENERGY_KEYS, "energy")
     _check_nulls(result["energy"], "energy")
     metrics = result["metrics"]

@@ -13,6 +13,7 @@ Nothing of v2's simulator is here; the numbers are the NPU's.
     python scripts/run_benchmarks.py latency --work DIR --out DIR
         [--runs N] [--warmup N] [--warmup-ms MS] [--profile-runs N] [--cooldown-s S]
         [--session LABEL] [--order-seed N] [--members a,b]
+        [--condition cold|warm --condition-detail TEXT]
     python scripts/run_benchmarks.py throughput --work DIR --out DIR
         [--in-flight 1,2,4] [--window-s S] [--windows N] [--members a,b]
     python scripts/run_benchmarks.py compile --work DIR --out DIR
@@ -357,6 +358,7 @@ def latency_cell(
     session: str | None,
     position: int | None,
     scratch: Path,
+    condition: dict[str, str] | None = None,
 ) -> dict[str, Any]:
     time.sleep(cooldown_s)
     state = environment.snapshot(cpu_interval_s=1.0)
@@ -439,6 +441,7 @@ def latency_cell(
             session=session,
             run_order_position=position,
             cooldown_s=cooldown_s,
+            condition=condition,
         ),
         "metrics": metrics,
         "energy": results.energy_block(),
@@ -454,6 +457,11 @@ def latency(args: argparse.Namespace) -> int:
     npu = results.npu_environment(core)
     del core
     names = list(prepared["members"])
+    condition = (
+        {"label": args.condition, "detail": args.condition_detail or ""}
+        if args.condition
+        else None
+    )
     if args.order_seed is not None:
         random.Random(args.order_seed).shuffle(names)
     with tempfile.TemporaryDirectory(prefix="npu-bench-") as temporary:
@@ -463,7 +471,7 @@ def latency(args: argparse.Namespace) -> int:
                 runs=args.runs, warmup=args.warmup, warmup_ms=args.warmup_ms,
                 profile_runs=args.profile_runs,
                 cooldown_s=args.cooldown_s, session=args.session, position=position,
-                scratch=Path(temporary),
+                scratch=Path(temporary), condition=condition,
             )  # fmt: skip
             results.write_result(cell, args.out)
             device = cell["metrics"]["device_us"]
@@ -775,6 +783,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--cooldown-s", type=float, default=DEFAULT_COOLDOWN_S)
     p.add_argument("--session", help="a label recorded in every manifest")
     p.add_argument("--order-seed", type=int, help="shuffle the cell order")
+    p.add_argument(
+        "--condition",
+        choices=results.CONDITIONS,
+        help="the laptop's condition before the session, recorded in every manifest",
+    )
+    p.add_argument("--condition-detail", help="what made the condition, recorded")
     p = sub.add_parser("throughput", help="K requests in flight")
     common(p)
     p.add_argument("--in-flight", type=ints, default=[1, 2, 4])
