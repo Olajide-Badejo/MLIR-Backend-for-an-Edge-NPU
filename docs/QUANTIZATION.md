@@ -67,9 +67,29 @@ environment, plus the suite cache (`NPU_SUITE_CACHE`) and the built tools
 
 1. **Datasets.** `python scripts/dataset_listings.py --check` checks the
    ImageNetV2 matched frequency listing (10000 images) and the two Imagenette
-   splits. The calibration split has 300 train images, seed 20261224. The
-   selection split has 500 val images, seed 20261225. The archives are
-   fetched and verified by sha256 (ADR 0051).
+   splits. The calibration split has 300 images from Imagenette's `train`
+   folder, seed 20261224. The selection split has 500 images from its `val`
+   folder, seed 20261225. The archives are fetched and verified by sha256
+   (ADR 0051).
+
+   Both splits come from `imagenette2-320`, and most of their images are
+   ImageNet *training* images. By file name in the committed listings:
+   - calibration: 286 of the 300 are ImageNet train names
+     (`nXXXXXXXX_N.JPEG`) and 14 are `ILSVRC2012_val` names;
+   - selection: 482 of the 500 are ImageNet train names and 18 are
+     `ILSVRC2012_val` names.
+
+   The suite's torchvision models were trained on ImageNet train, so they
+   saw most of the selection images in training. Selection top-1 is
+   therefore inflated: FP32 `resnet18` scores 75.4 percent there, against
+   the 69.758 torchvision publishes on ImageNet val (the ten classes
+   differ from the thousand too, so not all of that gap is the training
+   images). Selection numbers are relative. They rank configurations and compare tools on the same
+   images, which is all they are used for, and they are not estimates of
+   accuracy on unseen images. Calibrating on training images is normal
+   practice. Neither split shares an image with ImageNetV2 (a dataset
+   test checks that no sha256 repeats across the three listings), so no
+   ImageNetV2 result is affected.
 2. **Calibration** (no device). Run `python scripts/calibrate.py
    [--members a,b] [--check]`. It writes
    `experiments/p7/calibration/<member>.json`, which holds statistics and
@@ -412,6 +432,12 @@ and `experiments/p7/nncf/attribution.json`. pytest recomputes the
 cross-check summary and the entropy thresholds from the committed files.
 
 ### The cross-check (selection top-1 of 500, percent)
+
+These are selection split numbers, so they are relative: 482 of the 500
+images are ImageNet training images, which the torchvision models saw
+(Steps, item 1). They are not estimates of accuracy on unseen images. The
+audit only compares configurations, tools and devices on the same images,
+and its verdicts rest on those comparisons, so they stand.
 
 A `-` in the NPU column marks a configuration whose guard failed under the
 member's compiler type, so it was not run. onnxruntime has no MSE

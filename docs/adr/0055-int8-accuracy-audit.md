@@ -46,6 +46,11 @@ documented as such.
 
 **Only the Imagenette selection split.** The audit reads the 500
 selection images, which calibration never sees (law 4), and nothing else.
+482 of them are ImageNet training images, which the torchvision models
+saw, so every selection figure here is relative, not an estimate of
+accuracy on unseen images (ADR 0048). The verdicts rest on comparisons
+on the same images (tool against tool, device against CPU, a quantizer
+in float against as built), so they stand.
 No ImageNetV2 image or result is read by `scripts/crosscheck.py`,
 `scripts/quant_audit.py` or `scripts/nncf_attribution.py`.
 

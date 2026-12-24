@@ -7721,3 +7721,12 @@ new option), the same work went several times faster.
 **What did not change.** No INT8 model, policy, number or prediction
 changed. P8 gets the per channel counterfactuals as its starting
 evidence for mixed precision.
+
+**The splits are mostly ImageNet training images.** By file name, 286 of
+the 300 calibration images and 482 of the 500 selection images are
+ImageNet train images, so selection top-1 is inflated and relative (FP32
+`resnet18` 75.4 there, 69.758 published on ImageNet val); the docs that
+called the selection split validation images now give these counts (ADR
+0048), and no verdict,
+headline or ImageNetV2 result changes, because each rests on comparisons
+on the same images or on ImageNetV2, which neither split overlaps.

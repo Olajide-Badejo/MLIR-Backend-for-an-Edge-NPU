@@ -76,4 +76,8 @@ are as intended. The FP32 numbers trace to
   two models agree on most images (docs/QUANTIZATION.md).
 - The selection split (ADR 0048) is Imagenette, a 10 class subset of
   ImageNet scored over all 1000 classes; it chooses settings and is never
-  reported as accuracy.
+  reported as accuracy. 482 of its 500 images are ImageNet training
+  images by file name (and 286 of the calibration split's 300), which the
+  torchvision models saw in training. So selection top-1 is inflated and
+  relative: it ranks configurations on the same images, and it is not an
+  estimate of accuracy on unseen images (ADR 0048).

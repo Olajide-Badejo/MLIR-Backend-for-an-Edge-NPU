@@ -18,8 +18,11 @@ written.
   ADR 0051).
   - ImageNetV2 matched frequency as a second evaluation backend, pinned by
     size and sha256, with a committed listing of its 10000 files.
-  - Imagenette calibration (300 train images) and selection (500 val
-    images) splits, listed and disjoint.
+  - Imagenette calibration (300 images of its train folder) and selection
+    (500 of its val folder) splits, listed and disjoint. By file name, 286
+    of the 300 and 482 of the 500 are ImageNet training images, so
+    selection top-1 is relative, not an estimate of accuracy on unseen
+    images (ADR 0048).
   - The label mapping is checked against the FP32 models.
 - **Calibration** (`npu_quant.calibration`, `npu_quant.methods`,
   `scripts/calibrate.py`, ADR 0048).

@@ -33,19 +33,30 @@ CI recomputes):
 2. Eligible: the configurations whose guard report with that compiler type
    passed.
 3. A trained member: the most top-1 correct on the Imagenette selection
-   split (500 validation images, seed 20261225, disjoint from the 300
-   calibration images, ADR 0031), then the higher computed output SQNR,
-   then the order of `npu_quant.methods.CONFIGS`.
+   split (500 images from Imagenette's `val` folder, seed 20261225,
+   disjoint from the 300 calibration images, ADR 0031 and ADR 0048), then
+   the higher computed output SQNR, then the order of
+   `npu_quant.methods.CONFIGS`. By file name, 482 of the 500 are ImageNet
+   training images and 18 are ImageNet val images.
 4. A synthetic member, which has no labels: the higher computed output
    SQNR (16 seeded inputs no calibration saw), then the order.
 
 Top-1 on Imagenette's ten classes is a coarse signal (a model can only be
 right on ten of the thousand classes) but it is a labelled one, disjoint
 from ImageNetV2, and it ranks the configurations that destroy a model
-correctly. The SQNR breaks ties without labels. The rule was committed in
-cb34cd8, after some selection results (`resnet18` and `mobilenet_v2`) had
-been seen; that is allowed, the selection split being the one made for
-choosing, and no INT8 ImageNetV2 number existed.
+correctly. It is also inflated: the torchvision models were trained on
+ImageNet train, so they saw most of the selection images in training.
+FP32 `resnet18` scores 75.4 percent there, against the 69.758 torchvision
+publishes on ImageNet val (the ten classes differ from the thousand too,
+so not all of that gap is the training images). Selection top-1 is
+therefore a relative number. It ranks the eight configurations of one
+member against each other on the same images, which is all the rule asks
+of it. It is not an estimate of accuracy on unseen images, and it is not
+presented as one; ImageNetV2 is the estimate. The SQNR breaks ties
+without labels. The rule was committed in cb34cd8, after some selection
+results (`resnet18` and `mobilenet_v2`) had been seen; that is allowed,
+the selection split being the one made for choosing, and no INT8
+ImageNetV2 number existed.
 
 **How it was fixed before ImageNetV2.** `headline.json` was committed, then
 the prediction `p7-int8-accuracy`, naming each trained member's headline,
