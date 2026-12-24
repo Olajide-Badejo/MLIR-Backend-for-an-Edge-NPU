@@ -300,10 +300,33 @@ def differential_stage(
             stress_outputs(device.Runner(core, variant_blob.data), stress) - base
         )
     references = [refs.directions[:, i] for i in range(len(refs.quantizers))]
-    differential = guard.differential_check(
-        [q.location for q in refs.quantizers], references, changes[:-1]
-    )
+    device_changes = changes[:-1]
+    checked_on = ["stress"] * len(references)
     function = read_function(verify(text).generic)
+    # A quantizer inert on the stress inputs may only be saturated there (a
+    # squeeze and excitation gate at 0 or 1): check it on the regular ones.
+    inert = [i for i, r in enumerate(references) if not np.any(r)]
+    if inert:
+        regular = regular_feeds(member)
+        q_regular = guard.exact_outputs(function, regular)
+        base_regular = stress_outputs(device.Runner(core, blob.data), regular)
+        for i in inert:
+            quantizer = refs.quantizers[i]
+            references[i] = (
+                guard.exact_outputs(guard.without(function, [quantizer]), regular)
+                - q_regular
+            )
+            variant_blob = device.compile_ir(core, xmls[i], compiler)
+            device_changes[i] = (
+                stress_outputs(device.Runner(core, variant_blob.data), regular)
+                - base_regular
+            )
+            checked_on[i] = "regular"
+    differential = guard.differential_check(
+        [q.location for q in refs.quantizers], references, device_changes
+    )
+    for row, where in zip(differential["rows"], checked_on, strict=True):
+        row["checked_on"] = where
     planted_fn = read_function(verify(planted_text).generic)
     planted_ref = guard.exact_outputs(planted_fn, stress) - guard.exact_outputs(
         function, stress
