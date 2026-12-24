@@ -21,7 +21,10 @@ timing metric (``npu_bench.bands``). It needs no device.
 ``check`` (local, on the NPU) compiles every member from the current tree
 (``run_benchmarks.py prepare``), runs one latency session with the study's
 warmup and run count, and compares (``npu_bench.bands.compare``): exact per
-blob for correctness, banded for timing. ``--inject`` proves the check can fail: a
+blob for correctness, banded for timing. A member outside a band on timing
+alone is measured again in a second session, and the timing regression
+stands only if the same metric is outside its band again
+(``npu_bench.bands.confirm``, ADR 0041). ``--inject`` proves the check can fail: a
 flipped output hash, or the device and host medians doubled.
 
 ``verify`` (CI, no device) re-derives the baseline from the committed
@@ -172,35 +175,73 @@ def inject(observed: dict[str, Any], fault: str | None) -> dict[str, Any]:
     return observed
 
 
+def latency_session(
+    args: argparse.Namespace, names: list[str], first: dict[str, Any], label: str
+) -> int:
+    """One latency session of ``names`` with the study's protocol, into
+    ``work/<label>``; the harness's exit status."""
+    harness = [sys.executable, str(REPO / "scripts" / "run_benchmarks.py")]
+    step = [
+        *harness, "latency", "--work", str(args.work), "--out", str(args.work / label),
+        "--members", ",".join(names), "--profile-runs", "0", "--session", label,
+        "--runs", str(first["runs"]), "--warmup", str(first["warmup"]),
+        "--warmup-ms", str(first["warmup_ms"]),
+    ]  # fmt: skip
+    return subprocess.run(step, check=False).returncode
+
+
+def compare_session(
+    args: argparse.Namespace, baseline: dict[str, Any], names: list[str], label: str
+) -> dict[str, list[bands.Finding]]:
+    findings = {}
+    for name in names:
+        entry = baseline["members"][name]
+        cell = results.load_result(args.work / label / f"{entry['cell']}.json")
+        findings[name] = bands.compare(
+            name, entry, inject(observed_from(cell), args.inject)
+        )
+    return findings
+
+
 def check(args: argparse.Namespace) -> int:
     baseline = json.loads(args.out.read_text(encoding="utf-8"))
     names = args.members or list(baseline["members"])
     first = baseline["members"][names[0]]
-    harness = [sys.executable, str(REPO / "scripts" / "run_benchmarks.py")]
-    members = ",".join(names)
-    steps = [
-        [*harness, "prepare", "--work", str(args.work), "--members", members],
-        [
-            *harness, "latency", "--work", str(args.work), "--out", str(args.work / "check"),
-            "--members", members, "--profile-runs", "0", "--session", "check",
-            "--runs", str(first["runs"]), "--warmup", str(first["warmup"]),
-            "--warmup-ms", str(first["warmup_ms"]),
-        ],
+    prepare = [
+        sys.executable, str(REPO / "scripts" / "run_benchmarks.py"), "prepare",
+        "--work", str(args.work), "--members", ",".join(names),
     ]  # fmt: skip
-    for step in steps:
-        completed = subprocess.run(step, check=False)
-        if completed.returncode != 0:
-            print(f"{step[2]} exited {completed.returncode}", file=sys.stderr)
-            return completed.returncode if completed.returncode in (2, 3) else 1
-    findings = []
-    for name in names:
-        entry = baseline["members"][name]
-        cell = results.load_result(args.work / "check" / f"{entry['cell']}.json")
-        findings += bands.compare(name, entry, inject(observed_from(cell), args.inject))
+    code = subprocess.run(prepare, check=False).returncode
+    if code == 0:
+        code = latency_session(args, names, first, "check")
+    if code != 0:
+        print(f"the harness exited {code}", file=sys.stderr)
+        return code if code in (2, 3) else 1
+    by_member = compare_session(args, baseline, names, "check")
+    # A member outside a band on timing alone is measured once more, in a
+    # fresh session; its timing regression stands only if it repeats.
+    doubtful = [n for n in names if bands.needs_confirming(by_member[n])]
+    if doubtful:
+        code = latency_session(args, doubtful, first, "check-confirm")
+        if code != 0:
+            print(f"the confirming session exited {code}", file=sys.stderr)
+            return code if code in (2, 3) else 1
+        again = compare_session(args, baseline, doubtful, "check-confirm")
+        for name in doubtful:
+            by_member[name] = bands.confirm(by_member[name], again[name])
+    findings = [f for name in names for f in by_member[name]]
     for finding in findings:
         print(f"{finding.member}: {finding.kind}: {finding.what}")
     (args.work / "check.json").write_text(
-        json.dumps([f.as_json() for f in findings], indent=1) + "\n", encoding="utf-8"
+        json.dumps(
+            {
+                "confirmed": doubtful,
+                "findings": [f.as_json() for f in findings],
+            },
+            indent=1,
+        )
+        + "\n",
+        encoding="utf-8",
     )
     kinds = {f.kind for f in findings}
     if "regression" in kinds:

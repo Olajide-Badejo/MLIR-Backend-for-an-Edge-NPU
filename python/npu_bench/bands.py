@@ -108,9 +108,16 @@ class Finding:
     kind: str
     """``regression``, ``rebaseline`` or ``pass``."""
     what: str
+    metric: str | None = None
+    """The timing metric outside its band, for a timing regression."""
 
-    def as_json(self) -> dict[str, str]:
-        return {"member": self.member, "kind": self.kind, "what": self.what}
+    def as_json(self) -> dict[str, str | None]:
+        return {
+            "member": self.member,
+            "kind": self.kind,
+            "what": self.what,
+            "metric": self.metric,
+        }
 
 
 def compare(
@@ -184,8 +191,40 @@ def compare(
                     "regression",
                     f"{metric} median {value:.2f} is outside its band "
                     f"[{band['low']:.2f}, {band['high']:.2f}]",
+                    metric,
                 )
             )
     if not findings:
         findings.append(Finding(member, "pass", "blob, outputs and both bands hold"))
     return findings
+
+
+def needs_confirming(findings: list[Finding]) -> bool:
+    """Whether a member's only regressions are timing ones, which a second
+    session confirms or clears (ADR 0041)."""
+    regressions = [f for f in findings if f.kind == "regression"]
+    return bool(regressions) and all(f.metric is not None for f in regressions)
+
+
+def confirm(first: list[Finding], second: list[Finding]) -> list[Finding]:
+    """One member's findings after a confirming session: a timing regression
+    stands only if the same metric is outside its band in both sessions.
+
+    Six sessions undersample the small members' switching between clock
+    levels, so one check session lands outside a band now and then with
+    nothing changed (two of 38 members in the first full check). A real
+    slowdown moves every session; a level switch does not repeat on cue."""
+    again = {f.metric for f in second if f.kind == "regression" and f.metric}
+    kept = [f for f in first if f.metric is None or f.metric in again]
+    cleared = [f for f in first if f.metric is not None and f.metric not in again]
+    if not [f for f in kept if f.kind == "regression"]:
+        member = first[0].member
+        what = "; ".join(f.what for f in cleared)
+        return [
+            Finding(
+                member,
+                "pass",
+                f"blob and outputs hold; {what}, but not in the confirming session",
+            )
+        ]
+    return kept

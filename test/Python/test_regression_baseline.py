@@ -159,6 +159,37 @@ def test_a_changed_input_or_toolchain_asks_for_a_rebaseline() -> None:
     assert "BREAKING_CHANGES" in findings[0].what
 
 
+def slow(entry: dict[str, Any], metric: str) -> dict[str, Any]:
+    observed = observed_like(entry)
+    observed[metric] = entry["bands"][metric]["high"] * 1.5
+    return observed
+
+
+def test_a_timing_regression_that_repeats_stands() -> None:
+    entry = an_entry()
+    first = bands.compare("m", entry, slow(entry, "device_us"))
+    assert bands.needs_confirming(first)
+    second = bands.compare("m", entry, slow(entry, "device_us"))
+    assert kinds(bands.confirm(first, second)) == ["regression"]
+
+
+def test_a_timing_regression_that_does_not_repeat_is_cleared() -> None:
+    entry = an_entry()
+    first = bands.compare("m", entry, slow(entry, "device_us"))
+    # The second session is slow on the other metric only: not a repeat.
+    second = bands.compare("m", entry, slow(entry, "host_us"))
+    confirmed = bands.confirm(first, second)
+    assert kinds(confirmed) == ["pass"]
+    assert "not in the confirming session" in confirmed[0].what
+
+
+def test_a_correctness_regression_is_never_left_to_a_second_session() -> None:
+    entry = an_entry()
+    observed = slow(entry, "device_us")
+    observed["output_sha256"] = ["0" * 64]
+    assert not bands.needs_confirming(bands.compare("m", entry, observed))
+
+
 # =============================================================================
 # The committed baseline.
 # =============================================================================
