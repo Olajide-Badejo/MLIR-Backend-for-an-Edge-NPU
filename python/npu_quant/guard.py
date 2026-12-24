@@ -34,10 +34,15 @@ schema 2; the gate is checks 1, 2, 3 and 5):
    arithmetic and the reference's float64, so the device's change has the
    reference's size and only partly its direction (on `resnet18`, `cos_i`
    between -0.1 and 1 at ratios of 0.9 to 1.2). A quantizer whose removal
-   leaves the reference's output exactly unchanged (`|q_i - q| = 0`, a
-   quantizer behind a branch that is 0 on every input) is **inert**:
-   applied or not, the device computes the quantized model, and it is
-   listed as such.
+   leaves the reference's output on the stress inputs exactly unchanged
+   (`|q_i - q| = 0`) may only be saturated there (a squeeze and excitation
+   gate pinned at 0 or 1), so it is checked again on the regular inputs
+   (`checked_on`); one whose removal changes nothing on either (a quantizer
+   behind a ReLU that is 0 on every input) is **inert**: applied or not,
+   the device computes the quantized model, and it is listed as such. P7
+   found a quantizer the compiler drops (`efficientnet_b0`'s
+   `node_mean_11`) that was inert on the stress inputs of one
+   configuration, which is why the second look is needed.
 
 3. **The red proof.** A quantize and dequantize pair planted on the first
    output, feeding no int8 op, is the shape the compiler drops (D-0080,
