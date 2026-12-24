@@ -52,3 +52,11 @@ on `main`, 0011 to 0014 on `phase/p14-int8`) and stay readable at tag
 | 0045 | [The cost model's form, its validation target, and the layer inventory](adr/0045-cost-model-form-and-layer-inventory.md) | Accepted | 2026-12-24 |
 | 0046 | [The cost model's calibration on a sweep, and its validation on the suite](adr/0046-cost-model-calibration-and-validation.md) | Accepted | 2026-12-24 |
 | 0047 | [The cross-check against Intel's VPUNN cost model](adr/0047-intel-cost-model-cross-check.md) | Accepted | 2026-12-24 |
+| 0048 | [Calibration: the statistics route, the splits and the four methods](adr/0048-calibration-statistics-and-methods.md) | Accepted | 2026-12-24 |
+| 0049 | [The quantization pass, `npu-quantize`, and what stays float](adr/0049-quantization-pass-and-float-policy.md) | Accepted | 2026-12-24 |
+| 0050 | [The D-0080 guard: a model is INT8 only if the device shows it](adr/0050-the-d0080-guard.md) | Accepted | 2026-12-24 |
+| 0051 | [ImageNetV2 as the evaluation set, and its label mapping](adr/0051-imagenetv2-backend-and-label-mapping.md) | Accepted | 2026-12-24 |
+| 0052 | [The headline INT8 configuration, and NNCF as the comparator](adr/0052-headline-config-and-nncf.md) | Accepted | 2026-12-24 |
+| 0053 | [FP8 on the NPU 5010: accepted as storage, dropped as arithmetic](adr/0053-fp8-on-the-npu-5010.md) | Accepted | 2026-12-24 |
+| 0054 | [The compiler type of INT8 results: DRIVER where PLUGIN drops quantizers](adr/0054-int8-compiler-type.md) | Accepted | 2026-12-24 |
+| 0055 | [The INT8 accuracy audit: the collapses come from the policy and the method, and NNCF's failures from the compiler](adr/0055-int8-accuracy-audit.md) | Accepted | 2026-12-24 |

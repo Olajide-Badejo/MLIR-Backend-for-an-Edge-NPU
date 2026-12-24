@@ -65,6 +65,19 @@ output ranges match, and PLUGIN also drops one that feeds an int8
 convolution. It is openvinotoolkit/openvino issue #40750, which predates the
 finding. No suite member is affected; the entry has the reproducer.
 
+**D-0093 is upstream and open, and is related to D-0080.** The
+P7 guard found the compiler dropping activation quantizers inside this
+project's own INT8 models: `efficientnet_b0` (PLUGIN and DRIVER) and
+`mobilenet_v3_small` (both compiler types). Whether a pair is dropped
+depends on its calibrated scale. Each configuration that drops one is
+excluded, and ADR 0054 measures those two members with DRIVER.
+**D-0088** (FakeConvert to FP8 dropped) and **D-0089** (NNCF's
+`mobilenet_v2`, `mobilenet_v3_small` and `efficientnet_b0` wrong on the
+NPU) are upstream and open too. The P7 audit located D-0089 (ADR 0055).
+The compiler miscomputes a depthwise convolution whose weight
+FakeQuantize has one range per kernel column, which is how NNCF writes
+it. The same models are right on the CPU.
+
 ## Resolved
 
 ### D-0001 lit exits nonzero on a genuinely empty test suite
@@ -4750,3 +4763,318 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
   that reads back no layers gives no profile sample and is listed in
   `profile.runs_without_layers`; the alignment is taken out of its
   `Expected` at once.
+
+### D-0088 the NPU compiler drops a FakeConvert to FP8 without a word
+
+- **Found:** 2026-12-24, P7, by `scripts/fp8_probe.py` (ADR 0053).
+- **Reproduce:** at the commit of `experiments/p7/fp8_probe.json`,
+  `python scripts/fp8_probe.py`: a FakeConvert (opset 13) to `f8e4m3` or
+  `f8e5m2` before a 3x3 convolution compiles with `NPU_COMPILER_TYPE`
+  PLUGIN and DRIVER, and the NPU's output is the graph without it within
+  f16 error (RMS 0.0012 to the float graph, 0.110 and 0.221 to the FP8
+  graph on the CPU).
+- **What is wrong:** upstream, not this project's code. The compiler
+  removes the op instead of applying it or refusing the graph.
+- **Status:** open, upstream (driver 32.0.100.4841, OpenVINO 2026.5.1).
+  Nothing in this project emits FakeConvert.
+
+### D-0089 NNCF's mobilenet_v2, mobilenet_v3_small and efficientnet_b0 compute wrong outputs on the NPU
+
+- **Found:** 2026-12-24, P7, by `scripts/nncf_ptq.py check`.
+- **Reproduce:** at e9bb5c3, quantize `mobilenet_v2`'s ONNX file with NNCF
+  3.5.0 `nncf.quantize` at its defaults. Use OpenVINO's import of the file
+  and the 300 Imagenette calibration images. Then run `scripts/nncf_ptq.py
+  check --member mobilenet_v2`, which compiles with PLUGIN, the project's
+  pin. On the guard's stress inputs, the NPU's output is 54.5 away from
+  OpenVINO's CPU plugin running the same IR in f32. It is 52.5 away from
+  the CPU's output with every activation FakeQuantize bypassed, and those
+  two CPU outputs are 27.5 apart (`experiments/p7/nncf/mobilenet_v2-PLUGIN.json`).
+  So the NPU agrees with neither. `mobilenet_v3_small` fails the same way:
+  263.9 from the quantized output and 214.3 from the bypassed one, which
+  are 198.2 apart. NNCF's `efficientnet_b0` agrees at the stress scale
+  (ratio 0.011) but not at the regular scale (4.06, no top-1 class matching
+  the CPU on the four images), and it scores chance on ImageNetV2 (D-0095).
+  NNCF's `resnet18` agrees at both scales (0.024 and 0.52). The current
+  reports are under `experiments/p7/nncf/`, rerun at 67df92a and, for the
+  three depthwise members, at f15c195 after D-0096. Probes in
+  scratch, which are not committed, found the same disagreement for
+  `mobilenet_v2` with DRIVER and with OpenVINO's default compile
+  settings.
+- **What is wrong:** upstream. This entry first said "not located: either
+  the Intel compiler's lowering of these two NNCF graphs or the device".
+  The P7 audit located it (ADR 0055, `scripts/nncf_attribution.py`,
+  `experiments/p7/nncf/attribution.json`). **It is Intel's NPU compiler,
+  not NNCF.**
+  - NNCF writes every depthwise convolution's weight quantizer with
+    limits of shape (G, 1, 1, 1, kw), so each output channel has one
+    range per kernel column.
+  - The compiler, PLUGIN (524293) and DRIVER (524290) alike, computes such
+    a convolution wrongly, without a word.
+  - In a minimal graph, one depthwise 3x3 convolution with weights
+    written that way, the NPU's output is 0.341 of the output's RMS away
+    from the CPU's. The same weights with one range per output channel
+    are 0.0038 away, f16 error. An activation FakeQuantize per channel,
+    per tensor or absent changes nothing.
+  - In NNCF's three models, reducing the depthwise weight limits to one
+    per output channel, and changing nothing else, makes the NPU agree
+    with the CPU on all four guard images:
+    - `mobilenet_v2`: ratio 18.9 before, 1.44 after; top-1 0 of 4 before,
+      4 of 4 after.
+    - `mobilenet_v3_small`: 4.58 before, 0.83 after; 0 of 4, then 4 of 4.
+    - `efficientnet_b0`: 4.05 before, 0.93 after; 0 of 4, then 4 of 4.
+
+    Making NNCF's per channel activation quantizers per tensor does not
+    help (`mobilenet_v2` 19.4, 0 of 4).
+  - On OpenVINO's CPU plugin, NNCF's models are right for
+    `mobilenet_v2`, `mobilenet_v3_small` and `resnet18`. Their Imagenette
+    selection top-1 is within 1.6 points of FP32 or above it
+    (`experiments/p7/crosscheck/summary.json`).
+  - NNCF's `efficientnet_b0` loses 15.0 points on the CPU as well. That
+    loss is NNCF's, at its defaults, on that network. The chance accuracy
+    on the NPU is the compiler's (D-0095).
+- **Status:** open, upstream (driver 32.0.100.4841, OpenVINO 2026.5.1),
+  worth reporting with the minimal graph. The three NNCF models fail the
+  comparator's check, and none of their accuracy or latency is reported.
+  The check's bypassed reference had its own defect, D-0096, which did
+  not change any verdict.
+
+### D-0090 calibration refused a tensor that is 0 on every image
+
+- **Found:** 2026-12-24, P7, calibrating `mobilenet_v3_small`.
+- **Reproduce:** at 700c04e, `scripts/calibrate.py --members
+  mobilenet_v3_small` stops with `CalibrationError: no candidate range for
+  the asymmetric MSE search`.
+- **What was wrong:** a squeeze and excitation ReLU (`op:12`) is 0 on all
+  300 calibration images; with `min == max` the asymmetric MSE grid had no
+  range with `hi > lo`.
+- **Resolved:** 2026-12-24, 5135012. Every method gives a constant tensor
+  its single point, which `MIN_RANGE` widens; a test covers all eight
+  configurations.
+
+### D-0091 the guard's attribution fit called an applied quantizer dropped
+
+- **Found:** 2026-12-24, P7, on `resnet18` at `entropy-symmetric`.
+- **Reproduce:** the guard of f590303 (schema 1) failed the model with the
+  classifier input quantizer's coefficient at 0.62 (standard error 0.027);
+  compiling the model without that quantizer changes the device's output by
+  0.95 of the reference's change, so it was applied. The same fit is
+  singular on `mobilenet_v3_small`, which has four inert quantizers, and
+  failed all eight of its configurations.
+- **What was wrong:** the least squares fit treats the device's f16
+  deviation as noise independent of the quantizers' effects; it is not,
+  and a quantizer with a small effect absorbs it.
+- **Resolved:** 2026-12-24, b069725 and 5a3fbbd: the gate is the device
+  differential per quantizer, proven red per model by a planted quantizer
+  the compiler drops (or the doctored model where the compiler keeps the
+  planted one); attribution stays in the report as evidence (ADR 0050).
+
+### D-0092 a listing header's SPDX strings made reuse lint fail
+
+- **Found:** 2026-12-24, P7, running `reuse lint` before a commit.
+- **Reproduce:** at 593f9bb, `reuse lint` reports an invalid SPDX license
+  expression `MIT",` in `python/npu_suite/dataset.py`.
+- **What was wrong:** `write_listing` holds the listing's own SPDX header
+  as Python strings, which reuse parses as this file's.
+- **Resolved:** 2026-12-24, cd92795: the lines sit between
+  `REUSE-IgnoreStart` and `REUSE-IgnoreEnd`.
+
+### D-0093 the NPU compiler drops activation quantizers of this project's own INT8 models
+
+- **Found:** 2026-12-24, P7, by the D-0080 guard's device differential
+  (schema 2, `scripts/int8_guard.py`, ADR 0050).
+- **Reproduce:** at e9bb5c3, using the calibration files of 5135012, run
+  `python scripts/int8_guard.py --work <dir> --members efficientnet_b0
+  [--compiler-type DRIVER]`. Then read `differential.rows` of the failing
+  reports in `experiments/p7/guard/`. In each of the following, removing
+  the named pair changes the reference's output and leaves the device's
+  unchanged (device effect exactly 0), so the compiled blob already lacked
+  that pair:
+  - PLUGIN drops `efficientnet_b0`'s `node_mean_11` (the input of a squeeze
+    and excitation block's first 1x1 convolution) at `minmax-symmetric`,
+    `minmax-asymmetric` and `percentile-symmetric`.
+  - At `percentile-asymmetric`, PLUGIN gives `node_mean_11` a ratio of
+    0.44, with a direction unrelated to the quantizer's.
+  - DRIVER drops `node_mean_11` at `entropy-asymmetric` and `node_mean_1`
+    at `mse-asymmetric`.
+  - Both compiler types drop `mobilenet_v3_small`'s `node_relu_6` at
+    `minmax-symmetric`. The effect there is 10.3 at the regular input
+    scale and none at the stress scale.
+
+  Every other configuration of these two members passes, as do all
+  configurations of the other nine CNNs.
+- **What is wrong:** upstream, not this project's code. Intel's NPU
+  compiler removes a FakeQuantize that the IR asks for and that a
+  quantized convolution consumes. Whether it does depends on the scale
+  that the calibration gives the pair, and the two compiler types differ.
+  The IR is the same for both.
+- **Status:** open, upstream (driver 32.0.100.4841, OpenVINO 2026.5.1,
+  compiler versions 524293 for PLUGIN and 524290 for DRIVER). It is
+  related to D-0080 (openvinotoolkit/openvino #40750). The guard excludes
+  every configuration that drops a pair. ADR 0054 moves both members to
+  DRIVER, which the brief prescribes. For `efficientnet_b0`, 6 of 8
+  configurations pass with DRIVER against 4 with PLUGIN. For
+  `mobilenet_v3_small` it is 7 of 8 with either compiler.
+
+### D-0094 the calibration tensor cache was keyed by the transform's name
+
+- **Found:** 2026-12-24, P7, reading `experiments/p7/nncf/resnet18-PLUGIN.json`.
+- **Reproduce:** at 5db9fa3, `scripts/nncf_ptq.py tensors --member
+  resnet18` after the same for `mobilenet_v3_small`: the cache file is named
+  by the transform's parameters, which the two models share, but its key
+  held the transform's name, so the second call recomputed the file and
+  the NNCF report of the first recorded the other model's transform.
+- **What was wrong:** the tensors were the same, the parameters being
+  equal; the record was wrong, and two processes evaluating such models at
+  once could have rewritten the file under each other. Checked after the
+  fix: `resnet18`'s and `mobilenet_v3_small`'s FP32 ImageNetV2 runs,
+  repeated from freshly computed tensors in a clean worktree at e9bb5c3,
+  give the same ranks and top-1 classes as the committed files, image for
+  image.
+- **Resolved:** 2026-12-24, e9bb5c3: the key is the parameters (resize,
+  crop, interpolation, mean, std); `nncf_ptq.py check` records the member's
+  own transform after checking the parameters match. The NNCF reports were
+  rewritten by rerunning the script.
+
+### D-0095 the NNCF check judged agreement at the stress scale only
+
+- **Found:** 2026-12-24, P7, by the ImageNetV2 run of NNCF's
+  `efficientnet_b0`, which had passed its check.
+- **Reproduce:** at 4bbc92f, run `scripts/nncf_ptq.py check --member
+  efficientnet_b0` on NNCF 3.5.0's default quantization. It passes, with
+  an agreement ratio of 0.011 on the guard's stress inputs (four times the
+  regular scale). `scripts/evaluate.py run --member efficientnet_b0
+  --variant nncf --dataset imagenetv2` then gives top-1 0.09 percent,
+  which is chance (`experiments/p7/d0095/efficientnet_b0-nncf.json`). It
+  took 334 s against 9 s for this project's INT8 build. A probe in
+  scratch, not committed, ran the same IR on OpenVINO's CPU plugin over
+  the first 500 ImageNetV2 images: 68.2 percent top-1 there, against 0 on
+  the NPU.
+- **What was wrong:** at the stress scale nearly every activation clamps
+  at its quantizer's limits. A device that computes the clamped graph
+  agrees with the CPU there, whatever it does at the scale of real images.
+  This project's own guard does not have the hole, because its bound
+  check runs on the regular inputs.
+- **Resolved:** 2026-12-24, in f918b08 and 67df92a. The check now also
+  requires the NPU to be nearer the CPU's quantized output than the whole
+  effect of quantization on the regular inputs, `|npu - q| < |q - r|`. It
+  records how many of the four top-1 classes match the CPU. `evaluate.py`
+  requires the whole report to pass, not only its profile. The first try
+  asked for half the effect, as at the stress scale. NNCF's `resnet18` then
+  failed at 0.52 with all four top-1 classes matching, because at the
+  regular scale a quantizer's rounding is the size of the NPU's f16 error.
+  The three wrong models are at 4.06 to 16.7 with no top-1 class matching.
+  The threshold of 1.0 was set after seeing those numbers, and that is
+  disclosed in the script. All four NNCF reports were rerun: only
+  `resnet18` passes. The upstream part, NNCF's `efficientnet_b0` being
+  wrong on the NPU, joins D-0089.
+- **Attribution, corrected by the P7 audit (ADR 0055):** "NNCF's
+  `efficientnet_b0` being wrong on the NPU" is the compiler's doing, not
+  NNCF's. The model is wrong only on the NPU, through the depthwise weight
+  quantizers of D-0089. On the CPU it computes NNCF's quantization
+  faithfully, and on the Imagenette selection split it scores 72.0
+  percent top-1 against FP32's 87.0. That 15.0 point loss is NNCF's. The
+  ImageNetV2 probe above stays as it was written; the audit did not use
+  ImageNetV2.
+
+### D-0096 the NNCF check's bypassed reference also removed the depthwise weight quantizers
+
+- **Found:** 2026-12-24, P7 audit (ADR 0055), by
+  `scripts/nncf_attribution.py`. Its first variant made NNCF's per channel
+  activation quantizers per tensor. It changed 34 FakeQuantize ops of
+  `mobilenet_v2`, which has only 17 per channel activation quantizers.
+- **Reproduce:** at 7046026, `bypassed()` in `scripts/nncf_ptq.py` on
+  NNCF's `mobilenet_v2` removes 81 FakeQuantize ops and leaves none. NNCF
+  3.5.0 writes a depthwise convolution's weights as an f16 Constant, a
+  Convert, a Reshape to the 5D GroupConvolution layout and then a
+  FakeQuantize. The check named a quantizer by the type of its input's
+  producer, and a Reshape is not a Constant or a Convert, so it counted
+  these 17 weight quantizers as activation quantizers. The same happened
+  to 11 of `mobilenet_v3_small`'s 90 and 16 of `efficientnet_b0`'s 238.
+  `resnet18` has no depthwise convolution and was not affected (30
+  removed before and after, checked on the CPU).
+- **Test:** `test_the_nncf_bypass_keeps_a_depthwise_weight_quantizer` in
+  `test/Python/test_quantization_audit.py` builds one activation
+  FakeQuantize and one weight chain Constant, Convert, Reshape,
+  FakeQuantize, GroupConvolution. Before the fix it failed with
+  `assert 2 == 1` (both removed).
+- **What was wrong:** the bypassed model `r` of the NNCF check, and the
+  doctored blob built from it, had the depthwise weights in float as well.
+  So "the effect of bypassing every activation FakeQuantize" also held
+  the depthwise weight quantization. The check's verdicts did not depend
+  on it: all three models failed before and fail after.
+- **Resolved:** 2026-12-24, 86dd974. A quantizer whose input reaches a
+  Constant through Convert, Reshape, Unsqueeze, Squeeze or Transpose is a
+  weight quantizer, and the bypass keeps it. The three reports were
+  measured again at f15c195 (commit 9c622ab). Before and after:
+
+  | Model | FakeQuantize removed | Stress ratio | Regular ratio | Doctored ratio | Passed |
+  |---|---|---|---|---|---|
+  | `mobilenet_v2` | 81, now 64 | 1.984, now 2.000 | 16.691, now 18.923 | 0.999, now 2.053 | no, still no |
+  | `mobilenet_v3_small` | 90, now 79 | 1.332, now 1.341 | 4.158, now 4.579 | 0.999, now 1.604 | no, still no |
+  | `efficientnet_b0` | 238, now 222 | 0.011, now 0.012 | 4.056, now 4.049 | 1.048, now 0.012 | no, still no |
+
+  For `efficientnet_b0`, the doctored model with only its activation
+  quantizers removed now agrees with the CPU at the stress scale, so that
+  clause has no power on this model. The regular scale clause (D-0095)
+  still rejects it. No accuracy or latency number depended on these
+  reports, because the three models were already excluded.
+
+### D-0097 the audit's culprit record read a Gemm's bias as its weights
+
+- **Found:** 2026-12-24, P7 audit (ADR 0055). `scripts/quant_audit.py
+  localize --member mobilenet_v2 --config entropy-symmetric` stopped with
+  `numpy.exceptions.AxisError: source: axis 1 is out of bounds for array
+  of dimension 1`. It had finished the sweep and was writing the record of
+  a culprit that feeds the classifier.
+- **Reproduce:** at b0bd63c, run that command. The classifier is an ONNX
+  Gemm, which imports as an `npu.matmul` and an `npu.add` of its bias, both
+  named `node_linear`. The script found a quantized op's float counterpart
+  by name alone, and of the two ops with that name it took the last one,
+  the add. It then read the add's 1-D bias as the matmul's weights.
+  `high-sqnr` looked ops up the same way.
+- **Test:** `test_the_float_counterpart_of_a_matmul_is_not_its_bias_add`
+  in `test/Python/test_quantization_audit.py`. It was written against a
+  helper that kept the old lookup, and failed with `assert
+  Operation(result='%3', name='add', ...) is Operation(result='%1',
+  name='matmul', ...)`.
+- **What was wrong:** the audit tool, not the compiler. For a matmul the
+  mistake raises rather than returns. For a convolution the bias is the
+  conv's own operand and the name is unique. So none of the committed
+  records relied on it:
+  - every culprit in the committed `mobilenet_v3_small` localizations
+    feeds a convolution;
+  - the high SQNR file, regenerated after the fix, has the same layers to
+    the digit (ccb2e59).
+- **Resolved:** 2026-12-24, 4013a32. `npu_quant.audit.float_counterpart`
+  matches the name and the op type, and refuses anything other than
+  exactly one match. Both subcommands use it. The `mobilenet_v2` entropy
+  localizations were run after the fix.
+
+### D-0098 the audit's per channel counterfactual clipped a pair stored i8
+
+- **Found:** 2026-12-24, P7 audit (ADR 0055). `scripts/quant_audit.py
+  localize --member efficientnet_b0 --config minmax-symmetric --skip-weights`
+  reported its culprits quantized per channel at 52 of 500 selection images
+  and -3.35 dB. That is worse than with the culprits in float (420, 11.82
+  dB) and worse than the model as built (-1.41 dB). The asymmetric runs had
+  given the per channel and the float counterfactuals within a few images
+  of each other.
+- **Reproduce:** at b0bd63c, run that command. `per_channel_minmax` gives
+  `ui8` zero points, 0 to 255. Symmetric quantization stores a SiLU's
+  output, which dips below 0, as `i8`, and `per_channel` kept the pair's
+  storage type. Every zero point above 127 then clipped the grid it
+  defined.
+- **Test:** `test_per_channel_zero_points_fit_the_pairs_storage` in
+  `test/Python/test_quantization_audit.py`. Before the fix it failed with
+  `Failed: DID NOT RAISE ValueError`.
+- **What was wrong:** the audit tool, not the compiler. Only pairs stored
+  `i8` were affected, and the first result from such a pair was the one
+  above, which was never committed. Every culprit of the committed
+  localizations is stored `ui8`: `mobilenet_v3_small` at
+  `percentile-asymmetric` and `minmax-asymmetric`, `efficientnet_b0` at
+  `minmax-asymmetric`, and `mobilenet_v2` at `entropy-symmetric`.
+- **Resolved:** 2026-12-24, 9457bcd. `per_channel_minmax` takes the
+  storage type, and for `i8` it lowers the zero points by 128, which is the
+  same grid. `per_channel` refuses a zero point outside the pair's
+  storage. The `efficientnet_b0` `minmax-symmetric` localization was run
+  again after the fix.

@@ -82,7 +82,12 @@ The owner decided on 2026-12-23:
 2. **INT8 calibration uses the Imagenette train split, never evaluation
    images.** The train split is in the same `imagenette2-320.tgz` already
    pinned. Imagenette's train split is a subset of ImageNet's train set, so
-   it is disjoint from ImageNetV2.
+   it is disjoint from ImageNetV2. (Amended in P7: by file name, 286 of
+   the 300 calibration images are ImageNet train images and 14 are
+   ImageNet val images, and 482 of the 500 selection images, drawn from
+   Imagenette's validation split, are ImageNet train images. Both splits
+   are still disjoint from ImageNetV2. ADR 0048 gives what this means for
+   selection top-1.)
 3. **The Imagenette validation backend stays as built in P3**, as the
    small, fast smoke check.
 4. **The real ImageNet validation set (option B) is deferred** to an

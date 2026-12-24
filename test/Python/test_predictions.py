@@ -12,6 +12,7 @@ need the repository's history; CI checks out with fetch-depth 0.
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 
@@ -135,3 +136,20 @@ def test_the_ancestor_check_goes_red(tmp_path: Path) -> None:
 def test_a_git_failure_is_not_an_answer(tmp_path: Path) -> None:
     with pytest.raises(predictions.PredictionError):
         predictions.commit_exists("HEAD", root=tmp_path)
+
+
+def test_every_accuracy_result_naming_a_prediction_was_measured_after_it() -> None:
+    """P7's accuracy files are not result schema documents; they carry the
+    same `prediction_id`, `prediction_sha` and manifest `git_sha`."""
+    for path in sorted((REPO / "experiments" / "p7" / "accuracy").glob("*/*.json")):
+        if path.name == "summary.json":
+            continue
+        document = json.loads(path.read_text(encoding="utf-8"))
+        if document.get("prediction_id") is None:
+            continue
+        landed = predictions.landing_sha(document["prediction_id"])
+        assert landed is not None and landed == document["prediction_sha"], path.name
+        assert predictions.is_ancestor(landed, document["manifest"]["git_sha"]), (
+            f"{path.name} was measured at {document['manifest']['git_sha'][:12]}, "
+            f"which does not descend from the prediction's commit {landed[:12]}"
+        )

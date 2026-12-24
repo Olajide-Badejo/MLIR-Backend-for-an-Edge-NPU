@@ -7525,3 +7525,208 @@ percent, VPUNN's 44.8 with one tile and 33.8 with three tiles times three.
 **Device time:** about 57 minutes of the 3 hour budget: the pilot, two
 sweep sessions, two validation sessions. The bands on another day (P6
 item 6) are left to P7: P6 ran entirely on 2026-12-24.
+
+## 2026-12-24 Phase v3 P7: INT8 post-training quantization
+
+**What P7 built.**
+- The ImageNetV2 matched frequency evaluation set, and the two Imagenette
+  splits, calibration and selection (ADR 0051).
+- Calibration statistics from the reference interpreter and the four
+  methods in both symmetries (ADR 0048).
+- The `npu-quantize` pass, reachable from `npu-opt` and `npu-compile`
+  (ADR 0049).
+- The D-0080 guard, rebuilt around a device differential per quantizer
+  (ADR 0050).
+- The headline rule and NNCF as the comparator (ADR 0052).
+- The compiler type rule (ADR 0054) and the FP8 probe (ADR 0053).
+- Accuracy, SQNR, latency, throughput and compile time for the eleven
+  CNNs, two predictions committed first, and a traced README section.
+
+**The guard was rebuilt twice, and the bound check never caught anything.**
+- The first gate fitted the device's deviation on every quantizer's effect
+  at once. It called an applied quantizer dropped on `resnet18` (D-0091),
+  and it was singular on `mobilenet_v3_small`.
+- The device differential replaced it. Each activation quantizer is
+  removed in turn, the module is compiled and run, and the device's change
+  is compared with the reference's. A planted pair on the output proves,
+  per model, that the check can go red.
+- Then a loophole: a quantizer with no effect at the stress scale was
+  called inert, and two real drops were hiding behind that. Rechecking such
+  quantizers at four regular scales closed it. Five of the eight failing
+  reports were caught only by this recheck.
+- In the end the compiler had dropped quantizers in this project's own
+  models (D-0093). In `efficientnet_b0`, PLUGIN dropped them in four
+  configurations and DRIVER in two. In `mobilenet_v3_small`, both compiler
+  types dropped them at `minmax-symmetric`.
+- The brief's rule moved those two members to DRIVER. DRIVER turned out to
+  be no cure: the guard is what keeps every dropped pair out of the
+  numbers.
+- 104 reports in all, 96 passing.
+
+**Calibration choices and what they cost.**
+- Entropy (KL) wrecks `mobilenet_v2`: 0.21 and 0.32 percent top-1, because
+  it clips the ReLU6 outputs to about a fifth of their range. It is
+  reported, not tuned.
+- The two networks with SiLU and hard swish lose most. A per tensor range
+  after the stem, near 98 in `mobilenet_v3_small`, leaves the first
+  depthwise convolution a few levels. `mobilenet_v3_small` keeps 9.26
+  percent top-1 at its best configuration. `efficientnet_b0` keeps 63.80
+  of 66.05 at `percentile-asymmetric`.
+- `resnet18` and `mobilenet_v2` lose 0.36 and 0.04 points at their
+  headlines.
+- The headline, chosen on Imagenette, was within 0.19 points of the best
+  ImageNetV2 configuration for every member.
+
+**NNCF.**
+- NNCF 3.5.0 at its defaults is wrong on the NPU for three of the four
+  networks (D-0089).
+- For `efficientnet_b0` its check passed at the stress scale, and the
+  ImageNetV2 run then showed chance accuracy. So the check now also asks
+  for agreement at the regular scale (D-0095).
+- The first threshold there, half the effect, failed `resnet18`'s correct
+  model at 0.52. The threshold was raised to the whole effect after seeing
+  that, and the script says so.
+- `resnet18` is the one comparison left: 56.97 for NNCF against 56.91.
+
+**Latency, as an ablation of Intel's compiler.**
+- `p7-int8-latency` was committed first. 34 of its 35 answerable points
+  were met.
+- INT8 over FP16 device time:
+  - `resnet18`: 0.58.
+  - `mobilenet_v2`: 0.73.
+  - `mobilenet_v3_small` and `efficientnet_b0`: 0.86, both under DRIVER.
+  - The synthetic CNNs: 0.86 to 1.17.
+- The one miss is `depthwise_separable`'s throughput, which did not
+  follow its device time ratio.
+- The contractions' DPU busy time falls by a third to a half. That is the
+  only indirect evidence of int8 arithmetic the profile allows, since it
+  has no precision field.
+- Device time used: about 33 minutes of timed cells, and about 10 minutes
+  of inference for the accuracy runs. Several hours of wall clock went to
+  the guard, which compiles one module per quantizer. Those hours are
+  mostly compile and reference interpreter time, not NPU time.
+
+**Two process defects of mine.**
+- The calibration tensor cache was keyed by the transform's name
+  (D-0094). FP32 runs repeated from fresh tensors matched image for image.
+- A listing header's SPDX strings broke reuse lint (D-0092).
+
+**Owner decision, recorded 2026-12-24.** The cost model's second round (P6
+open question 1, a revised form validated on a new held-out set) is
+skipped for 3.0.0. It will be done after the release, together with the
+optional real ImageNet step.
+
+### P7, continued: the INT8 accuracy audit before merge
+
+**Why.** P7 put its three collapses down to the method or the networks,
+and NNCF's failures on the NPU to "upstream, not located". Nothing
+independent had checked either claim. The audit had to settle both before
+P7 merges, using only the Imagenette selection split. ImageNetV2 was
+never read (ADR 0055).
+
+**The cross-check.**
+- onnxruntime 1.32.0 with this project's policy, as far as it can
+  express it (`scripts/crosscheck.py`).
+- NNCF's models on OpenVINO's CPU plugin.
+- This project's own IR on the CPU plugin.
+
+On the selection split, this project's IR on the CPU is within 3.6
+points of its NPU runs everywhere, and mostly within 2. onnxruntime with
+the same policy collapses where this project collapses:
+- `mobilenet_v3_small`, at min-max and percentile: 3.6 to 10.4 percent,
+  against 4.2 to 18.6 for this project.
+- `efficientnet_b0` at min-max: 4.4 and 55.4, against 3.2 and 53.8.
+
+NNCF on the CPU survives `mobilenet_v3_small` (76.0 against FP32's 74.4),
+because it quantizes depthwise inputs per channel. So the collapses are
+not in the NPU, and an independent implementation of the same policy
+reproduces them.
+
+**Two onnxruntime traps.**
+- `CalibMaxIntermediateOutputs` throws away the MinMax calibrator's data,
+  so the calibration ended with "No data is collected".
+- `quantize_static` passes neither `num_bins` nor `num_quantized_bins` to
+  the entropy calibrator. Its defaults, 128 and 128, start with a single
+  window and gain one only when a later chunk widens the range, so
+  "entropy" at the defaults hardly searches.
+
+The script drives the calibrator itself, 50 images at a time, writes
+onnxruntime's own calibration cache, and runs entropy a second time at
+2048 bins.
+
+**Localization.** Each quantizer was switched on alone in the reference
+interpreter, activations apart from weights.
+- In `mobilenet_v3_small`, one activation quantizer alone takes the output
+  from 18.8 dB (weights only) to 2.2 dB. It is the stem's hard swish
+  feeding the first depthwise convolution. One channel reaches 95 and
+  sets the range. Five channels each vary by less than 0.3 and get two
+  levels, and the BN fold gave those same channels depthwise weights up
+  to 24.6.
+  With that quantizer in float, the model scores 366 of 500 against
+  FP32's 372.
+- In `efficientnet_b0` at `minmax-asymmetric`, it is the same pattern:
+  the stem's SiLU into the first depthwise convolution, alone at 1.3 dB,
+  with nine milder culprits after it. One channel reaches 103, and the
+  narrow channels have depthwise weights up to 76. With the culprits in
+  float or per channel, the model scores 432 of 500 against FP32's 435.
+- In `mobilenet_v2` at `entropy-symmetric`, 21 quantizers each break the
+  model alone: 20 ReLU6 outputs clipped to 0.96 to 4.4 of 6, and the
+  classifier's input.
+- The two layers above 100 dB have inputs that are 0 on every SQNR image.
+  Their output is their bias, and the SQNR is the i32 bias rounding.
+
+**Entropy.** TensorRT's search as published clips most of the ReLU6
+outputs harder than this project does, for example 0.747 of 6.0 against
+1.49. The cause is the zero spike: in the 13 ReLU6 outputs clipped below
+1.5, bin 0 holds 55 to 78 percent of the values. The search cannot widen
+past twice the levels without spreading that bin over two bins of `Q`.
+NVIDIA's pytorch-quantization fixes it with `bins[0] = bins[1]`.
+onnxruntime's entropy at 2048 bins collapses `mobilenet_v2` to 0 of 500.
+
+**NNCF: a lucky false fix led to the real cause.**
+- The first probe made NNCF's per channel activation quantizers per
+  tensor. That seemed to fix `mobilenet_v2`, but the probe had changed 34
+  quantizers, and the model has only 17 per channel activation
+  quantizers.
+- The other 17 were depthwise weight quantizers. NNCF writes those as
+  Constant, Convert, Reshape, FakeQuantize, and the probe took them for
+  activations because of the Reshape. The NNCF check's bypass had the
+  same flaw (D-0096, fixed and measured again; no verdict changed).
+- With the probe corrected, the per tensor change fixes nothing. Reducing
+  the depthwise weight limits from (G, 1, 1, 1, kw) to one per output
+  channel fixes all three models on the NPU.
+- A minimal graph reproduces it with PLUGIN and DRIVER: 0.341 of the RMS
+  against 0.0038.
+
+So D-0089 is Intel's compiler, not NNCF. NNCF's models are right on the
+CPU, except that `efficientnet_b0` loses 15.0 points there, and that loss
+is NNCF's own.
+
+**Two defects in the audit tool, both caught before any committed result
+used them.**
+- The culprit record found a quantized op's float counterpart by name
+  alone. It took a Gemm's bias add for the matmul and crashed (D-0097).
+- The per channel counterfactual gave a pair stored `i8` the zero points
+  of `ui8`. It reported per channel quantization as worse than per tensor
+  (D-0098).
+
+Both were fixed with a red test first. The affected runs were repeated.
+
+**The machine.** Four localization processes at the default thread count
+oversubscribed the 16 cores, and `efficientnet_b0` crawled at about one
+quantizer a minute. With four threads per process, and the weights one
+layer at a time skipped where they did not matter (`--skip-weights`, a
+new option), the same work went several times faster.
+
+**What did not change.** No INT8 model, policy, number or prediction
+changed. P8 gets the per channel counterfactuals as its starting
+evidence for mixed precision.
+
+**The splits are mostly ImageNet training images.** By file name, 286 of
+the 300 calibration images and 482 of the 500 selection images are
+ImageNet train images, so selection top-1 is inflated and relative (FP32
+`resnet18` 75.4 there, 69.758 published on ImageNet val); the docs that
+called the selection split validation images now give these counts (ADR
+0048), and no verdict,
+headline or ImageNetV2 result changes, because each rests on comparisons
+on the same images or on ImageNetV2, which neither split overlaps.

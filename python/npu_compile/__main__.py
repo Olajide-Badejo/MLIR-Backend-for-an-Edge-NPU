@@ -5,10 +5,12 @@
 
     python -m npu_compile MODEL.onnx --out-dir DIR [--name NAME]
         [--mode offline|device|both] [--compiler-type PLUGIN|DRIVER]
-        [--repeats N]
+        [--repeats N] [--quantize CALIBRATION.json --quantize-config CONFIG]
 
 Writes NAME.npu.mlir, NAME.ovir.mlir, NAME.xml, NAME.bin, NAME.blob and
-NAME.manifest.json into DIR and prints the manifest's summary.
+NAME.manifest.json into DIR and prints the manifest's summary. With
+``--quantize`` the INT8 pass (ADR 0049) applies the calibration file's
+configuration before the -O0 lowering.
 
 Exit status: 0 compiled; 1 a stage failed (the message names it); 3 the
 OpenVINO install has no NPU compiler that loads here (D-0075).
@@ -21,7 +23,12 @@ import sys
 from pathlib import Path
 
 from . import pins
-from .pipeline import CompileError, CompilerUnavailableError, compile_onnx
+from .pipeline import (
+    CompileError,
+    CompilerUnavailableError,
+    Quantization,
+    compile_onnx,
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -43,7 +50,23 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--repeats", type=int, default=2, help="warm compiles after the first"
     )
+    parser.add_argument(
+        "--quantize",
+        type=Path,
+        metavar="CALIBRATION",
+        help="quantize to INT8 with this calibration statistics file (ADR 0049)",
+    )
+    parser.add_argument(
+        "--quantize-config",
+        metavar="CONFIG",
+        help="the configuration to apply, <method>-<symmetry> (with --quantize)",
+    )
     args = parser.parse_args(argv)
+    if (args.quantize is None) != (args.quantize_config is None):
+        parser.error("--quantize and --quantize-config go together")
+    quantization = (
+        Quantization(args.quantize, args.quantize_config) if args.quantize else None
+    )
     try:
         manifest = compile_onnx(
             args.model,
@@ -52,6 +75,7 @@ def main(argv: list[str] | None = None) -> int:
             mode=args.mode,
             compiler_type=args.compiler_type,
             repeats=args.repeats,
+            quantization=quantization,
         )
     except CompilerUnavailableError as exc:
         print(f"npu-compile: {exc}", file=sys.stderr)

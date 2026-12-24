@@ -1,0 +1,269 @@
+{
+ "schema": "npu-int8-guard/2",
+ "member": "dilated_stack",
+ "config": "entropy-asymmetric",
+ "compiler_type": "PLUGIN",
+ "timestamp_utc": "2026-12-24T13:19:56+00:00",
+ "git_sha": "f590303215e2556c92b81386cc140a80c7b88744",
+ "git_dirty": false,
+ "environment": {
+  "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+  "onnx_version": "1.24.0",
+  "python": "3.12.10",
+  "os": "Windows-11-10.0.26300-SP0",
+  "npu_device_present": true,
+  "compiler_type": "PLUGIN",
+  "compiler_version": 524293,
+  "driver_version": 1004841,
+  "device_architecture": "5010",
+  "full_device_name": "Intel(R) AI Boost",
+  "compile_cache": {
+   "cache_dir": "",
+   "npu_bypass_umd_caching": false
+  },
+  "compiler_versions": {
+   "PLUGIN": 524293,
+   "DRIVER": 524290
+  },
+  "pins": {
+   "compiler_type": "PLUGIN",
+   "platform": "5010",
+   "inference_precision_hint": "f16",
+   "performance_hint": "LATENCY"
+  }
+ },
+ "calibration": {
+  "file": "dilated_stack.json",
+  "sha256": "3602a3a06e649a94c9f6b5c653a639aed72893ad746cf62db74388ce898e9f33"
+ },
+ "model_sha256": "b9bd324e86dba3dacfc197dda658b09fbf3e0bc51a7ff7724ad7453bcec9c9d9",
+ "ir": {
+  "npu_mlir_sha256": "bcfdab720ec05d8ab81663949ac965242ddebdee60e87a9ae5b0759e16e5d5aa",
+  "xml_sha256": "f50f43dc91b9f22967e2ac3445fad2bd8bff03736100b820b4a9eeb3f0f4c971",
+  "bin_sha256": "d538d144c6a8ca5fcf8073a4193b9a9eba247c86301f1dd31e6c8dc406b8be5e"
+ },
+ "blob": {
+  "sha256": "7bfbf54befb708872d5c8e08dc57105543bb65067e19c0772b850a8b24548473",
+  "bytes": 77953,
+  "config": {
+   "NPU_COMPILER_TYPE": "PLUGIN",
+   "INFERENCE_PRECISION_HINT": "f16",
+   "PERFORMANCE_HINT": "LATENCY",
+   "NPU_PLATFORM": "5010"
+  }
+ },
+ "profiling_blob": {
+  "sha256": "0f720e968c1cb3f8ec58fa8189544d32653d1abf8ce6018f7f9e1f23ce46d927",
+  "bytes": 98433
+ },
+ "doctored_blob": {
+  "sha256": "51671abb74136805f9b0b0418407a534704f115296673650da3fb32d0bf640cf",
+  "bytes": 77953
+ },
+ "inputs": {
+  "regular": "seeded_inputs seeds [1, 2, 3, 4]",
+  "stress_gain": 4.0
+ },
+ "thresholds": {
+  "attribution": 0.5,
+  "observable_std": 0.125
+ },
+ "bound": {
+  "max_ratio_per_input": [
+   0.04127452537830267,
+   0.06028944107217162,
+   0.07115105996930712,
+   0.05245243218324089
+  ],
+  "median_tolerance_over_max_output": 0.09265067221696019,
+  "passed": true
+ },
+ "attribution": {
+  "quantizers": 2,
+  "rank": 2,
+  "residual_sigma": 0.0019286993118617312,
+  "max_abs_c": 0.000830964216796204,
+  "min_c": -0.00011026964857590991,
+  "max_std": 0.00022476505915559284,
+  "unobservable": [],
+  "dropped": [],
+  "distance_to_quantized": 0.03725814989666052,
+  "distance_to_all_removed": 36.88677438255022,
+  "effect_of_removing_all": 36.88657670057991,
+  "rows": [
+   {
+    "quantizer": "input0/dequantize",
+    "c": 0.000831,
+    "std": 0.000225,
+    "effect_norm": 8.581183
+   },
+   {
+    "quantizer": "clipped/dequantize",
+    "c": -0.00011,
+    "std": 9.2e-05,
+    "effect_norm": 21.00762
+   }
+  ],
+  "passed": true
+ },
+ "doctored": {
+  "quantizers": 2,
+  "rank": 2,
+  "residual_sigma": 0.8475022299185163,
+  "max_abs_c": 1.492930052916549,
+  "min_c": 1.3037403654558115,
+  "max_std": 0.09876546731292055,
+  "unobservable": [],
+  "dropped": [
+   "input0/dequantize",
+   "clipped/dequantize"
+  ],
+  "distance_to_quantized": 36.889520862247764,
+  "distance_to_all_removed": 0.025909989423161257,
+  "effect_of_removing_all": 36.88657670057991,
+  "rows": [
+   {
+    "quantizer": "input0/dequantize",
+    "c": 1.30374,
+    "std": 0.098765,
+    "effect_norm": 8.581183
+   },
+   {
+    "quantizer": "clipped/dequantize",
+    "c": 1.49293,
+    "std": 0.040344,
+    "effect_norm": 21.00762
+   }
+  ],
+  "passed": false,
+  "failed_as_required": true
+ },
+ "profile": {
+  "quantized_ops": 2,
+  "present_on_dpu": 2,
+  "missing": [],
+  "not_a_dpu_contraction": [],
+  "fake_quantize_layers": [
+   {
+    "name": "input0/dequantize",
+    "exec_type": "DPU"
+   }
+  ],
+  "rows": [
+   {
+    "op": "npu.conv2d",
+    "name": "conv0",
+    "layer": "conv0",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU",
+    "precision": null,
+    "precision_null_reason": "the NPU profile has no precision field: name, type, unit, status and times only"
+   },
+   {
+    "op": "npu.conv2d",
+    "name": "conv1",
+    "layer": "conv1",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU",
+    "precision": null,
+    "precision_null_reason": "the NPU profile has no precision field: name, type, unit, status and times only"
+   }
+  ],
+  "passed": true
+ },
+ "profile_layers": [
+  {
+   "name": "input0/to_f16",
+   "layer_type": "Convert",
+   "exec_type": "DMA",
+   "real_time_us_median": 0.0
+  },
+  {
+   "name": "input0/dequantize",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 2.0
+  },
+  {
+   "name": "conv0",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 4.0
+  },
+  {
+   "name": "conv1",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 5.0
+  },
+  {
+   "name": "conv0/add_bias",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 3.0
+  },
+  {
+   "name": "biased",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 4.0
+  },
+  {
+   "name": "output/result",
+   "layer_type": "Result",
+   "exec_type": "Shave",
+   "real_time_us_median": 24.0
+  }
+ ],
+ "passed": true,
+ "differential": {
+  "quantizers": 2,
+  "inert": [],
+  "min_ratio": 0.999049205858771,
+  "max_ratio": 1.0003824508140944,
+  "min_cos": 0.9999881294790107,
+  "dropped": [],
+  "rows": [
+   {
+    "quantizer": "input0/dequantize",
+    "reference_effect": 8.581183,
+    "device_effect": 8.573024,
+    "ratio": 0.999049,
+    "cos": 0.999988,
+    "inert": false,
+    "applied": true
+   },
+   {
+    "quantizer": "clipped/dequantize",
+    "reference_effect": 21.00762,
+    "device_effect": 21.015655,
+    "ratio": 1.000382,
+    "cos": 0.999998,
+    "inert": false,
+    "applied": true
+   }
+  ],
+  "passed": true
+ },
+ "planted": {
+  "reference_effect": 0.2608133599666572,
+  "device_effect": 0.0,
+  "ratio": 0.0,
+  "cos": 0.0,
+  "inert": false,
+  "failed_as_required": true,
+  "scale": 0.07493116992039468
+ },
+ "differential_at": {
+  "git_sha": "5a3fbbdd76d5e61403962f9d002194c099949fc9",
+  "git_dirty": false,
+  "timestamp_utc": "2026-12-24T13:59:41+00:00",
+  "thresholds": {
+   "ratio": 0.5
+  }
+ },
+ "gate": "bound, differential, a red proof, profile (schema 2)",
+ "red_proof": "planted"
+}

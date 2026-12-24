@@ -11,6 +11,7 @@
 #include "NPU/Conversion/Passes.h"
 #include "NPU/Dialect/NPU/IR/NPUDialect.h"
 #include "NPU/Dialect/OVIR/IR/OVIRDialect.h"
+#include "NPU/Transforms/Passes.h"
 
 #include "mlir/IR/DialectRegistry.h"
 #include "mlir/InitAllDialects.h"
@@ -42,6 +43,9 @@ void registerAllPasses() {
   [[maybe_unused]] static const bool registered = [] {
     mlir::registerAllPasses();
     registerNPUConversionPasses();
+    // The quantization pass (ADR 0049), reachable on its own; P8's -O2
+    // composes it into a pipeline.
+    registerNPUTransformsPasses();
     // The -O0 pipeline of spec Section 13 (ADR 0033): the lowering to ovir
     // at f16, which is where this project makes its precision decision.
     // -O1 and -O2 add their passes in front of it in later phases.

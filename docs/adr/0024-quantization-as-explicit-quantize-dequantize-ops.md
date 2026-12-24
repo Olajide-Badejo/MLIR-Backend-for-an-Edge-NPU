@@ -158,11 +158,21 @@ is then `s * (q - z)`, the same as the pair. The clamping branches agree
 with saturation. Two things the substitution cannot settle are left to P7
 to measure rather than assume:
 
-- **[TO VERIFY P7]** the rounding of ties: ONNX rounds half to even, and
-  the FakeQuantize specification does not say.
-- **[TO VERIFY P7]** that the NPU compiler for 5010 turns these patterns
-  into INT8 DPU work, read from the per layer profile precision
-  (Section 14's own marker).
+- **[VERIFIED P7]** the rounding of ties: ONNX rounds half to even, and
+  the FakeQuantize specification does not say. Measured on the NPU 5010
+  with both compiler types (`scripts/rounding_probe.py`,
+  `experiments/p7/rounding_probe.json`): an f16 FakeQuantize with limits
+  -128 and 127 maps the ties -3.5 to 3.5 to -4, -2, -2, 0, 0, 2, 2, 4, half
+  to even, the same as ONNX, and the sixteen quarter points between them
+  to the nearest integer.
+- **[VERIFIED P7, in another form]** that the NPU compiler for 5010 turns
+  these patterns into INT8 DPU work. The per layer profile has no
+  precision field (`get_profiling_info` and the Level Zero profile give a
+  layer's name, type, execution unit, status and times), so this cannot be
+  read as Section 14 assumed. What can be shown is shown instead
+  (ADR 0050): every quantized op is a DPU contraction layer of the profile,
+  and the device differential shows each activation quantizer applied.
+  It also found the compiler dropping some (D-0093, ADR 0054).
 
 A **quantized convolution or matrix product** is the float op with
 dequantized operands:

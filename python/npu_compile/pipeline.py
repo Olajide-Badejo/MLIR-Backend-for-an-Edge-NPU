@@ -8,7 +8,9 @@
 2. **Name**: the ONNX input and output names become ``ovir.name`` on the
    function's arguments and results, so the IR's tensors carry them.
 3. **Lower**: ``npu-opt --npu-o0``, the -O0 pipeline, where this project
-   makes its precision decisions (ADR 0033) and nothing else.
+   makes its precision decisions (ADR 0033) and nothing else. With a
+   ``Quantization`` (``npu-compile --quantize``), ``--npu-quantize`` runs
+   first: the INT8 pass of ADR 0049, applying a calibration file.
 4. **Serialize**: ``npu-translate --ovir-to-ir``, an OpenVINO IR ``.xml`` and
    ``.bin`` (ADR 0035).
 5. **Compile**: OpenVINO's NPU plugin, with the pinned compiler, platform and
@@ -158,6 +160,50 @@ def run_tool(name: str, args: Sequence[str], data: bytes, stage: str) -> bytes:
     return completed.stdout
 
 
+@dataclass(frozen=True)
+class Quantization:
+    """What ``--npu-quantize`` applies (ADR 0049): a calibration statistics
+    file, one of its configurations, and whether activations are quantized
+    (``False`` only for the D-0080 guard's weights only model)."""
+
+    calibration: Path
+    config: str
+    activations: bool = True
+
+    def option(self) -> str:
+        path = self.calibration.resolve().as_posix()
+        if any(c in path for c in " {}'\""):
+            raise CompileError(
+                f"quantize: the calibration path {path!r} holds a character "
+                "MLIR pass options cannot carry"
+            )
+        flag = "true" if self.activations else "false"
+        return (
+            f"--npu-quantize=calibration={path} config={self.config} "
+            f"activations={flag}"
+        )
+
+    def record(self) -> dict[str, Any]:
+        return {
+            "calibration_file": self.calibration.name,
+            "calibration_sha256": sha256_file(self.calibration),
+            "config": self.config,
+            "activations": self.activations,
+        }
+
+
+def quantize(npu_text: str, quantization: Quantization) -> str:
+    """``npu-opt --npu-quantize`` on a verified npu module; the quantized
+    npu module, with debug information."""
+    out = run_tool(
+        "npu-opt",
+        ["-", quantization.option(), "--mlir-print-debuginfo"],
+        npu_text.encode("utf-8"),
+        "quantize",
+    )
+    return out.decode("utf-8").replace("\r\n", "\n")
+
+
 def lower(npu_text: str, *, compute_precision: str = "f16") -> str:
     """The -O0 pipeline on a verified npu module; the ovir module."""
     if compute_precision == "f16":
@@ -197,14 +243,25 @@ class IR:
 
 
 def build_ir(
-    model: ModelProto, out_dir: Path, name: str, *, compute_precision: str = "f16"
+    model: ModelProto,
+    out_dir: Path,
+    name: str,
+    *,
+    compute_precision: str = "f16",
+    quantization: Quantization | None = None,
 ) -> IR:
-    """Import, name, lower and serialize ``model`` into ``out_dir``."""
+    """Import, name, (quantize,) lower and serialize ``model`` into ``out_dir``.
+
+    With ``quantization`` the ``.npu.mlir`` written is the quantized module,
+    the one the reference interpreter checks the device against.
+    """
     out_dir.mkdir(parents=True, exist_ok=True)
     imported = import_model(model)
     npu_text = name_signature(
         imported.text, imported.argument_names, imported.result_names
     )
+    if quantization is not None:
+        npu_text = quantize(npu_text, quantization)
     ovir_text = lower(npu_text, compute_precision=compute_precision)
     ir = IR(
         npu=out_dir / f"{name}.npu.mlir",
@@ -354,6 +411,7 @@ def compile_onnx(
     mode: str = "offline",
     compiler_type: str = pins.COMPILER_TYPE,
     repeats: int = DEFAULT_REPEATS,
+    quantization: Quantization | None = None,
 ) -> dict[str, Any]:
     """The whole pipeline on one ONNX file; writes the files and the manifest.
 
@@ -369,7 +427,7 @@ def compile_onnx(
     name = name or model_path.stem
     model_bytes = model_path.read_bytes()
     model = onnx.load_from_string(model_bytes)
-    ir = build_ir(model, out_dir, name)
+    ir = build_ir(model, out_dir, name, quantization=quantization)
     core = ov.Core()
     env = environment(core, compiler_type)
     if mode != "offline" and not env["npu_device_present"]:
@@ -417,6 +475,7 @@ def compile_onnx(
         "git_sha": git_sha,
         "git_dirty": None if dirty is None else bool(dirty),
         "pipeline": "-O0",
+        "quantization": None if quantization is None else quantization.record(),
         "model": {"file": model_path.name, "sha256": sha256_bytes(model_bytes)},
         "interface": {
             "inputs": list(ir.argument_names),

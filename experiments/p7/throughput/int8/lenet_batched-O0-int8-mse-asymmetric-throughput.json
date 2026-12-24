@@ -1,0 +1,156 @@
+{
+ "cell": {
+  "group": "synthetic",
+  "member": "lenet_batched",
+  "mode": "throughput",
+  "name": "lenet_batched-O0-int8-mse-asymmetric-throughput",
+  "opt_level": "O0",
+  "precision": "int8-mse-asymmetric"
+ },
+ "content_hash": "e56ef78fc49156178c8d505c791a99066a59a52e9043381004c472e9133d06b7",
+ "energy": {
+  "npu_energy_mj_per_inference": null,
+  "npu_energy_mj_per_inference_null_reason": "no NPU power or energy source is exposed on Windows 11 Home without an install; the package's RAPL counters include the CPU cores, the graphics and the uncore, so an NPU share would be an estimate, and this project never estimates (ADR 0042, experiments/p5/energy_sources.json)",
+  "package_energy_mj_per_inference": null,
+  "package_energy_mj_per_inference_null_reason": "the package RAPL energy counter (Energy Meter, RAPL_Package0_PKG) is readable, but a per inference figure needs the idle package draw subtracted, and that draw moves by more than an inference's share on this machine (ADR 0042, experiments/p5/energy_sources.json); recorded as not trustworthy rather than estimated"
+ },
+ "kind": "throughput",
+ "manifest": {
+  "blob": {
+   "bin_sha256": "a89a1b783b97d448c5f3ef4f1461f234616bd85bfea8688733a2ccc77ecd1e0c",
+   "bytes": 184449,
+   "file": "lenet_batched.blob",
+   "inputs": {
+    "input": {
+     "file": "input_0.npy",
+     "sha256": "f4eb2645c4373cd109ba9ff7affe6f423f64617368dca817bc41973c7e38b418"
+    }
+   },
+   "model_sha256": "5c64705b269f02806a35391d9f7d8d983dbfb0c8e178cd04d8991553f59d8209",
+   "sha256": "97400a1cc70491c3fd5dea7ad1093a4d53fb3250f533fed6a3e800c5dafedcba",
+   "xml_sha256": "180cb373054d9e3724693488ee62528a2f43fd9572ddc2d6ccc4820567d45e11"
+  },
+  "compiler_type": "PLUGIN",
+  "compiler_version": 524293,
+  "cooldown_s": 2.0,
+  "cpu_load_at_start": {
+   "api": "GetSystemTimes",
+   "busy_fraction": 0.0614,
+   "interval_s": 1.0
+  },
+  "cpu_model": "Intel(R) Core(TM) Ultra 9 386H",
+  "device_architecture": "5010",
+  "device_name": "Intel(R) AI Boost",
+  "driver_version": 1004841,
+  "git_dirty": false,
+  "git_sha": "6f8a7ab8ea5acf81782ae49b1359176635af2ff4",
+  "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+  "os": "Windows-11-10.0.26300-SP0",
+  "pins": {
+   "compiler_type": "PLUGIN",
+   "inference_precision_hint": "f16",
+   "performance_hint": "LATENCY",
+   "platform": "5010"
+  },
+  "power_mode": {
+   "api": "powrprof PowerGetActiveScheme, PowerGetEffectiveOverlayScheme and PowerGetActualOverlayScheme (the overlay calls are exported but not documented by Microsoft)",
+   "overlay_actual": "Best performance",
+   "overlay_actual_guid": "ded574b5-45a0-4f42-8737-46345c09c238",
+   "overlay_effective": "Best power efficiency",
+   "overlay_effective_guid": "961cc777-2547-4f9d-8174-7d86181b8a7a",
+   "scheme": "Balanced",
+   "scheme_guid": "381b4222-f694-41f0-9685-ff5bb260df2e"
+  },
+  "power_source": {
+   "api": "GetSystemPowerStatus",
+   "battery_percent": 80,
+   "source": "ac"
+  },
+  "python": "3.12.10",
+  "run_order_position": 6,
+  "session": null,
+  "thermal_at_start": {
+   "source": "performance counter \\Thermal Zone Information(*)\\High Precision Temperature (tenths of a kelvin)",
+   "what": "ACPI thermal zones: the firmware's view, not a die sensor",
+   "zones_celsius": {
+    "\\_TZ.THRM": 48.05
+   }
+  },
+  "timestamp_utc": "2026-12-24T16:54:22+00:00",
+  "tools": {},
+  "vendor_profile": {
+   "meaning": "undocumented by ASUS; recorded raw. The values are compared between results, not interpreted",
+   "raw": {
+    "OPData.Mode": 2,
+    "ThrottleModeOnAC": 2,
+    "ThrottleModeOnDC": 1
+   },
+   "registry_key": "HKLM\\SOFTWARE\\ASUS\\Armoury Crate Service\\ThrottlePlugin\\ROG ATKStatus",
+   "vendor": "ASUS Armoury Crate"
+  }
+ },
+ "metrics": {
+  "in_flight": [1, 2, 4],
+  "inferences_per_s": [
+   {
+    "in_flight": 1,
+    "rate": {
+     "ci95_high": 5406.4935704216205,
+     "ci95_low": 3642.42304003754,
+     "ci95_method": "percentile bootstrap of the median, 2000 resamples, seed 20261223",
+     "iqr": 1448.7164485352387,
+     "max": 6048.66188004292,
+     "mean": 4378.315668013429,
+     "median": 4382.684465517444,
+     "min": 2642.618141847258,
+     "n": 10,
+     "p25": 3700.5459679475152,
+     "p75": 5149.262416482754
+    },
+    "samples": [3874.9147516774415, 4932.968515894651, 5221.3603833454545, 6048.66188004292, 5880.018624948589, 4059.6926812870024, 4705.676249747885, 3642.42304003754, 2774.822411305556, 2642.618141847258]
+   },
+   {
+    "in_flight": 2,
+    "rate": {
+     "ci95_high": 12833.213297119106,
+     "ci95_low": 12312.913864969689,
+     "ci95_method": "percentile bootstrap of the median, 2000 resamples, seed 20261223",
+     "iqr": 381.6459868044876,
+     "max": 13057.608271809246,
+     "mean": 12590.220884823275,
+     "median": 12757.441075661543,
+     "min": 11861.072463974655,
+     "n": 10,
+     "p25": 12410.285812666807,
+     "p75": 12791.931799471295
+    },
+    "samples": [12796.680083541365, 12888.739646977125, 12379.711553406802, 12763.82700428197, 12751.055147041117, 12777.686947261087, 12123.819139492552, 13057.608271809246, 12502.008590446825, 11861.072463974655]
+   },
+   {
+    "in_flight": 4,
+    "rate": {
+     "ci95_high": 18304.93748612643,
+     "ci95_low": 17155.484573589143,
+     "ci95_method": "percentile bootstrap of the median, 2000 resamples, seed 20261223",
+     "iqr": 763.0585977747869,
+     "max": 18496.332283779993,
+     "mean": 17740.21223902896,
+     "median": 17979.73125705783,
+     "min": 16485.54994297878,
+     "n": 10,
+     "p25": 17441.5754948944,
+     "p75": 18204.63409266919
+    },
+    "samples": [17971.611814413303, 18225.34388686753, 18496.332283779993, 18142.50471007416, 17987.850699702354, 16488.436096950158, 16485.54994297878, 18467.370262178698, 17822.533050228125, 17314.58964311649]
+   }
+  ],
+  "optimal_number_of_infer_requests": 1,
+  "route": "OpenVINO 2026.5.1 asynchronous API: import_model of the pinned blob, K infer requests kept in flight, the oldest waited on (wait_for 10000 ms) and resubmitted (ADR 0040)",
+  "window_s": 1.0,
+  "windows": 10
+ },
+ "prediction_id": null,
+ "prediction_sha": null,
+ "schema": "npu-result",
+ "schema_version": 1
+}

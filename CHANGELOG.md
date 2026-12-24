@@ -12,6 +12,103 @@ place of the simulated edge NPU. The repository is renamed
 v2 line's entries, which shipped as `v2.0.0` (tag at e1a94d3); they are left as
 written.
 
+### Phase P7: INT8 post-training quantization
+
+- **The evaluation and calibration datasets** (`npu_suite.dataset`,
+  ADR 0051).
+  - ImageNetV2 matched frequency as a second evaluation backend, pinned by
+    size and sha256, with a committed listing of its 10000 files.
+  - Imagenette calibration (300 images of its train folder) and selection
+    (500 of its val folder) splits, listed and disjoint. By file name, 286
+    of the 300 and 482 of the 500 are ImageNet training images, so
+    selection top-1 is relative, not an estimate of accuracy on unseen
+    images (ADR 0048).
+  - The label mapping is checked against the FP32 models.
+- **Calibration** (`npu_quant.calibration`, `npu_quant.methods`,
+  `scripts/calibrate.py`, ADR 0048).
+  - Activation statistics come from the reference interpreter, keyed to
+    the values the pass sees.
+  - Four methods: min-max, percentile, MSE and entropy. Activations are
+    symmetric or asymmetric, per tensor.
+  - Committed statistics files, deterministic byte for byte. CI
+    recomputes the parameters from the histograms.
+- **The `npu-quantize` pass** (`lib/Transforms/Quantize.cpp`, ADR 0049).
+  - Every convolution and constant matmul runs in INT8, first and last
+    layers included. Weights are per channel and symmetric, biases i32.
+  - Calibration files are checked against the module before any rewrite.
+  - Reachable from `npu-opt --npu-quantize` and `npu-compile --quantize`.
+  - lit tests for every case and diagnostic.
+- **The D-0080 guard** (`npu_quant.guard`, `scripts/int8_guard.py`,
+  ADR 0050).
+  - A device differential per activation quantizer, with a second look at
+    four regular scales for quantizers inert at the stress scale.
+  - A per model red proof, and the profile check.
+  - Every INT8 accuracy, SQNR and latency number refuses a blob without a
+    passing report. 104 reports, 96 passing.
+- **The compiler type of INT8 results** (ADR 0054). The guard found the
+  compiler dropping quantizers in `efficientnet_b0` and
+  `mobilenet_v3_small` (D-0093), so those two members use DRIVER, with
+  FP16 measured under DRIVER too.
+- **Accuracy** (`npu_quant.accuracy`, `scripts/evaluate.py`).
+  - Top-1 and top-5 with Wilson intervals, and paired deltas, for FP32 on
+    the CPU and FP16, eight INT8 configurations and NNCF on the NPU.
+  - `experiments/p7/accuracy/summary.json`, recomputed in CI.
+- **The headline configuration** (`scripts/headline.py`, ADR 0052). It is
+  chosen on the Imagenette selection split and the computed SQNR, and was
+  named in the prediction `p7-int8-accuracy` before any INT8 ImageNetV2
+  run.
+- **NNCF 3.5.0 at its defaults as the comparator** (`scripts/nncf_ptq.py`,
+  ADR 0052). Its check covers the profile, and agreement with OpenVINO's
+  CPU plugin at the stress and the regular scale (D-0095). Only
+  `resnet18`'s model passes (D-0089).
+- **SQNR, latency, throughput and compile time** (`scripts/sqnr.py`,
+  `scripts/run_benchmarks.py prepare --quantize | --nncf | --compiler-type`).
+  - Computed per layer SQNR, and device SQNR.
+  - Two latency sessions answering `p7-int8-latency`, throughput at 1, 2
+    and 4 in flight, and cold and warm compile, for FP16 against the
+    headline INT8 of every CNN.
+- **FP8** (`scripts/fp8_probe.py`, ADR 0053). FakeConvert to FP8 compiles
+  and is silently dropped (D-0088). FP8 weights are converted at compile
+  time and computed in f16.
+- **One file of P7's numbers.** `scripts/quant_summary.py` writes
+  `experiments/p7/summary.json`, recomputed in CI. The README gets a
+  traced INT8 table generated from it.
+- **Ties round half to even on the NPU**, the same as ONNX, under both
+  compiler types (`scripts/rounding_probe.py`). This closes ADR 0024's
+  TO VERIFY items.
+- **The INT8 accuracy audit** (ADR 0055). It ran on the Imagenette
+  selection split only, never on ImageNetV2.
+  - A CPU cross-check (`scripts/crosscheck.py`):
+    - onnxruntime 1.32.0 static quantization, set as close to this
+      project's policy as it can express;
+    - NNCF's models on OpenVINO's CPU plugin;
+    - this project's own IR on the CPU, beside its NPU runs.
+
+    `experiments/p7/crosscheck/summary.json` is recomputed in CI.
+  - Localization by quantizer in the reference interpreter
+    (`scripts/quant_audit.py`, `npu_quant.audit`). The
+    `mobilenet_v3_small` and `efficientnet_b0` collapses each come from
+    one activation quantizer: the stem's output, per tensor, into the
+    first depthwise convolution. onnxruntime with the same policy
+    collapses the same way.
+  - Entropy, checked against TensorRT's search as published, NVIDIA's
+    pytorch-quantization and onnxruntime. The `mobilenet_v2` collapse
+    comes from TensorRT's method on a ReLU6 output, whose zero bin holds
+    most of the mass. It is not a defect of this implementation.
+  - NNCF on the NPU (`scripts/nncf_attribution.py`). The failures of
+    D-0089 are Intel's compiler, which miscomputes a depthwise weight
+    FakeQuantize with one range per kernel column. The same models are
+    right on the CPU.
+  - Three defects of this project, each fixed after a red test:
+    - the NNCF check's bypassed model also removed the depthwise weight
+      quantizers (D-0096);
+    - the audit tool matched a float op by name alone and read a Gemm's
+      bias as its weights (D-0097);
+    - its per channel counterfactual clipped a pair stored `i8` (D-0098).
+
+    No verdict or reported number changed. No INT8 model changed, so the
+    policy and every result stay as they were.
+
 ### Phase P6: the cost model
 
 - **The layer inventory** (`npu_cost.inventory`, ADR 0045): each profiled
