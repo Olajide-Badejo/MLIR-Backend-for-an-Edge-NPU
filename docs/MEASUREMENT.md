@@ -14,7 +14,8 @@ and reported as a distribution (law 4). No number goes into the README or a
 document unless a committed result file reproduces it (law 3,
 `test_traceability.py`). The decisions are ADRs 0039 (the schema and the
 port from v2), 0040 (the harness and the throughput route), 0041 (the
-variance study and the runs per cell), 0042 (energy) and 0043 (coverage).
+variance study and the runs per cell), 0042 (energy), 0043 (coverage) and
+0044 (the bands from cold and warm sessions).
 
 ## How to run it
 
@@ -32,8 +33,15 @@ python scripts/variance_study.py run --work W --raw R --warmup-ms 2000   # six s
 python scripts/variance_study.py summarise --raw R --out experiments/p5/variance-steady \
     --prediction p5-steady-spread
 python scripts/clock_ramp.py --work W                      # experiments/p5/clock_ramp.json
+python scripts/band_study.py run --work W --raw R3 --load-build build-ci   # cold and warm sessions
+python scripts/variance_study.py summarise --raw R3 --out experiments/p5/band-robustness \
+    --prediction p5-band-robustness
+python scripts/band_study.py excursions --variance experiments/p5/band-robustness \
+    --baseline-rev REV --out experiments/p5/band-robustness/excursions.json
 python scripts/regression_baseline.py record               # experiments/baseline/
 python scripts/regression_baseline.py check --work W2      # the local regression check
+python scripts/band_study.py condition warm --load-build build-ci -- \
+    python scripts/regression_baseline.py check --work W3  # a check under a recorded condition
 python scripts/shave_modes.py --work W                     # experiments/p5/shave_modes.json
 python scripts/energy_sources.py --work W                  # experiments/p5/energy_sources.json
 ```
@@ -80,6 +88,7 @@ with a `<field>_null_reason` beside it (`npu_bench.results.NULL_REASONS`).
 | `manifest.tools` | npu-run's file sha256, the commit and dirty state it was built from, and the driver's UMD file version it loaded. |
 | `manifest.blob` | The blob's file, sha256 and size, and the model, IR (`.xml`, `.bin`) and input hashes it came from. |
 | `manifest.pins`, `session`, `run_order_position`, `cooldown_s` | npu-compile's pins; the session label and the cell's position in it; the cooldown before it. |
+| `manifest.condition` (optional) | `label` (`cold` or `warm`) and `detail`, what made the condition (`scripts/band_study.py`); absent from results measured without one. |
 | `energy` | `npu_energy_mj_per_inference` and `package_energy_mj_per_inference`, both null with their reason (ADR 0042). |
 | `prediction_id`, `prediction_sha` | The prediction this result answers and the commit that added it, or both null. |
 | `metrics` | By kind, below. |
@@ -165,9 +174,13 @@ the first study's, the settled clock, and idle gaps before each run.
 
 ## The regression baseline and its bands
 
-`experiments/baseline/baseline.json` is derived from the committed second
-variance study by `regression_baseline.py record`, and CI re-derives it
-(`verify`), so it cannot drift from its data. A check repeats the study's
+`experiments/baseline/baseline.json` is derived by
+`regression_baseline.py record` from the committed variance studies at the
+settled clock, the second study and the band robustness study, their
+sessions pooled per member (`VARIANCE` in the script; `--variance`, repeated,
+names others). CI re-derives it (`verify`), so it cannot drift from its
+data. `--baseline` names the file: the one `record` writes and the one
+`check` and `verify` read. A check repeats the study's
 protocol (warmup runs, warmup milliseconds, timed runs), recorded per
 member in the baseline.
 
@@ -177,16 +190,38 @@ member in the baseline.
   changed driver, compiler or OpenVINO version asks for a re-baseline (exit
   4), recorded in `docs/BREAKING_CHANGES.md` (spec Section 20).
 - **Timing is banded.** Per member and per metric (device median, host
-  median): centre, the median of the six session medians; half width, the
+  median): centre, the median of the pooled session medians; half width, the
   largest of twice the largest session deviation, two percent of the
   centre, and an absolute floor (1 us for device time, 10 us for host
   latency). The reasons are in `npu_bench.bands`. A member whose check
   session lands outside a band, either way, on timing alone, is measured
   again in a fresh session, and fails only if the same metric is outside
   its band again (ADR 0041).
+- **A lower limit below zero prints as 0, slowdown only.** A member whose
+  session medians spread widely can get a half width larger than its
+  centre. No median can be below zero, so that band only catches a
+  slowdown; the check's output and the docs show the limit as
+  `0 (slowdown only)`, and the baseline keeps the arithmetic's value.
 
 `regression_baseline.py check` runs locally on the NPU; `--inject hash` and
-`--inject slow` prove it fails. CI checks the schema, the band arithmetic
+`--inject slow` prove it fails. Its `check.json` names the baseline it
+read, the condition, the members it confirmed and every finding.
+
+### Conditions
+
+`scripts/band_study.py` measures sessions in the two conditions a
+developer runs a check in, and records the label and what made it in every
+manifest (`manifest.condition`, optional; results from before it have
+none), next to the ACPI thermal reading and the power mode:
+
+- **cold**: at least 30 minutes with no NPU work and no heavy CPU work from
+  this project's processes;
+- **warm**: directly after at least 10 minutes of sustained CPU load, clean
+  rebuilds of a build tree (`cmake --build DIR --clean-first`).
+
+`band_study.py condition cold|warm ... -- COMMAND` makes one condition and
+runs `COMMAND` with `--condition` and `--condition-detail` appended; that is
+how the validation checks of ADR 0041 ran. Nothing changes a setting. CI checks the schema, the band arithmetic
 and the committed baseline without a device.
 
 ## Predictions

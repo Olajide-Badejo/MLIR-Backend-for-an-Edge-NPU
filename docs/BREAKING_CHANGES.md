@@ -56,8 +56,13 @@ depended on the old behaviour should do.
   `layer_count_consistent` was read. Per layer numbers from an npu-run
   before 643f49c are not per layer for branched models; the first variance
   study's are null for that reason.
+- **`regression_baseline.py --out` is now `--baseline`** in every mode, since
+  `check` and `verify` read the file it names; `baseline.json`'s
+  `derived_from` is a list of variance directories, with `derived_by`
+  beside it.
 - **The first baseline:** `experiments/baseline/baseline.json`, derived
-  from `experiments/p5/variance-steady` with driver 32.0.100.4841, compiler
+  from `experiments/p5/variance-steady` and `experiments/p5/band-robustness`
+  (ADR 0044) with driver 32.0.100.4841, compiler
   type PLUGIN at version 524293, OpenVINO 2026.5.1, architecture 5010. A
   change of any of these asks for a re-baseline (`regression_baseline.py
   check`, exit 4), recorded here.
