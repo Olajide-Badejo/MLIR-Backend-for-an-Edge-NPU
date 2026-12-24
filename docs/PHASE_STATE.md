@@ -12,54 +12,66 @@ The session handoff. Updated at the end of every session, including one that
 achieved nothing, with four things: the current phase, the status of its gate,
 the open questions, and the exact next command.
 
-**Last updated:** 2026-12-23.
+**Last updated:** 2026-12-24.
 
 ## Current phase
 
-**P4 is done, at its stop point: it works end to end on real hardware.**
-The ovir dialect, the OpenVINO IR serializer, npu-compile, and the whole
-suite on the NPU 5010 under a tolerance derived from the device's measured
-arithmetic, release 3.0.0. Branch `phase/v3-p4-ovir-and-npu`, cut from
-`main` at bb0e95b (P3 merged). Local commits only; nothing pushed. Part
-A's CI run 51359659570 at 159d482 was green on all five jobs; part B has
-not run on CI. Part A's gate table is in the engineering log (its local gate
-paragraph) and in git history of this file.
+**P5 is done, at its stop point: its numbers are honest.** The result
+schema and manifest, the benchmark harness, two variance studies over all
+38 members, the clock ramp, the layer mode survey, the regression
+baseline, the energy inventory, the README's measured section and the
+coverage floors, release 3.0.0. Branch `phase/v3-p5-measurement`, cut from
+`main` at d9e315b. Local commits only; nothing pushed, so none of P5 has
+run on CI. P4's gate table is in git history of this file.
 
-## Gate, part B (spec Section 18, P4 row, and the part B brief)
+## Gate (the P5 brief, Section 5)
 
 | Clause | Status |
 |---|---|
-| Accumulation decided by microbenchmarks through the whole pipeline, ADR, the interpreter models the device | **Verified:** `experiments/p4/accumulation.json` (ff32184, clean): f16 accumulation refuted for all six probes, products exact, f32 not wider; ADR 0036; `CONTRACTION_ACCUMULATOR = "f32"`; `test_accumulation.py` re-derives the verdicts everywhere and re-runs the study on the NPU. |
-| FP16 tolerance derived, measured constants labelled and re-measured by a test, any widening a finding | **Verified:** `tolerances.NPU_O0` (ADR 0037); constants from `experiments/p4/kernel_error.json` (f755db3, clean), checked by `test_tolerance_constants.py` everywhere and re-measured on the NPU; one widening, the entry flush, recorded with its measurement. |
-| All 38 members on the NPU at -O0, both references, OpenVINO bitwise, manifests and compile times, top-1 | **Verified:** `experiments/p4/suite_o0.json` (8bf1a8b, clean): 38 of 38 pass; worst ratio 0.615 (`mb_conv_c64_h56_k3_f32`); top-1 16, 16, 15, 14 and 16 of 16 for the trained models. |
-| INT8 QDQ on the NPU under an INT8 aware tolerance, profile observation | **Verified:** all four pass (ratios 0.19 to 0.34); the discrete bound of ADR 0037; profile in `experiments/p4/qdq_profile.json` (FakeQuantize a DPU layer of its own); int8 DPU arithmetic not claimed (P7, TO VERIFY). |
-| Serializer fuzzing, CI seed count and a large local run | **Verified:** `test_ovir_fuzz.py`, 300 seeds in CI; 10000 locally: 5888 serialized, 299 broken and valid, 3813 refused, 0 failures. Found and fixed D-0081 to D-0085. |
-| Law 2 closed | **Verified:** the four evidence files written by the suite run cover all 22 ops; the exemption block is empty; `check-reachability.py --due P4` passes. |
-| CI: offline compile of the whole suite, fuzz test, tolerance re-measurement | **Added, not yet run on CI:** the suite job compiles all 38 members offline (77 passed locally in the suite venv); build-and-test runs the fuzz, accumulation and constants tests. |
-| Full local gate, each new gate can go red | **Verified:** `check.cmd` 108 of 108 lit tests in both builds; pytest 501 passed, 4 skipped (the suite export stack, absent from the main venv); the suite venv 77 passed (38 offline compiles, 38 agreements, 1 export); ruff, black, mypy, clang-format 19.1.5, reuse and the dash lint clean; check-reachability (also `--due P4`), dialect coverage and OVIR coverage pass; both op references current. Red proofs: `npu_agreement --inject flip` and `--inject offset` fail; the constants test fails with NPU_ELEMENTARY_ERROR 4 or NPU_ENTRY_FLUSH 2^-15; the offline compile fails with platform 9999; `check-reachability.py --due P4` fails while the exemption block still held entries; the fuzz test fails at seed 61 before D-0081 to D-0085 were fixed. |
+| Spread measured for all 38 members, within and across sessions, with manifests; SHAVE bimodality characterised | **Verified:** `experiments/p5/variance` (57edc6f, 6 sessions from 22:15 to 23:34 UTC, 20 warmup runs) and `experiments/p5/variance-steady` (91b1b24, 6 sessions from 00:05 to 01:26 UTC, 20 runs and 2000 ms), both clean; `experiments/p5/clock_ramp.json` (dcc8e41) and `experiments/p5/shave_modes.json` (bc80394), clean. Bimodal layers: 250 in 34 members, 198 DPU, 27 SHAVE, 25 DMA; the mode follows the clock and the idle time between runs (ADR 0041). |
+| Spread prediction committed first, answered without edits | **Verified:** `p5-session-spread` (ea61679) before the first study, 3 of 10 points met outright, 2 in part or for another reason, 5 not; `p5-steady-spread` (4b93f57) before the second, 5 of 8 met. Neither file was edited after its study; `test_predictions.py` checks it. |
+| Performance baselines banded from the spread, correctness exact per blob, both able to fail | **Verified, with one open failure:** `experiments/baseline/baseline.json` from the second study; `test_regression_baseline.py` proves a band violation and a hash change each fail, without a device and on it (`--inject slow`, `--inject hash`). The full check on an unchanged tree passes 37 of 38: `conv_bn_relu_stack` is out of its device time band in two sessions (31.88 and 35.57 us against 27.80 to 31.81), with the device warmer than during the study. Not widened after the fact. |
+| Every README number traced | **Verified:** `test_traceability.py` (14 tests), including red tests for a typed number in the table or the prose and a number taken from another member; `readme_measured.py --check` in CI. |
+| Energy finding recorded | **Verified:** `experiments/p5/energy_sources.json`, ADR 0042: no NPU source; package RAPL readable and recorded; energy per inference null with its reason. |
+| Coverage floors set from measurement and enforced, or the C++ gap recorded | **Verified:** Python floor 39.0 (measured 40.8 of 7314 statements), enforced by the Windows python CI job; C++ gap recorded in ADR 0043 (unit test binaries 40.9 % of their 1655 linked lines; lit not followed, `npu-opt.exe` not instrumentable). |
+| check-npu, pytest and every lint green | GATE_ROW |
 
 ## Open questions for the owner
 
-1. Push `phase/v3-p4-ovir-and-npu` and check CI, especially the suite
-   job's offline compile of all 38 members on windows-latest and the
-   `npu-tools` artifact.
-2. **D-0080**: whether to report the dropped per tensor FakeQuantize to
-   OpenVINO upstream. No matching issue was found; nothing was filed.
-3. **The evaluation dataset** (ADR 0031, proposed): unchanged from P3.
-4. **The torchvision weights' licence** (ADR 0030): unchanged from P3.
-5. Whether WSL2 can reach the NPU (spec Section 3) is still unchecked and
+1. Push `phase/v3-p5-measurement` and check CI: the Python coverage floor
+   on windows-latest is set from a local run without tools that mirrors
+   the job, not from the job itself.
+2. **`conv_bn_relu_stack`'s band.** The bands come from six sessions in one
+   evening. Two hours later, warmer, one member failed twice. Re-derive the
+   bands from sessions on several days before treating a timing failure
+   as a regression?
+3. **The C++ coverage floor** (ADR 0043): three routes, none needing a
+   system-wide install; which, and when.
+4. **Energy needs elevation.** SRUM and the ETW power providers need an
+   elevated session, which this project does not use. Accept null energy,
+   or allow one elevated read?
+5. **D-0080** is filed upstream as openvinotoolkit/openvino #40750; no
+   reply recorded yet.
+6. **The clock.** The ramp and the idle sensitivity are measured; what
+   drives them (a firmware governor, a power state) is not observable from
+   user space and is unverified.
+7. **The torchvision weights' licence** (ADR 0030): unchanged.
+8. Whether WSL2 can reach the NPU (spec Section 3) is still unchecked and
    still not needed.
 
-## What P5 starts from
+## What P6 starts from
 
-- Every member runs on the NPU from this project's IR, and
-  `scripts/npu_agreement.py --suite` is the regression run; its JSON and the
-  evidence files must be regenerated from a clean tree after any change
-  that alters the IR.
-- The tolerance model is `tolerances.NPU_O0`; a constant changes only with
-  a new measurement (`scripts/npu_kernel_error.py`) and its test.
-- The bound on the deep SE CNNs is wide (ADR 0037, consequences).
-- Next free ids: ADR 0039, defect D-0086.
+- A performance claim needs a cell from `scripts/run_benchmarks.py` at a
+  clean commit, compared against `experiments/baseline/baseline.json` with
+  `scripts/regression_baseline.py check`; 200 timed runs after 20 runs and
+  2000 ms of warmup, never fewer.
+- The device's clock ramps and drops with idle time, so any experiment
+  that leaves gaps between runs measures a different device (ADR 0041).
+- After any change that alters a blob, the baseline's hashes change and
+  must be regenerated from a clean tree, with the change explained.
+- ADR 0031 is accepted: ImageNetV2 matched frequency for evaluation,
+  Imagenette train for calibration; the real ImageNet is deferred.
+- Next free ids: ADR 0044, defect D-0088.
 
 ## Next command
 
@@ -68,6 +80,6 @@ Locally, inside `vcvars64.bat`:
 ```
 cmake --build C:/dev/npu-mlir/build --target check-npu
 .venv\Scripts\python -m pytest
-.venv\Scripts\python scripts\check-reachability.py --due P4
-.venv\Scripts\python scripts\npu_agreement.py --suite
+.venv\Scripts\python scripts\regression_baseline.py verify
+.venv\Scripts\python scripts\regression_baseline.py check
 ```

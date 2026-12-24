@@ -40,3 +40,24 @@ depended on the old behaviour should do.
   `docs/DEFECT_LOG.md`, `report/references.bib`, `LICENSE` and `LICENSES/`.
 - **Numbering:** ADRs continue from 0015 and defect ids from D-0073, so nothing
   collides with v2 history.
+
+### 2026-12-24, P5: npu-run's profile lines layers up by name; the first regression baseline
+
+- **What breaks:** npu-run's JSON (`npu-run/1`). `profile.layer_count_consistent`
+  is gone; in its place are `aligned_by` (`name`), `layers_aligned`,
+  `runs_reordered`, `runs_without_layers` and, when the names do not line
+  up, `alignment_error`. A layer's samples are now that layer's in every
+  run; before, a sample could be another layer's (D-0086, D-0087).
+  `config.warmup_ms` and `timing.warmup_runs` and `timing.warmup_elapsed_ms`
+  are new.
+- **Why:** the per layer samples were wrong for models whose branches run
+  side by side, and the warmup needs a time as well as a count (ADR 0041).
+- **What to do instead:** read `profile.layers_aligned` where
+  `layer_count_consistent` was read. Per layer numbers from an npu-run
+  before 643f49c are not per layer for branched models; the first variance
+  study's are null for that reason.
+- **The first baseline:** `experiments/baseline/baseline.json`, derived
+  from `experiments/p5/variance-steady` with driver 32.0.100.4841, compiler
+  type PLUGIN at version 524293, OpenVINO 2026.5.1, architecture 5010. A
+  change of any of these asks for a re-baseline (`regression_baseline.py
+  check`, exit 4), recorded here.

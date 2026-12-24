@@ -180,8 +180,10 @@ member in the baseline.
   median): centre, the median of the six session medians; half width, the
   largest of twice the largest session deviation, two percent of the
   centre, and an absolute floor (1 us for device time, 10 us for host
-  latency). The reasons are in `npu_bench.bands`. A check session that
-  lands outside a band, either way, fails.
+  latency). The reasons are in `npu_bench.bands`. A member whose check
+  session lands outside a band, either way, on timing alone, is measured
+  again in a fresh session, and fails only if the same metric is outside
+  its band again (ADR 0041).
 
 `regression_baseline.py check` runs locally on the NPU; `--inject hash` and
 `--inject slow` prove it fails. CI checks the schema, the band arithmetic

@@ -43,3 +43,8 @@ on `main`, 0011 to 0014 on `phase/p14-int8`) and stay readable at tag
 | 0036 | [An f16 contraction forms its products exactly and sums them in f32](adr/0036-f16-contractions-accumulate-in-f32.md) | Accepted | 2026-12-23 |
 | 0037 | [The FP16 tolerance model: the NPU's arithmetic in the reference interpreter](adr/0037-fp16-tolerance-model.md) | Accepted | 2026-12-23 |
 | 0038 | [INT8 on the NPU as built: FakeQuantize with f16 limits, weights as Convert, Subtract and Multiply](adr/0038-int8-lowering-as-built.md) | Accepted | 2026-12-23 |
+| 0039 | [The result schema, manifest, content hash, predictions and regression baseline, ported from v2 at e1a94d3](adr/0039-result-schema-ported-from-v2.md) | Accepted | 2026-12-23 |
+| 0040 | [The benchmark harness, and throughput through OpenVINO's asynchronous API](adr/0040-benchmark-harness-and-throughput-route.md) | Accepted | 2026-12-23 |
+| 0041 | [The variance studies: the NPU's clock ramps, cells warm up by time, and the runs per cell](adr/0041-variance-study-and-runs-per-cell.md) | Accepted | 2026-12-24 |
+| 0042 | [Energy: no trustworthy NPU power source on Windows 11 Home, so energy is null](adr/0042-energy-measurement.md) | Accepted | 2026-12-24 |
+| 0043 | [Coverage floors: a Python floor by coverage.py, and the C++ gap](adr/0043-coverage-floors.md) | Accepted | 2026-12-24 |

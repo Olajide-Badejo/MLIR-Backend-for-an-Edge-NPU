@@ -7283,3 +7283,87 @@ clang-format 19.1.5, reuse and the dash lint are clean; check-reachability passe
 with an injected flip or offset, the constants test with a smaller constant, the offline
 compile with platform 9999, `check-reachability.py --due P4` while exemptions remained, and the fuzz test
 at seed 61 before the serializer fixes.
+
+## 2026-12-24 Phase v3 P5: measurement, the variance studies, baselines
+
+**What P5 built.** The result schema, manifest, content hash, prediction
+tooling and regression baseline, ported from v2 at e1a94d3 (ADR 0039); the
+benchmark harness with latency, throughput through OpenVINO's asynchronous
+API and compile time cells (ADR 0040); two variance studies over all 38
+members and a clock ramp measurement (ADR 0041); the energy source
+inventory (ADR 0042); coverage floors (ADR 0043); the README's measured
+section with a traceability test. npu-run gained `--idle-us`,
+`--warmup-ms`, and layer profiles lined up by name.
+
+**The first study measured the NPU's clock, not its noise.** Six sessions
+of 20 warmup runs and 200 timed runs gave a median device session range of
+22.6 percent and a median within session IQR of 10.1 percent of the
+median, both above the prediction's brackets. The samples were not
+scattered: within a session the trained models' device time fell steadily
+(`resnet18` from about 810 to about 520 us), with a lag one
+autocorrelation near 1. Four seconds of back to back runs from idle showed
+the whole shape: device time halves over the first 300 to 700 ms and then
+holds. The harness now warms up for 2000 ms, and a second study, with its
+own prediction committed first, measured the settled device.
+
+**The settled device is quiet inside a session and less so between them.**
+With 20 runs and 2000 ms of warmup, every member was faster than in the
+first study, and the median within session device IQR fell to 2.3 percent
+(predicted 0.5 to 4). Between sessions it did not settle as far as
+predicted: the median device session range was 10.8 percent (predicted 1
+to 6) and the worst 51.6 percent, on `mb_qdq_matmul_per_channel_i8`. The
+small members switch between clock levels even when settled; the five
+trained models do not, with an IQR of 0.25 to 0.55 percent and a session
+range of 2.9 to 10.6 percent. Host latency's median session range was 24.2
+percent, inside its bracket. Five of the eight points were met; the
+prediction file was not edited. Cells run 200 timed runs, the most any
+member needed for host latency.
+
+**The first regression check on an unchanged tree raised two false
+alarms.** Both were timing only and both fell back inside their bands in a
+fresh session, so a timing-only violation is now measured again before it
+counts (ADR 0041). The rule was added after that check and is reported as
+such. The second full check passed 37 of 38: `mb_depthwise_c144_h56_s1_f32`
+was cleared by its confirmation session, and `conv_bn_relu_stack` stayed
+out, at 31.88 us against a band of 27.80 to 31.81 us and 35.57 us when
+confirmed, with the thermal zone at 43 and 39 degrees against about 33
+during the study. The band was not widened after the fact; whether bands
+from one evening hold on another day is an open question.
+
+**The profile mixed layers.** The first study's summary refused to pool
+`efficientnet_b0`'s layers because two sessions listed them in different
+orders. npu-run had summarised position `l` of every run as one layer, and
+the driver's order moves from run to run where branches run side by side,
+in 20 to 28 of 30 runs on the branched trained models (D-0086). Layers are
+now lined up by name. Fixing that exposed a second fault: the first timed
+run read a profiling query attached since the first warmup run, which
+after a two second warmup read back nothing (D-0087).
+
+**Bimodality follows the clock, not the SHAVE.** The brief expected the
+two modes to sit on SHAVE layers. Of 250 bimodal layers in 34 of 38
+members, 198 run on the DPU, 27 on the SHAVE (of 51 SHAVE layers) and 25
+are DMA. The share of runs in the slow mode is 1.00 cold or after only 20
+warmup runs, 0.27 once settled, and 0.93 to 1.00 again with an idle gap of
+1 ms or more between runs, where device time is 2.7 to 3.2 times the
+settled value. The mechanism behind the clock is not observable from user
+space and stays unverified.
+
+**No energy per inference.** Windows exposes the package RAPL counters
+through the Energy Meter performance counters, without elevation, but no
+NPU domain; the Power Meter reads zero and SRUM needs elevation. The
+package draws 1.68 W idle (with a 1.13 W range) and 17.30 W running
+`resnet18`, but that is the whole SoC, so energy per inference stays null
+with its reason (ADR 0042).
+
+**Python has a floor; C++ has a measurement and a recorded gap.** The
+Windows python job's run (no built tools, no NPU) covers 40.8 percent of
+7314 statements; the floor is 39.0 and CI enforces it. For C++,
+Microsoft's code coverage console, which ships with the Build Tools,
+covers a GoogleTest binary it launches directly: the four unit test
+binaries together cover 40.9 percent of the 1655 lines linked into them.
+It does not follow lit's process chain, so the lit suite, which drives
+`npu-opt`, reports nothing, and static instrumentation fails on the 128 MB
+`npu-opt.exe`. A number that leaves out the compiler is not a floor for
+the compiler, so no C++ floor is set (ADR 0043).
+
+GATE_PARAGRAPH
