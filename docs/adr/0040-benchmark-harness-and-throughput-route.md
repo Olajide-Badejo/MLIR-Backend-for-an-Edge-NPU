@@ -35,7 +35,9 @@ harness (ADR 0039):
   with `PERF_COUNT=YES` for the profile, which is a different blob and is
   recorded as one. Every later run is checked against these blobs' sha256.
 - **Latency**, per cell: a cooldown (2 s), the machine state, then one
-  npu-run process with warmup (20) and N back to back runs (200), device
+  npu-run process with a warmup of 20 runs and then 2000 ms of back to back
+  runs (`--warmup-ms`, because the NPU's clock takes up to 700 ms of
+  sustained work to settle, ADR 0041), and N back to back runs (200), device
   time from the global timestamps (ADR 0019) beside host latency and host
   overhead, every sample kept; then a second npu-run process on the
   profiling blob (30 runs) for the per layer profile, whose own device time
