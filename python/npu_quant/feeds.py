@@ -63,11 +63,15 @@ def image_tensors(
     data = scratch / f"{name}.f32"
     sidecar = scratch / f"{name}.json"
     shape = (len(samples), 3, transform.crop, transform.crop)
+    # The key is the transform's parameters, not its name: models whose
+    # transforms are the same share one cache (D-0093).
     key = {
         "listing_sha256": dataset.listing_sha256(listing),
-        "transform": transform.source,
         "resize": transform.resize,
+        "crop": transform.crop,
         "interpolation": transform.interpolation,
+        "mean": list(transform.mean),
+        "std": list(transform.std),
         "shape": list(shape),
     }
     if data.is_file() and sidecar.is_file():

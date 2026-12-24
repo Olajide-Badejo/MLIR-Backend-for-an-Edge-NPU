@@ -94,7 +94,9 @@ def quantize(args: argparse.Namespace) -> int:
         },
         "calibration_images": shape[0],
         "calibration_listing_sha256": sidecar["listing_sha256"],
-        "transform": sidecar["transform"],
+        "transform_parameters": {
+            k: sidecar[k] for k in ("resize", "crop", "interpolation", "mean", "std")
+        },
         "source": "openvino.Core.read_model of the member's ONNX file",
         "quantize_s": round(elapsed, 1),
     }
@@ -211,6 +213,7 @@ def check(args: argparse.Namespace) -> int:
     from npu_compile.device import DeviceTimeout
     from npu_compile.pipeline import sha256_bytes, sha256_file
     from npu_quant import device, feeds, guard
+    from npu_suite import dataset
     from npu_suite import manifest as suite
 
     core = ov.Core()
@@ -226,6 +229,20 @@ def check(args: argparse.Namespace) -> int:
     nncf_record = json.loads(
         (args.xml.parent / "nncf.json").read_text(encoding="utf-8")
     )
+    # The tensors' cache names no model (D-0093): the member's own transform,
+    # which must have the parameters the tensors were made with.
+    transform = dataset.PREPROCESSING[member]
+    expected = {
+        "resize": transform.resize,
+        "crop": transform.crop,
+        "interpolation": transform.interpolation,
+        "mean": list(transform.mean),
+        "std": list(transform.std),
+    }
+    if nncf_record["transform_parameters"] != expected:
+        print(f"{args.xml}: calibrated with another transform than {member}'s")
+        return 1
+    nncf_record["transform"] = transform.source
 
     def cpu_outputs(ov_model: Any) -> np.ndarray:
         compiled = core.compile_model(

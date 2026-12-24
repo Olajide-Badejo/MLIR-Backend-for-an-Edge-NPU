@@ -85,7 +85,10 @@ def candidates(member: str, compiler: str) -> list[dict[str, Any]]:
             ),
         }
         if member in TRAINED:
-            run = load(P7 / "accuracy" / "selection" / f"{member}-int8-{config}.json")
+            suffix = "" if compiler == "PLUGIN" else f"-{compiler}"
+            run = load(
+                P7 / "accuracy" / "selection" / f"{member}-int8-{config}{suffix}.json"
+            )
             if run is not None and run["manifest"]["compiler_type"] != compiler:
                 run = None
             row["selection_top1_correct"] = (

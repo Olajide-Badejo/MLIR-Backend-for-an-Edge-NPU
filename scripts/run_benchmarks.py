@@ -863,6 +863,10 @@ def compile_cells(args: argparse.Namespace) -> int:
                         "bypassed: NPU_BYPASS_UMD_CACHING=YES. The pinned PLUGIN "
                         "compiler runs in process and does not use the driver's "
                         "cache in any case (ADR 0034)"
+                        if entry.get("compiler_type", "PLUGIN") == "PLUGIN"
+                        else "bypassed: NPU_BYPASS_UMD_CACHING=YES. The DRIVER "
+                        "compiler runs in the driver, which would otherwise "
+                        "return a cached blob (ADR 0054)"
                     ),
                     "cold_means": (
                         "the first compile in a fresh process, which includes "

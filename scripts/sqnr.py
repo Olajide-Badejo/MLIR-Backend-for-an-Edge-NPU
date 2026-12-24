@@ -190,8 +190,10 @@ def device_cmd(args: argparse.Namespace) -> int:
     if "NPU" not in core.available_devices:
         print(f"no NPU: OpenVINO sees {core.available_devices}", file=sys.stderr)
         return 2
-    headline = json.loads(args.headline.read_text(encoding="utf-8"))["headline"]
+    chosen = json.loads(args.headline.read_text(encoding="utf-8"))
+    headline = chosen["headline"]
     for member in args.members.split(","):
+        compiler = chosen.get("compiler_type", {}).get(member, "PLUGIN")
         feeds = inputs_of(member)
         _, float_fn = module(member, args.work, None)
         reference = np.concatenate(
@@ -202,19 +204,25 @@ def device_cmd(args: argparse.Namespace) -> int:
                 for f in feeds
             ]
         )
-        variants: dict[str, Path] = {"fp16": module(member, args.work, None)[0].xml}
+        # (name, IR, compiler type): FP16 with PLUGIN, and with DRIVER as
+        # well when the member's INT8 build uses DRIVER (ADR 0054).
+        fp16 = module(member, args.work, None)[0].xml
+        variants: list[tuple[str, Path, str]] = [("fp16", fp16, "PLUGIN")]
+        if compiler != "PLUGIN":
+            variants.append((f"fp16-{compiler}", fp16, compiler))
         config = headline.get(member)
         reports: dict[str, str] = {}
         if config is not None:
-            report = GUARD / f"{member}-{config}-PLUGIN.json"
-            variants[f"int8-{config}"] = module(member, args.work, config)[0].xml
-            reports[f"int8-{config}"] = str(report.relative_to(REPO).as_posix())
+            report = GUARD / f"{member}-{config}-{compiler}.json"
+            name = f"int8-{config}" + ("" if compiler == "PLUGIN" else f"-{compiler}")
+            variants.append((name, module(member, args.work, config)[0].xml, compiler))
+            reports[name] = str(report.relative_to(REPO).as_posix())
         if args.nncf is not None and member in TRAINED:
-            variants["int8-nncf"] = args.nncf / member / "model.xml"
+            variants.append(("int8-nncf", args.nncf / member / "model.xml", "PLUGIN"))
             reports["int8-nncf"] = f"experiments/p7/nncf/{member}-PLUGIN.json"
         results: dict[str, Any] = {}
-        for name, xml in variants.items():
-            blob = device.compile_ir(core, xml, "PLUGIN")
+        for name, xml, ctype in variants:
+            blob = device.compile_ir(core, xml, ctype)
             if name in reports:
                 checked = json.loads((REPO / reports[name]).read_text(encoding="utf-8"))
                 if not checked["passed"] or checked["blob"]["sha256"] != blob.sha256:
@@ -233,6 +241,7 @@ def device_cmd(args: argparse.Namespace) -> int:
             results[name] = {
                 "blob_sha256": blob.sha256,
                 "output_db": sqnr_db(reference, out),
+                "compiler_type": ctype,
                 "guard_report": reports.get(name),
             }
         document = json.loads(path_of(member).read_text(encoding="utf-8"))
@@ -240,7 +249,7 @@ def device_cmd(args: argparse.Namespace) -> int:
             "measured_at": dict(
                 zip(("git_sha", "git_dirty"), git_state(), strict=True)
             ),
-            "environment": device.environment(core, "PLUGIN"),
+            "environment": device.environment(core, compiler),
             "reference": "the float module, reference interpreter, float64, exact",
             "variants": results,
         }

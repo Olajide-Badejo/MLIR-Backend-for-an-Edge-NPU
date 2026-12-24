@@ -163,3 +163,31 @@ def test_an_int8_run_is_refused_without_a_passing_guard(
         json.dumps({"passed": True}), encoding="utf-8"
     )
     assert evaluate.guard_report("resnet18", "minmax-symmetric", "PLUGIN")["passed"]
+
+
+def test_the_committed_headline_is_recomputed_by_its_rule() -> None:
+    spec = importlib.util.spec_from_file_location(
+        "headline", REPO / "scripts" / "headline.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    target = REPO / "experiments" / "p7" / "headline.json"
+    if not target.is_file():
+        pytest.skip("no headline is committed yet")
+    computed = json.dumps(module.document(), indent=1, sort_keys=True) + "\n"
+    assert target.read_text(encoding="utf-8") == computed
+
+
+def test_the_committed_p7_summary_is_recomputed_from_the_result_files() -> None:
+    spec = importlib.util.spec_from_file_location(
+        "quant_summary", REPO / "scripts" / "quant_summary.py"
+    )
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    target = REPO / "experiments" / "p7" / "summary.json"
+    if not target.is_file():
+        pytest.skip("no P7 summary is committed yet")
+    computed = json.dumps(module.document(), indent=1, sort_keys=True) + "\n"
+    assert target.read_text(encoding="utf-8") == computed

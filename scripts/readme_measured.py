@@ -13,7 +13,9 @@ sessions of the second study, the one at the settled clock, and
 the range of the session medians) and ``experiments/results`` (throughput
 with four requests in flight, warm compile time), and the text between
 ``<!-- cost-model:begin -->`` and ``<!-- cost-model:end -->`` with the cost
-model's validation from ``experiments/p6/validation_error.json``. Every
+model's validation from ``experiments/p6/validation_error.json``, and the
+text between ``<!-- int8:begin -->`` and ``<!-- int8:end -->`` with P7's
+INT8 table from ``experiments/p7/summary.json``. Every
 number it prints is a rounding of a field of a committed result or of that
 report, which ``test_traceability.py`` checks independently. ``--check`` exits 1 if the README differs from what
 it would write.
@@ -36,6 +38,9 @@ README = REPO / "README.md"
 BEGIN, END = "<!-- measured:begin -->", "<!-- measured:end -->"
 COST_BEGIN, COST_END = "<!-- cost-model:begin -->", "<!-- cost-model:end -->"
 VALIDATION = REPO / "experiments" / "p6" / "validation_error.json"
+INT8_BEGIN, INT8_END = "<!-- int8:begin -->", "<!-- int8:end -->"
+P7_SUMMARY = REPO / "experiments" / "p7" / "summary.json"
+TRAINED = ("resnet18", "mobilenet_v2", "mobilenet_v3_small", "efficientnet_b0")
 
 #: The layer types the cost model section lists: those with at least this
 #: many profiled layers in the validation; the rest are in the report.
@@ -174,6 +179,77 @@ def cost_section() -> str:
     return "\n".join(lines)
 
 
+def _acc(run: dict[str, Any] | None) -> str:
+    if run is None:
+        return "not run"
+    pc = run["percent"]
+    return f"{pct(pc['top1'])} [{pct(pc['top1_ci95'][0])} to {pct(pc['top1_ci95'][1])}]"
+
+
+def _delta(run: dict[str, Any] | None, key: str) -> str:
+    if run is None or key not in run["percent"]:
+        return "not run"
+    d = run["percent"][key]["top1"]
+    return f"{d['delta']:+.1f} [{d['ci95'][0]:+.1f} to {d['ci95'][1]:+.1f}]"
+
+
+def _device(times: list[float | None]) -> str:
+    known = [t for t in times if t is not None]
+    if len(known) != len(times):
+        return "not run"
+    return " / ".join(fmt(t) for t in known)
+
+
+def int8_section() -> str:
+    """P7's INT8 table for the trained CNNs, from ``experiments/p7/summary.json``
+    (which ``test_quantization_accuracy.py`` recomputes from the committed
+    accuracy, guard and latency files)."""
+    summary = json.loads(P7_SUMMARY.read_text(encoding="utf-8"))
+    environment = summary.get("environment", {})
+    lines = [
+        "",
+        "**INT8 post-training quantization, ImageNetV2 matched frequency (10000 "
+        "images).** Top-1 accuracy in percent with its 95 percent Wilson "
+        "interval; the INT8 delta is against FP32 on the same images, in "
+        "percentage points with a paired 95 percent interval. FP32 runs on the "
+        "CPU (onnxruntime), FP16 and INT8 on the NPU. The INT8 build is this "
+        "project's `npu-quantize` pass at the member's headline calibration "
+        "(fixed on the Imagenette selection split before any INT8 ImageNetV2 "
+        "run, `docs/adr/0052-headline-config-and-nncf.md`), shown applied on "
+        "the device by the D-0080 guard (`docs/adr/0050-the-d0080-guard.md`). "
+        "NNCF is OpenVINO's own quantizer at its defaults on the same "
+        "calibration images, for comparison. Device time is the median of each "
+        "of two sessions (`docs/QUANTIZATION.md`); it is Intel's compiler's "
+        "work at `-O0`, an ablation, not this project's. Compiler type per row "
+        "(`docs/adr/0054-int8-compiler-type.md`); versions: "
+        f"{environment.get('versions', 'see the result manifests')}. Generated "
+        "by `scripts/readme_measured.py` from `experiments/p7/summary.json`.",
+        "",
+        "| Model | Compiler type | Headline | FP32 top-1 | FP16 top-1 | "
+        "INT8 top-1 | INT8 minus FP32 | NNCF top-1 | Device us FP16 | "
+        "Device us INT8 | Device us NNCF |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
+    ]
+    for member in TRAINED:
+        acc = summary["accuracy"].get(member)
+        lat = summary["latency"]["members"].get(member)
+        if acc is None or lat is None:
+            continue
+        runs = acc["runs"]
+        fp16 = runs.get("fp16_driver") or runs.get("fp16")
+        lines.append(
+            f"| `{member}` | {acc['compiler_type']} | `{acc['headline_config']}` | "
+            f"{_acc(runs.get('fp32'))} | {_acc(fp16)} | "
+            f"{_acc(runs.get('int8_headline'))} | "
+            f"{_delta(runs.get('int8_headline'), 'delta_vs_fp32')} | "
+            f"{_acc(runs.get('nncf'))} | {_device(lat['device_us']['fp16_partner'])} | "
+            f"{_device(lat['device_us']['int8'])} | "
+            f"{_device(lat['device_us']['nncf'])} |"
+        )
+    lines.append("")
+    return "\n".join(lines)
+
+
 def _replace(text: str, begin: str, end: str, body: str) -> str:
     head, rest = text.split(begin, 1)
     _, tail = rest.split(end, 1)
@@ -194,6 +270,8 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print("README.md has no cost model markers", file=sys.stderr)
         return 1
+    if INT8_BEGIN in new and INT8_END in new and P7_SUMMARY.is_file():
+        new = _replace(new, INT8_BEGIN, INT8_END, int8_section())
     if args.check:
         if new != text:
             print(
