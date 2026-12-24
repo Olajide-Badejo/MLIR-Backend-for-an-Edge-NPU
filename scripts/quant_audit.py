@@ -18,7 +18,7 @@ of `scripts/sqnr.py` (16 selection images) for:
 - the whole INT8 model, the weights alone, the activations alone;
 - each activation quantizer alone (every other one off, weights float);
 - each layer's weights and bias alone (every other layer float, no
-  activation quantizer).
+  activation quantizer), unless `--skip-weights`.
 
 An activation quantizer whose output SQNR alone is below `CULPRIT_DB`, or
 the lowest one, is a culprit. For each culprit it records the calibration
@@ -386,7 +386,7 @@ def localize(args: argparse.Namespace) -> int:
         )
         print(f"  activation {pair.name}: {alone[pair.name]}", flush=True)
     weights_alone: dict[str, float | None] = {}
-    for name in contractions:
+    for name in [] if args.skip_weights else contractions:
         weights_alone[name] = db(
             audit.variant(
                 weights_only,
@@ -453,7 +453,9 @@ def localize(args: argparse.Namespace) -> int:
         "reference": "the float module, reference interpreter, float64, exact",
         "output_db": whole,
         "activation_alone_db": alone,
-        "weights_alone_db": weights_alone,
+        # None: not measured (`--skip-weights`); the weights only output
+        # SQNR above still bounds what the weights do together.
+        "weights_alone_db": None if args.skip_weights else weights_alone,
         "culprit_db": CULPRIT_DB,
         "culprits": records,
         "counterfactuals": counterfactuals,
@@ -651,6 +653,11 @@ def main(argv: list[str] | None = None) -> int:
     loc.add_argument("--member", required=True)
     loc.add_argument("--config", required=True, choices=methods.CONFIGS)
     loc.add_argument("--work", type=Path, required=True)
+    loc.add_argument(
+        "--skip-weights",
+        action="store_true",
+        help="skip each layer's weights alone (half the time on a large model)",
+    )
     ent = commands.add_parser("entropy")
     ent.add_argument("--member", required=True)
     ent.add_argument("--selection", action="store_true")
