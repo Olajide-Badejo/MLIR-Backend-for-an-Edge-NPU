@@ -154,6 +154,14 @@ def main(argv: list[str] | None = None) -> int:
                     result["rms_to_float_graph_on_cpu"] = float(
                         np.sqrt(np.mean((out - floating) ** 2))
                     )
+                    if kind.startswith("both_"):
+                        # Was only the activation's FakeConvert dropped?
+                        weights_only = cpu(
+                            core, graph(f"weights_{kind.split('_')[-1]}", weights), feed
+                        )
+                        result["rms_to_weights_only_graph_on_cpu"] = float(
+                            np.sqrt(np.mean((out - weights_only) ** 2))
+                        )
                 row[compiler] = result
             rows[kind] = row
             print(kind, json.dumps(row), flush=True)
