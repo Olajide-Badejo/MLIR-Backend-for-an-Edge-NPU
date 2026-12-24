@@ -6,20 +6,22 @@
 ``scripts/regression_baseline.py`` at e1a94d3, ADR 0039).
 
     python scripts/regression_baseline.py record
-        [--variance experiments/p5/variance] [--out experiments/baseline/baseline.json]
+        [--variance experiments/p5/variance-steady]
+        [--out experiments/baseline/baseline.json]
     python scripts/regression_baseline.py check --work DIR [--members a,b]
         [--inject hash|slow]
     python scripts/regression_baseline.py verify
 
-``record`` derives the baseline from the committed variance study: per
+``record`` derives the baseline from the committed second variance study,
+the one at the settled clock (ADR 0041): per
 member, the compiler input and the blob by sha256, the seeded inputs, the
 output hashes (identical in every session, or it refuses), and a band per
 timing metric (``npu_bench.bands``). It needs no device.
 
 ``check`` (local, on the NPU) compiles every member from the current tree
 (``run_benchmarks.py prepare``), runs one latency session with the study's
-run count, and compares (``npu_bench.bands.compare``): exact per blob for
-correctness, banded for timing. ``--inject`` proves the check can fail: a
+warmup and run count, and compares (``npu_bench.bands.compare``): exact per
+blob for correctness, banded for timing. ``--inject`` proves the check can fail: a
 flipped output hash, or the device and host medians doubled.
 
 ``verify`` (CI, no device) re-derives the baseline from the committed
@@ -46,12 +48,9 @@ sys.path.insert(0, str(REPO / "python"))
 from npu_bench import bands, results  # noqa: E402
 
 SCHEMA = "npu-regression-baseline/1"
-VARIANCE = REPO / "experiments" / "p5" / "variance"
+VARIANCE = REPO / "experiments" / "p5" / "variance-steady"
 BASELINE = REPO / "experiments" / "baseline" / "baseline.json"
 
-#: The study's warmup (scripts/variance_study.py run --warmup), which a check
-#: repeats; the result files record the runs, the study log the warmup.
-WARMUP = 20
 EXIT_OK, EXIT_REGRESSION, EXIT_ENVIRONMENT, EXIT_TIMEOUT, EXIT_REBASELINE = (
     0,
     1,
@@ -78,6 +77,12 @@ def derive(variance_dir: Path) -> dict[str, Any]:
             raise SystemExit(
                 f"{name}: the outputs differ between sessions; no exact baseline"
             )
+        protocols = {
+            (s["warmup"], s["warmup_ms"], s["device_us"]["n"]) for s in sessions
+        }
+        if len(protocols) != 1:
+            raise SystemExit(f"{name}: the sessions ran different protocols")
+        warmup, warmup_ms, runs = protocols.pop()
         blob = document["manifest"]["blob"]
         measured_at.add(document["manifest"]["git_sha"])
         members[name] = {
@@ -89,8 +94,9 @@ def derive(variance_dir: Path) -> dict[str, Any]:
             "inputs": {k: v["sha256"] for k, v in blob["inputs"].items()},
             "output_sha256": sessions[0]["output_sha256"],
             "toolchain": toolchain(document["manifest"]),
-            "runs": sessions[0]["device_us"]["n"],
-            "warmup": WARMUP,
+            "runs": runs,
+            "warmup": warmup,
+            "warmup_ms": warmup_ms,
             "bands": {
                 metric: bands.derive_band(
                     [s[metric]["median"] for s in sessions], metric
@@ -102,7 +108,10 @@ def derive(variance_dir: Path) -> dict[str, Any]:
         raise SystemExit(f"no variance results under {variance_dir}")
     return {
         "schema": SCHEMA,
-        "derived_from": "experiments/p5/variance (scripts/regression_baseline.py record)",
+        "derived_from": (
+            f"{variance_dir.resolve().relative_to(REPO).as_posix()} "
+            "(scripts/regression_baseline.py record)"
+        ),
         "measured_at_git_sha": sorted(measured_at),
         "band_rule": bands.BAND_RULE,
         "correctness_rule": (
@@ -175,6 +184,7 @@ def check(args: argparse.Namespace) -> int:
             *harness, "latency", "--work", str(args.work), "--out", str(args.work / "check"),
             "--members", members, "--profile-runs", "0", "--session", "check",
             "--runs", str(first["runs"]), "--warmup", str(first["warmup"]),
+            "--warmup-ms", str(first["warmup_ms"]),
         ],
     ]  # fmt: skip
     for step in steps:
