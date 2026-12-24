@@ -11,7 +11,8 @@ built a layer's samples by position, and the driver's order changes between
 runs (D-0086). This measures it again with layers lined up by name:
 
 1. **Survey.** Every member's profiling blob in three fresh npu-run
-   processes (the study's warmup, 60 runs each), pooled per layer by name:
+   processes (the second study's warmup, ``WARM_MS`` of back to back runs,
+   then 60 runs each), pooled per layer by name:
    which layers are bimodal, their execution unit, the layer that starts
    just before each in the last run, and how many runs listed the layers in
    another order than the last.
@@ -20,9 +21,10 @@ runs (D-0086). This measures it again with layers lined up by name:
    each bimodal layer (by the survey's threshold) and the whole model's
    device time on the pinned blob:
 
-   - **idle time before each run** (``npu-run --idle-us``): 0 (back to
-     back, as the study ran), then increasing gaps up to 100 ms;
-   - **warmup**: none, or the study's 20 runs, at no idle time.
+   - **warmup**: none; the first study's 20 runs; the second study's 20
+     runs and ``WARM_MS`` (the clock settled, ADR 0041); all back to back;
+   - **idle time before each run** (``npu-run --idle-us``) after the
+     second study's warmup: gaps from 200 us up to 100 ms.
 
     python scripts/shave_modes.py --work DIR
         [--members a,b] [--runs 60] [--json experiments/p5/shave_modes.json]
@@ -51,8 +53,14 @@ from npu_bench import environment, results, stats  # noqa: E402
 from npu_compile.device import DeviceTimeout  # noqa: E402
 
 SCHEMA = "npu-shave-modes/1"
-IDLE_US = (0, 200, 1000, 5000, 20000, 100000)
-WARMUPS = (0, harness.DEFAULT_WARMUP)
+WARM_MS = 2000
+IDLE_US = (200, 1000, 5000, 20000, 100000)
+#: (warmup runs, warmup ms, idle us) per condition.
+PLAN = [
+    (0, 0, 0),
+    (harness.DEFAULT_WARMUP, 0, 0),
+    (harness.DEFAULT_WARMUP, WARM_MS, 0),
+] + [(harness.DEFAULT_WARMUP, WARM_MS, idle) for idle in IDLE_US]
 
 
 SURVEY_PROCESSES = 3
@@ -83,6 +91,7 @@ def survey(
         report = harness.npu_run(
             base / entry["profiling_blob"]["file"], feeds, scratch / f"s{process}",
             warmup=harness.DEFAULT_WARMUP, runs=runs, profile=True,
+            warmup_ms=WARM_MS,
         )  # fmt: skip
         last_profile = report["profile"]
         if last_profile.get("aligned_by") != "name" or not last_profile.get(
@@ -125,6 +134,7 @@ def survey(
         "processes": SURVEY_PROCESSES,
         "runs_per_process": runs,
         "warmup": harness.DEFAULT_WARMUP,
+        "warmup_ms": WARM_MS,
         "runs_reordered_per_process": reordered,
         "layers": layers,
         "bimodal_layers": [x["name"] for x in layers if x["modes"]["bimodal"]],
@@ -142,6 +152,7 @@ def condition(
     known: dict[str, Any],
     *,
     warmup: int,
+    warmup_ms: int,
     idle_us: int,
     runs: int,
     scratch: Path,
@@ -151,10 +162,11 @@ def condition(
     profiled = harness.npu_run(
         base / entry["profiling_blob"]["file"], feeds, scratch / "p",
         warmup=warmup, runs=runs, profile=True, idle_us=idle_us,
+        warmup_ms=warmup_ms,
     )  # fmt: skip
     plain = harness.npu_run(
         base / entry["blob"]["file"], feeds, scratch / "t",
-        warmup=warmup, runs=runs, idle_us=idle_us,
+        warmup=warmup, runs=runs, idle_us=idle_us, warmup_ms=warmup_ms,
     )  # fmt: skip
     layers = {}
     for layer in profiled["profile"]["layers"]:
@@ -172,6 +184,7 @@ def condition(
     device = [v * 1e-3 for v in plain["timing"]["samples_device_ns"]]
     record: dict[str, Any] = {
         "warmup": warmup,
+        "warmup_ms": warmup_ms,
         "idle_us": idle_us,
         "runs": runs,
         "idle_us_measured": stats.summary(
@@ -234,16 +247,13 @@ def main(argv: list[str] | None = None) -> int:
                     ),
                 }
                 conditions = []
-                plan = [(w, 0) for w in WARMUPS] + [
-                    (harness.DEFAULT_WARMUP, idle) for idle in IDLE_US if idle
-                ]
-                for warmup, idle in plan:
+                for warmup, warmup_ms, idle in PLAN:
                     time.sleep(harness.DEFAULT_COOLDOWN_S)
                     conditions.append(
                         condition(
                             args.work, name, entry, known,
-                            warmup=warmup, idle_us=idle, runs=args.runs,
-                            scratch=Path(temporary) / name,
+                            warmup=warmup, warmup_ms=warmup_ms, idle_us=idle,
+                            runs=args.runs, scratch=Path(temporary) / name,
                         )
                     )  # fmt: skip
                     last = conditions[-1]
@@ -252,7 +262,8 @@ def main(argv: list[str] | None = None) -> int:
                         for layer, v in last["layers"].items()
                     )
                     print(
-                        f"{name}: warmup {warmup}, idle {idle} us: device median "
+                        f"{name}: warmup {warmup} and {warmup_ms} ms, idle {idle} us: "
+                        f"device median "
                         f"{last['device_us']['median']:.1f} us; high share {shares}",
                         flush=True,
                     )
@@ -283,8 +294,7 @@ def main(argv: list[str] | None = None) -> int:
             "the survey: each bimodal layer's split of its pooled durations; "
             "the whole model's from experiments/p5/variance"
         ),
-        "idle_us": list(IDLE_US),
-        "warmups": list(WARMUPS),
+        "plan_warmup_warmup_ms_idle_us": [list(p) for p in PLAN],
         "survey": surveyed,
         "members": members,
     }
