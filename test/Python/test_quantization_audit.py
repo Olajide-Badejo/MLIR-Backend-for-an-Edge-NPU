@@ -8,6 +8,8 @@ recomputed from the committed per image files."""
 
 from __future__ import annotations
 
+import copy
+import dataclasses
 import importlib.util
 import json
 import sys
@@ -143,6 +145,32 @@ def test_a_per_channel_pair_uses_each_channels_scale() -> None:
     np.testing.assert_allclose(out[0, :, 0], w @ grid[0, :, 0], rtol=1e-12)
     with pytest.raises(ValueError, match="2 channels"):
         audit.per_channel(_quantized(), "act", np.array([0.1]), np.array([0]))
+
+
+def _signed(function: Function) -> Function:
+    """`function` with its activation pair stored `i8` instead of `ui8`."""
+    out = copy.copy(function)
+    out.operations = []
+    for op in function.operations:
+        if op.name in ("quantize", "dequantize"):
+            op = copy.copy(op)
+            if op.result_type.element_type == "ui8":
+                op.result_type = dataclasses.replace(op.result_type, element_type="i8")
+        out.operations.append(op)
+    return out
+
+
+def test_per_channel_zero_points_fit_the_pairs_storage() -> None:
+    """D-0098: the per channel counterfactual gave a pair stored `i8` the
+    zero points of `ui8` (0 to 255), which the `i8` grid clips."""
+    signed = _signed(_quantized())
+    with pytest.raises(ValueError, match="i8"):
+        audit.per_channel(signed, "act", np.array([0.1, 0.25]), np.array([200, 0]))
+    low, high = np.array([-1.0, 0.0]), np.array([3.0, 5.0])
+    scales, unsigned = audit.per_channel_minmax(low, high)
+    same, signed_zeros = audit.per_channel_minmax(low, high, storage="i8")
+    np.testing.assert_array_equal(scales, same)
+    np.testing.assert_array_equal(signed_zeros, unsigned - 128)
 
 
 def test_retune_changes_the_scale_only() -> None:

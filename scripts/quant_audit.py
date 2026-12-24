@@ -415,8 +415,9 @@ def localize(args: argparse.Namespace) -> int:
     ]
     ranges = per_channel_ranges(float_fn, quantized, member, work, culprits)
     channelwise = quantized
+    storage = {p.name: p.quantize.result_type.element_type for p in pairs}
     for name in culprits:
-        scales, zeros = audit.per_channel_minmax(*ranges[name])
+        scales, zeros = audit.per_channel_minmax(*ranges[name], storage[name])
         channelwise = audit.per_channel(channelwise, name, scales, zeros)
     off = audit.variant(
         quantized,

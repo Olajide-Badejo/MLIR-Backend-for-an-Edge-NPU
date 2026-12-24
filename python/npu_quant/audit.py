@@ -139,12 +139,19 @@ def per_channel(
     quantized: Function, name: str, scales: np.ndarray, zero_points: np.ndarray
 ) -> Function:
     """`quantized` with the activation pair `name` quantized per channel
-    (axis 1, NCHW) with the given scales and zero points."""
+    (axis 1, NCHW) with the given scales and zero points, in the pair's own
+    storage type, whose range every zero point must fit (D-0098)."""
     pairs = {p.name: p for p in activation_pairs(quantized)}
     pair = pairs[name]
     channels = pair.quantize.result_type.shape[1]
     if len(scales) != channels or len(zero_points) != channels:
         raise ValueError(f"{name} has {channels} channels")
+    storage = pair.quantize.result_type.element_type
+    lo, hi = STORAGE_RANGE[storage]
+    if np.any(np.asarray(zero_points) < lo) or np.any(np.asarray(zero_points) > hi):
+        raise ValueError(
+            f"{name} is stored {storage}: zero points must be {lo} to {hi}"
+        )
     attributes = {
         "scales": [float(s) for s in scales],
         "zero_points": [int(z) for z in zero_points],
@@ -219,17 +226,23 @@ def float_counterpart(float_function: Function, op: Operation) -> Operation:
     return candidates[0]
 
 
+#: The integers each activation storage type holds.
+STORAGE_RANGE: dict[str, tuple[int, int]] = {"ui8": (0, 255), "i8": (-128, 127)}
+
+
 def per_channel_minmax(
-    low: np.ndarray, high: np.ndarray
+    low: np.ndarray, high: np.ndarray, storage: str = "ui8"
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Asymmetric uint8 scales and zero points of per channel ranges, as
-    `methods.parameters` computes one per tensor quantizer."""
+    """Asymmetric 256 level scales and zero points of per channel ranges, as
+    `methods.parameters` computes one per tensor quantizer. For a pair stored
+    `i8` the zero points move down by 128: the same grid, in that type."""
     scales, zeros = [], []
     for lo, hi in zip(low, high, strict=True):
         p = _parameters(float(lo), float(hi))
         scales.append(p[0])
         zeros.append(p[1])
-    return np.asarray(scales), np.asarray(zeros)
+    shift = STORAGE_RANGE[storage][0]
+    return np.asarray(scales), np.asarray(zeros) + shift
 
 
 def _parameters(lo: float, hi: float) -> tuple[float, int]:
