@@ -82,8 +82,18 @@ def member_of(name: str) -> Any:
     return {m.name: m for m in suite.members(suite.load_manifest())}[name]
 
 
-def result_path(data: str, member: str, variant: str) -> Path:
-    return OUT / data / f"{member}-{variant}.json"
+def run_name(variant: str, compiler: str) -> str:
+    """The run's name in file names and the summary: the variant, with the
+    compiler type when it is not the default PLUGIN (ADR 0054)."""
+    return (
+        variant
+        if compiler == "PLUGIN" or variant == "fp32"
+        else f"{variant}-{compiler}"
+    )
+
+
+def result_path(data: str, member: str, variant: str, compiler: str = "PLUGIN") -> Path:
+    return OUT / data / f"{member}-{run_name(variant, compiler)}.json"
 
 
 # =============================================================================
@@ -214,7 +224,7 @@ def run(args: argparse.Namespace) -> int:
     member, variant, data = args.member, args.variant, args.dataset
     if member not in TRAINED:
         raise Refused(f"{member} is not a trained member")
-    target = result_path(data, member, variant)
+    target = result_path(data, member, variant, args.compiler_type)
     prediction = None
     if args.prediction:
         if args.prediction not in prediction_log.load_predictions():
@@ -327,12 +337,42 @@ def summary_document() -> dict[str, Any]:
             runs = {}
             for path in sorted(folder.glob(f"{member}-*.json")):
                 document = json.loads(path.read_text(encoding="utf-8"))
-                runs[document["variant"]] = document["ranks"]
+                compiler = document["manifest"].get("compiler_type", "PLUGIN")
+                runs[run_name(document["variant"], compiler)] = document["ranks"]
             if runs:
                 members[member] = accuracy.summary(
-                    runs, {"fp32": "fp32", "fp16": "fp16"}
+                    runs, {"fp32": "fp32", "fp16": "fp16", "fp16_driver": "fp16-DRIVER"}
                 )
         out["datasets"][folder.name] = members
+    out["label_mapping"] = label_mapping()
+    return out
+
+
+def label_mapping() -> dict[str, Any]:
+    """ADR 0051's check: per ImageNetV2 class folder, the FP32 model's most
+    frequent top-1 class over its images, against the folder's index (and the
+    next index, which an off by one mapping would give)."""
+    rows = dataset.read_listing(LISTINGS["imagenetv2"])
+    out: dict[str, Any] = {}
+    for member in TRAINED:
+        path = OUT / "imagenetv2" / f"{member}-fp32.json"
+        if not path.is_file():
+            continue
+        document = json.loads(path.read_text(encoding="utf-8"))
+        top1 = [int(c) for c in document["top1_class"].split()]
+        by_class: dict[int, list[int]] = {}
+        for row, predicted in zip(rows, top1, strict=True):
+            by_class.setdefault(row.label, []).append(predicted)
+        modal = {
+            label: max(sorted(set(p)), key=p.count) for label, p in by_class.items()
+        }
+        out[member] = {
+            "classes": len(modal),
+            "modal_is_folder": sum(1 for k, v in modal.items() if v == k),
+            "modal_is_next_folder": sum(
+                1 for k, v in modal.items() if v == (k + 1) % 1000
+            ),
+        }
     return out
 
 

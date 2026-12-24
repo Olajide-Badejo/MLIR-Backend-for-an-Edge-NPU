@@ -178,6 +178,7 @@ def prepare(
     members: list[str] | None,
     quantize: Path | None = None,
     nncf: Path | None = None,
+    compiler_type: str = "PLUGIN",
 ) -> int:
     import openvino as ov
     from npu_compile.pipeline import Quantization, compile_blob, compile_onnx
@@ -185,9 +186,11 @@ def prepare(
     from npu_suite import manifest as suite
 
     every = {m.name: m for m in suite.members(suite.load_manifest())}
-    headline: dict[str, str] = (
-        json.loads(quantize.read_text(encoding="utf-8")) if quantize else {}
-    )
+    document = json.loads(quantize.read_text(encoding="utf-8")) if quantize else {}
+    headline: dict[str, str] = {
+        k: v for k, v in document.get("headline", document).items() if v
+    }
+    compilers: dict[str, str] = document.get("compiler_type", {})
     names = members or (list(headline) if quantize else list(every))
     core = ov.Core()
     work.mkdir(parents=True, exist_ok=True)
@@ -198,6 +201,7 @@ def prepare(
         model = suite.load_verified(member, suite.cache_root())
         out = work / name
         out.mkdir(parents=True, exist_ok=True)
+        ctype = compilers.get(name, compiler_type) if quantize else compiler_type
         if nncf is not None:
             compiled = compile_nncf(core, nncf / name / "model.xml", out, name)
             compiled["model"]["sha256"] = suite.sha256_file(
@@ -212,7 +216,8 @@ def prepare(
                 member.onnx_path(suite.cache_root()),
                 out,
                 name=name,
-                mode="offline",
+                mode="offline" if ctype == "PLUGIN" else "device",
+                compiler_type=ctype,
                 repeats=0,
                 quantization=(
                     Quantization(P7 / "calibration" / f"{name}.json", config, True)
@@ -222,13 +227,14 @@ def prepare(
             )
             if config:
                 guarded(
-                    P7 / "guard" / f"{name}-{config}-PLUGIN.json",
+                    P7 / "guard" / f"{name}-{config}-{ctype}.json",
                     compiled["blob"]["sha256"],
                 )
         profiling = compile_blob(
             core,
             out / f"{name}.xml",
-            offline=True,
+            offline=ctype == "PLUGIN",
+            compiler_type=ctype,
             repeats=0,
             extra_config={"PERF_COUNT": "YES"},
         )
@@ -240,6 +246,7 @@ def prepare(
             inputs[key] = {"file": path.name, "sha256": sha256_file(path)}
         record[name] = {
             "group": member.group,
+            "compiler_type": ctype,
             "precision": (
                 "int8-nncf"
                 if nncf is not None
@@ -275,7 +282,7 @@ def prepare(
         "git_sha": sha,
         "git_dirty": dirty,
         "content_hash": results.content_hash(),
-        "pins": pins_record(),
+        "pins": pins_record(compiler_type),
         "members": record,
     }
     (work / "prepared.json").write_text(
@@ -284,10 +291,11 @@ def prepare(
     return EXIT_OK
 
 
-def pins_record() -> dict[str, Any]:
+def pins_record(compiler_type: str | None = None) -> dict[str, Any]:
+    compiler_type = compiler_type or pins.COMPILER_TYPE
     return {
-        "compiler_type": pins.COMPILER_TYPE,
-        "platform": pins.PLATFORM,
+        "compiler_type": compiler_type,
+        "platform": pins.PLATFORM if compiler_type == "PLUGIN" else "the device",
         "inference_precision_hint": pins.INFERENCE_PRECISION,
         "performance_hint": pins.PERFORMANCE_HINT,
     }
@@ -562,7 +570,7 @@ def latency_cell(
             state=state,
             tools={"npu-run": tool_record("npu-run", report)},
             blob=blob_record(work, name, entry),
-            pins=pins_record(),
+            pins=pins_record(entry.get("compiler_type")),
             session=session,
             run_order_position=position,
             cooldown_s=cooldown_s,
@@ -756,7 +764,7 @@ def throughput(args: argparse.Namespace) -> int:
                 "content_hash": results.content_hash(),
                 "manifest": results.manifest(
                     npu=npu, state=state, tools={}, blob=blob_record(args.work, name, entry),
-                    pins=pins_record(), run_order_position=position, cooldown_s=args.cooldown_s,
+                    pins=pins_record(entry.get("compiler_type")), run_order_position=position, cooldown_s=args.cooldown_s,
                 ),  # fmt: skip
                 "metrics": metrics,
                 "energy": results.energy_block(),
@@ -794,7 +802,8 @@ def compile_process(args: argparse.Namespace) -> int:
     blob = compile_blob(
         core,
         args.xml,
-        offline=True,
+        offline=args.compiler_type == "PLUGIN",
+        compiler_type=args.compiler_type,
         repeats=args.warm,
         extra_config=dict(COMPILE_EXTRA),
     )
@@ -823,6 +832,7 @@ def compile_cells(args: argparse.Namespace) -> int:
                     sys.executable, str(Path(__file__).resolve()), "_compile-process",
                     "--xml", str(args.work / name / f"{name}.xml"),
                     "--warm", str(args.warm), "--json", str(out),
+                    "--compiler-type", entry.get("compiler_type", "PLUGIN"),
                 ]  # fmt: skip
                 completed = subprocess.run(
                     command, capture_output=True, text=True,
@@ -872,7 +882,7 @@ def compile_cells(args: argparse.Namespace) -> int:
                 "content_hash": results.content_hash(),
                 "manifest": results.manifest(
                     npu=npu, state=state, tools={}, blob=blob_record(args.work, name, entry),
-                    pins=pins_record(), run_order_position=position,
+                    pins=pins_record(entry.get("compiler_type")), run_order_position=position,
                 ),  # fmt: skip
                 "metrics": metrics,
                 "energy": results.energy_block(),
@@ -919,6 +929,12 @@ def main(argv: list[str] | None = None) -> int:
     variant = p.add_mutually_exclusive_group()
     variant.add_argument("--quantize", type=Path, help="member -> INT8 config JSON")
     variant.add_argument("--nncf", type=Path, help="DIR/<member>/model.xml")
+    p.add_argument(
+        "--compiler-type",
+        choices=("PLUGIN", "DRIVER"),
+        default="PLUGIN",
+        help="for every member, unless the --quantize file names one",
+    )
     p = sub.add_parser("latency", help="device time and host latency per member")
     common(p)
     p.add_argument("--runs", type=int, default=DEFAULT_RUNS)
@@ -956,10 +972,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--xml", type=Path, required=True)
     p.add_argument("--warm", type=int, required=True)
     p.add_argument("--json", type=Path, required=True)
+    p.add_argument("--compiler-type", choices=("PLUGIN", "DRIVER"), default="PLUGIN")
     args = parser.parse_args(argv)
 
     handlers = {
-        "prepare": lambda a: prepare(a.work, a.members, a.quantize, a.nncf),
+        "prepare": lambda a: prepare(
+            a.work, a.members, a.quantize, a.nncf, a.compiler_type
+        ),
         "latency": latency,
         "throughput": throughput,
         "compile": compile_cells,
