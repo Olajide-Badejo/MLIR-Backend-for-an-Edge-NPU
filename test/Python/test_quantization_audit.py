@@ -156,6 +156,34 @@ def test_retune_changes_the_scale_only() -> None:
     )
 
 
+def test_the_float_counterpart_of_a_matmul_is_not_its_bias_add() -> None:
+    """A Gemm imports as a matmul and the add of its bias under one name;
+    the culprit record took the last op of that name, the add, and read its
+    bias as the matmul's weights."""
+    x, w, b, y = (
+        "tensor<1x2xf32>",
+        "tensor<2x3xf32>",
+        "tensor<3xf32>",
+        "tensor<1x3xf32>",
+    )
+    function = read_function(
+        '"builtin.module"() ({\n'
+        f'  "func.func"() <{{function_type = ({x}) -> {y}, sym_name = "main"}}> ({{\n'
+        f'  ^bb0(%arg0: {x} loc("x")):\n'
+        f'    %0 = "npu.constant"() <{{value = dense<1.0> : {w}}}> : () -> {w} '
+        'loc("fc/w")\n'
+        f'    %1 = "npu.matmul"(%arg0, %0) : ({x}, {w}) -> {y} loc("fc")\n'
+        f'    %2 = "npu.constant"() <{{value = dense<0.5> : {b}}}> : () -> {b} '
+        'loc("fc/b")\n'
+        f'    %3 = "npu.add"(%1, %2) : ({y}, {b}) -> {y} loc("fc")\n'
+        f'    "func.return"(%3) : ({y}) -> () loc("r")\n'
+        '  }) : () -> () loc("f")\n'
+        '}) : () -> () loc("m")\n'
+    )
+    matmul = next(op for op in function.operations if op.name == "matmul")
+    assert audit.float_counterpart(function, matmul) is matmul
+
+
 def test_per_channel_minmax_matches_the_per_tensor_rule() -> None:
     scales, zeros = audit.per_channel_minmax(
         np.array([0.0, -1.0]), np.array([2.55, 1.55])

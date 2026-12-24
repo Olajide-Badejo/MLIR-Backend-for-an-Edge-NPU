@@ -202,6 +202,23 @@ def producer_in(float_function: Function, quantized: Function, pair: Pair) -> Op
     return candidates[-1]
 
 
+def float_counterpart(float_function: Function, op: Operation) -> Operation:
+    """The float module's op that `op` of the quantized module stands for:
+    the same name and the same type of op. A name alone is not enough,
+    because a Gemm imports as a matmul and the add of its bias under one
+    name (D-0097)."""
+    candidates = [
+        o
+        for o in float_function.operations
+        if o.location == op.location and o.name == op.name
+    ]
+    if len(candidates) != 1:
+        raise ValueError(
+            f"the float module has {len(candidates)} {op.name} ops named {op.location}"
+        )
+    return candidates[0]
+
+
 def per_channel_minmax(
     low: np.ndarray, high: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:

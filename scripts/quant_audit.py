@@ -253,7 +253,7 @@ def culprit_record(
         ):
             continue
         weights = by_result[op.operands[1]]
-        float_op = {o.location: o for o in float_fn.operations}[op.location]
+        float_op = audit.float_counterpart(float_fn, op)
         float_weights = np.asarray(
             float_by_result[float_op.operands[1]].attributes["value"]
         )
@@ -600,21 +600,25 @@ def high_sqnr(args: argparse.Namespace) -> int:
     feeds = sqnr_script.inputs_of(member)
     by_result = {op.result: op for op in quantized.operations}
     float_by_result = {op.result: op for op in float_fn.operations}
-    float_ops = {op.location: op for op in float_fn.operations}
     explained = {}
     for name, value in sorted(high.items()):
-        op = next(o for o in quantized.operations if o.location == name)
+        op = next(
+            o
+            for o in quantized.operations
+            if o.location == name and o.name in audit.CONTRACTIONS
+        )
+        float_op = audit.float_counterpart(float_fn, op)
         source = by_result[op.operands[0]]
         inputs = values_of(quantized, [op.operands[0]], feeds)[op.operands[0]]
-        float_inputs = values_of(float_fn, [float_ops[name].operands[0]], feeds)[
-            float_ops[name].operands[0]
+        float_inputs = values_of(float_fn, [float_op.operands[0]], feeds)[
+            float_op.operands[0]
         ]
         if len(op.operands) > 2:
             bias_q = by_result[op.operands[2]]
             stored = np.asarray(by_result[bias_q.operands[0]].attributes["value"])
             bias = stored * np.asarray(bias_q.attributes["scales"])
             float_bias = np.asarray(
-                float_by_result[float_ops[name].operands[2]].attributes["value"]
+                float_by_result[float_op.operands[2]].attributes["value"]
             )
             noise = float(np.sum((bias - float_bias) ** 2))
             signal = float(np.sum(float_bias**2))
