@@ -1,0 +1,468 @@
+{
+ "schema": "npu-nncf/1",
+ "member": "resnet18",
+ "compiler_type": "PLUGIN",
+ "timestamp_utc": "2026-12-24T15:56:42+00:00",
+ "git_sha": "e9bb5c3dafe9e5b6a22d8d83d4f982b9d0f422c0",
+ "git_dirty": false,
+ "environment": {
+  "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+  "onnx_version": "1.24.0",
+  "python": "3.12.10",
+  "os": "Windows-11-10.0.26300-SP0",
+  "npu_device_present": true,
+  "compiler_type": "PLUGIN",
+  "compiler_version": 524293,
+  "driver_version": 1004841,
+  "device_architecture": "5010",
+  "full_device_name": "Intel(R) AI Boost",
+  "compile_cache": {
+   "cache_dir": "",
+   "npu_bypass_umd_caching": false
+  },
+  "compiler_versions": {
+   "PLUGIN": 524293,
+   "DRIVER": 524290
+  },
+  "pins": {
+   "compiler_type": "PLUGIN",
+   "platform": "5010",
+   "inference_precision_hint": "f16",
+   "performance_hint": "LATENCY"
+  }
+ },
+ "nncf": {
+  "nncf_version": "3.5.0",
+  "nncf_licence": "Apache-2.0 (the package's License-Expression)",
+  "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+  "call": "nncf.quantize(model, nncf.Dataset(300 calibration tensors))",
+  "defaults": {
+   "mode": null,
+   "preset": null,
+   "target_device": "ANY",
+   "subset_size": 300,
+   "fast_bias_correction": true,
+   "model_type": null
+  },
+  "calibration_images": 300,
+  "calibration_listing_sha256": "09f8f688957757b34c5172ee3e6f867804c374ec5d1df2d75b1408811a2878a0",
+  "transform_parameters": {
+   "resize": 256,
+   "crop": 224,
+   "interpolation": "bilinear",
+   "mean": [
+    0.485,
+    0.456,
+    0.406
+   ],
+   "std": [
+    0.229,
+    0.224,
+    0.225
+   ]
+  },
+  "source": "openvino.Core.read_model of the member's ONNX file",
+  "quantize_s": 5.6,
+  "transform": "torchvision ResNet18_Weights.IMAGENET1K_V1.transforms()"
+ },
+ "model_sha256": "d494df113e02569580558e68395f68a4ab65f2e845a91d863b22080772e83213",
+ "ir": {
+  "xml_sha256": "d83edd0e6170058d93edf3c0c6ffbdf93451a473977bcc15b2ac7933d8bcde1e",
+  "bin_sha256": "32c21e8ca0f3257e63d8bfbe616de5201440998332f76497e94176cb641ad26e",
+  "committed": false
+ },
+ "blob": {
+  "sha256": "66df69f68085ebee2c5b1862944b1afd6cd38cb3123fb86cc9f1e82c11d162ec",
+  "bytes": 11935873,
+  "config": {
+   "NPU_COMPILER_TYPE": "PLUGIN",
+   "INFERENCE_PRECISION_HINT": "f16",
+   "PERFORMANCE_HINT": "LATENCY",
+   "NPU_PLATFORM": "5010"
+  }
+ },
+ "doctored_blob": {
+  "sha256": "092aa988ca47cdabc8b636a78a8215a101af9d1ce1fd4d88e630f08a4ab8ed7e",
+  "bytes": 11927681,
+  "activation_fake_quantizes_bypassed": 30
+ },
+ "inputs": {
+  "stress_gain": 4.0,
+  "regular": [
+   0,
+   50,
+   100,
+   150
+  ]
+ },
+ "cpu_reference": "OpenVINO CPU plugin, INFERENCE_PRECISION_HINT f32",
+ "effect_of_bypassing_all": 188.1385218445816,
+ "agreement": {
+  "distance_to_quantized": 4.5455205834269,
+  "distance_to_bypassed": 187.90047268230995,
+  "ratio": 0.02416049907728034,
+  "passed": true
+ },
+ "doctored": {
+  "distance_to_quantized": 188.20437626154526,
+  "distance_to_bypassed": 1.0176562014081942,
+  "ratio": 1.0003500315422806,
+  "passed": false,
+  "failed_as_required": true
+ },
+ "profile": {
+  "quantized_ops": 19,
+  "present_on_dpu": 19,
+  "missing": [],
+  "not_a_dpu_contraction": [],
+  "fake_quantize_layers": [
+   {
+    "name": "input/fq_output_0",
+    "exec_type": "DPU"
+   }
+  ],
+  "rows": [
+   {
+    "name": "node_Conv_291/WithoutBiases",
+    "layer": "node_Conv_291/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_295/WithoutBiases",
+    "layer": "node_Conv_295/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_297/WithoutBiases",
+    "layer": "node_Conv_297/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_299/WithoutBiases",
+    "layer": "node_Conv_299/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_301/WithoutBiases",
+    "layer": "node_Conv_301/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_303/WithoutBiases",
+    "layer": "node_Conv_303/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_305/WithoutBiases",
+    "layer": "node_Conv_305/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_307/WithoutBiases",
+    "layer": "node_Conv_307/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_309/WithoutBiases",
+    "layer": "node_Conv_309/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_311/WithoutBiases",
+    "layer": "node_Conv_311/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_313/WithoutBiases",
+    "layer": "node_Conv_313/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_315/WithoutBiases",
+    "layer": "node_Conv_315/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_317/WithoutBiases",
+    "layer": "node_Conv_317/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_319/WithoutBiases",
+    "layer": "node_Conv_319/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_321/WithoutBiases",
+    "layer": "node_Conv_321/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_323/WithoutBiases",
+    "layer": "node_Conv_323/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_325/WithoutBiases",
+    "layer": "node_Conv_325/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_327/WithoutBiases",
+    "layer": "node_Conv_327/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_329/WithoutBiases",
+    "layer": "node_Conv_329/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   }
+  ],
+  "passed": true
+ },
+ "profile_layers": [
+  {
+   "name": "input",
+   "layer_type": "Parameter",
+   "exec_type": "DMA",
+   "real_time_us_median": 15.0
+  },
+  {
+   "name": "node_Conv_293/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 125.0
+  },
+  {
+   "name": "node_Conv_297/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 149.0
+  },
+  {
+   "name": "node_Conv_305/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 163.0
+  },
+  {
+   "name": "node_Conv_291/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 98.0
+  },
+  {
+   "name": "node_Conv_295/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 128.0
+  },
+  {
+   "name": "input/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 8.0
+  },
+  {
+   "name": "node_Conv_299/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 152.0
+  },
+  {
+   "name": "node_Conv_301/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 156.0
+  },
+  {
+   "name": "node_Conv_303/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 166.0
+  },
+  {
+   "name": "node_Conv_307/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 180.0
+  },
+  {
+   "name": "node_Conv_309/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 188.0
+  },
+  {
+   "name": "node_Conv_315/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 187.0
+  },
+  {
+   "name": "node_Conv_311/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 192.0
+  },
+  {
+   "name": "node_Conv_313/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 201.0
+  },
+  {
+   "name": "node_Conv_317/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 207.0
+  },
+  {
+   "name": "node_max_pool2d",
+   "layer_type": "MaxPool",
+   "exec_type": "DPU",
+   "real_time_us_median": 6.0
+  },
+  {
+   "name": "node_add",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 2.0
+  },
+  {
+   "name": "node_add_1",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 3.0
+  },
+  {
+   "name": "node_add_2",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_Conv_319/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 82.0
+  },
+  {
+   "name": "node_Conv_325/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 74.0
+  },
+  {
+   "name": "node_add_3",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_Conv_321/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 66.0
+  },
+  {
+   "name": "node_add_4",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_add_5",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_Conv_323/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 54.0
+  },
+  {
+   "name": "node_add_6",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 29.0
+  },
+  {
+   "name": "node_Conv_327/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 54.0
+  },
+  {
+   "name": "node_Conv_329/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 52.0
+  },
+  {
+   "name": "node_add_7",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 12.0
+  },
+  {
+   "name": "node_linear/WithoutBiases",
+   "layer_type": "MatMul",
+   "exec_type": "DPU",
+   "real_time_us_median": 16.0
+  },
+  {
+   "name": "node_mean",
+   "layer_type": "ReduceMean",
+   "exec_type": "DPU",
+   "real_time_us_median": 3.0
+  },
+  {
+   "name": "output/sink_port_0",
+   "layer_type": "Result",
+   "exec_type": "DPU",
+   "real_time_us_median": 3.0
+  }
+ ],
+ "passed": true
+}

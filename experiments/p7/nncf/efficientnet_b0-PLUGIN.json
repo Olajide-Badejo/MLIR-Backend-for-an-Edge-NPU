@@ -1,0 +1,2248 @@
+{
+ "schema": "npu-nncf/1",
+ "member": "efficientnet_b0",
+ "compiler_type": "PLUGIN",
+ "timestamp_utc": "2026-12-24T15:57:33+00:00",
+ "git_sha": "e9bb5c3dafe9e5b6a22d8d83d4f982b9d0f422c0",
+ "git_dirty": false,
+ "environment": {
+  "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+  "onnx_version": "1.24.0",
+  "python": "3.12.10",
+  "os": "Windows-11-10.0.26300-SP0",
+  "npu_device_present": true,
+  "compiler_type": "PLUGIN",
+  "compiler_version": 524293,
+  "driver_version": 1004841,
+  "device_architecture": "5010",
+  "full_device_name": "Intel(R) AI Boost",
+  "compile_cache": {
+   "cache_dir": "",
+   "npu_bypass_umd_caching": false
+  },
+  "compiler_versions": {
+   "PLUGIN": 524293,
+   "DRIVER": 524290
+  },
+  "pins": {
+   "compiler_type": "PLUGIN",
+   "platform": "5010",
+   "inference_precision_hint": "f16",
+   "performance_hint": "LATENCY"
+  }
+ },
+ "nncf": {
+  "nncf_version": "3.5.0",
+  "nncf_licence": "Apache-2.0 (the package's License-Expression)",
+  "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+  "call": "nncf.quantize(model, nncf.Dataset(300 calibration tensors))",
+  "defaults": {
+   "mode": null,
+   "preset": null,
+   "target_device": "ANY",
+   "subset_size": 300,
+   "fast_bias_correction": true,
+   "model_type": null
+  },
+  "calibration_images": 300,
+  "calibration_listing_sha256": "09f8f688957757b34c5172ee3e6f867804c374ec5d1df2d75b1408811a2878a0",
+  "transform_parameters": {
+   "resize": 256,
+   "crop": 224,
+   "interpolation": "bicubic",
+   "mean": [
+    0.485,
+    0.456,
+    0.406
+   ],
+   "std": [
+    0.229,
+    0.224,
+    0.225
+   ]
+  },
+  "source": "openvino.Core.read_model of the member's ONNX file",
+  "quantize_s": 10.5,
+  "transform": "torchvision EfficientNet_B0_Weights.IMAGENET1K_V1.transforms()"
+ },
+ "model_sha256": "d1fe41ac8cac3a88e591ac734384f164a6721958af7ca878b2e0d54f346a42b9",
+ "ir": {
+  "xml_sha256": "7ccd16b2f36b0e2dedae2c84fe5587776557e3ea0895713ddb45428cbc206119",
+  "bin_sha256": "a5dc36ec3e9a0d2851477c644a3fcc15c1e6982a17b9ba7bb3ec2434ba5e3567",
+  "committed": false
+ },
+ "blob": {
+  "sha256": "9cf44bd15fb90853f87134f53124351fcdfee3b08712923dc13fd9731c845781",
+  "bytes": 7983233,
+  "config": {
+   "NPU_COMPILER_TYPE": "PLUGIN",
+   "INFERENCE_PRECISION_HINT": "f16",
+   "PERFORMANCE_HINT": "LATENCY",
+   "NPU_PLATFORM": "5010"
+  }
+ },
+ "doctored_blob": {
+  "sha256": "fe734b11012df068ede1797c5ca218f5bc541e9184d3eb987c70a4610e3c58dd",
+  "bytes": 6942849,
+  "activation_fake_quantizes_bypassed": 238
+ },
+ "inputs": {
+  "stress_gain": 4.0,
+  "regular": [
+   0,
+   50,
+   100,
+   150
+  ]
+ },
+ "cpu_reference": "OpenVINO CPU plugin, INFERENCE_PRECISION_HINT f32",
+ "effect_of_bypassing_all": 11011.312236213344,
+ "agreement": {
+  "distance_to_quantized": 125.99746993326313,
+  "distance_to_bypassed": 11005.281500776204,
+  "ratio": 0.011442548102386036,
+  "passed": true
+ },
+ "doctored": {
+  "distance_to_quantized": 11536.826249782329,
+  "distance_to_bypassed": 3135.512257273595,
+  "ratio": 1.0477249216347446,
+  "passed": false,
+  "failed_as_required": true
+ },
+ "profile": {
+  "quantized_ops": 81,
+  "present_on_dpu": 81,
+  "missing": [],
+  "not_a_dpu_contraction": [],
+  "fake_quantize_layers": [
+   {
+    "name": "node_Conv_780/WithoutBiases/fq_weights_1",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "input/fq_output_0",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_786/WithoutBiases/fq_weights_1",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Sigmoid_14/fq_output_0",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_silu_1/fq_output_0",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Conv_792/WithoutBiases/fq_weights_1",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Sigmoid_53/fq_output_0",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_silu_4/fq_output_0",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Conv_798/WithoutBiases/fq_weights_1",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Sigmoid_91/fq_output_0",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_silu_7/fq_output_0",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Conv_804/WithoutBiases/fq_weights_1",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Sigmoid_129/fq_output_0",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_silu_10/fq_output_0",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Conv_810/WithoutBiases/fq_weights_1",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Sigmoid_167/fq_output_0",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_silu_13/fq_output_0",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Conv_816/WithoutBiases/fq_weights_1",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Sigmoid_205/fq_output_0",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_silu_16/fq_output_0",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Conv_822/WithoutBiases/fq_weights_1",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Sigmoid_243/fq_output_0",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_silu_19/fq_output_0",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Conv_828/WithoutBiases/fq_weights_1",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Sigmoid_281/fq_output_0",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_silu_22/fq_output_0",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Conv_834/WithoutBiases/fq_weights_1",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Sigmoid_319/fq_output_0",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_silu_25/fq_output_0",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Conv_840/WithoutBiases/fq_weights_1",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Sigmoid_357/fq_output_0",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_silu_28/fq_output_0",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Conv_846/WithoutBiases/fq_weights_1",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Sigmoid_395/fq_output_0",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_silu_31/fq_output_0",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Conv_852/WithoutBiases/fq_weights_1",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Sigmoid_433/fq_output_0",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_silu_34/fq_output_0",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Conv_858/WithoutBiases/fq_weights_1",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Sigmoid_471/fq_output_0",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_silu_37/fq_output_0",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Conv_864/WithoutBiases/fq_weights_1",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Sigmoid_509/fq_output_0",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_silu_40/fq_output_0",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Conv_870/WithoutBiases/fq_weights_1",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Sigmoid_547/fq_output_0",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_silu_43/fq_output_0",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Sigmoid_585/fq_output_0",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_silu_46/fq_output_0",
+    "exec_type": "Shave"
+   },
+   {
+    "name": "node_Sigmoid_623/fq_output_0",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_silu_48/fq_output_0",
+    "exec_type": "Shave"
+   }
+  ],
+  "rows": [
+   {
+    "name": "node_Conv_778/WithoutBiases",
+    "layer": "node_Conv_778/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_780/WithoutBiases",
+    "layer": "node_Conv_780/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "GroupConvolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_2/WithoutBiases",
+    "layer": "node_conv2d_2/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_3/WithoutBiases",
+    "layer": "node_conv2d_3/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_782/WithoutBiases",
+    "layer": "node_Conv_782/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_784/WithoutBiases",
+    "layer": "node_Conv_784/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_786/WithoutBiases",
+    "layer": "node_Conv_786/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "GroupConvolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_7/WithoutBiases",
+    "layer": "node_conv2d_7/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_8/WithoutBiases",
+    "layer": "node_conv2d_8/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_788/WithoutBiases",
+    "layer": "node_Conv_788/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_790/WithoutBiases",
+    "layer": "node_Conv_790/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_792/WithoutBiases",
+    "layer": "node_Conv_792/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "GroupConvolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_12/WithoutBiases",
+    "layer": "node_conv2d_12/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_13/WithoutBiases",
+    "layer": "node_conv2d_13/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_794/WithoutBiases",
+    "layer": "node_Conv_794/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_796/WithoutBiases",
+    "layer": "node_Conv_796/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_798/WithoutBiases",
+    "layer": "node_Conv_798/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "GroupConvolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_17/WithoutBiases",
+    "layer": "node_conv2d_17/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_18/WithoutBiases",
+    "layer": "node_conv2d_18/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_800/WithoutBiases",
+    "layer": "node_Conv_800/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_802/WithoutBiases",
+    "layer": "node_Conv_802/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_804/WithoutBiases",
+    "layer": "node_Conv_804/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "GroupConvolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_22/WithoutBiases",
+    "layer": "node_conv2d_22/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_23/WithoutBiases",
+    "layer": "node_conv2d_23/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_806/WithoutBiases",
+    "layer": "node_Conv_806/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_808/WithoutBiases",
+    "layer": "node_Conv_808/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_810/WithoutBiases",
+    "layer": "node_Conv_810/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "GroupConvolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_27/WithoutBiases",
+    "layer": "node_conv2d_27/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_28/WithoutBiases",
+    "layer": "node_conv2d_28/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_812/WithoutBiases",
+    "layer": "node_Conv_812/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_814/WithoutBiases",
+    "layer": "node_Conv_814/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_816/WithoutBiases",
+    "layer": "node_Conv_816/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "GroupConvolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_32/WithoutBiases",
+    "layer": "node_conv2d_32/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_33/WithoutBiases",
+    "layer": "node_conv2d_33/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_818/WithoutBiases",
+    "layer": "node_Conv_818/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_820/WithoutBiases",
+    "layer": "node_Conv_820/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_822/WithoutBiases",
+    "layer": "node_Conv_822/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "GroupConvolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_37/WithoutBiases",
+    "layer": "node_conv2d_37/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_38/WithoutBiases",
+    "layer": "node_conv2d_38/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_824/WithoutBiases",
+    "layer": "node_Conv_824/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_826/WithoutBiases",
+    "layer": "node_Conv_826/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_828/WithoutBiases",
+    "layer": "node_Conv_828/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "GroupConvolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_42/WithoutBiases",
+    "layer": "node_conv2d_42/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_43/WithoutBiases",
+    "layer": "node_conv2d_43/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_830/WithoutBiases",
+    "layer": "node_Conv_830/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_832/WithoutBiases",
+    "layer": "node_Conv_832/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_834/WithoutBiases",
+    "layer": "node_Conv_834/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "GroupConvolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_47/WithoutBiases",
+    "layer": "node_conv2d_47/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_48/WithoutBiases",
+    "layer": "node_conv2d_48/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_836/WithoutBiases",
+    "layer": "node_Conv_836/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_838/WithoutBiases",
+    "layer": "node_Conv_838/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_840/WithoutBiases",
+    "layer": "node_Conv_840/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "GroupConvolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_52/WithoutBiases",
+    "layer": "node_conv2d_52/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_53/WithoutBiases",
+    "layer": "node_conv2d_53/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_842/WithoutBiases",
+    "layer": "node_Conv_842/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_844/WithoutBiases",
+    "layer": "node_Conv_844/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_846/WithoutBiases",
+    "layer": "node_Conv_846/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "GroupConvolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_57/WithoutBiases",
+    "layer": "node_conv2d_57/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_58/WithoutBiases",
+    "layer": "node_conv2d_58/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_848/WithoutBiases",
+    "layer": "node_Conv_848/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_850/WithoutBiases",
+    "layer": "node_Conv_850/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_852/WithoutBiases",
+    "layer": "node_Conv_852/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "GroupConvolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_62/WithoutBiases",
+    "layer": "node_conv2d_62/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_63/WithoutBiases",
+    "layer": "node_conv2d_63/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_854/WithoutBiases",
+    "layer": "node_Conv_854/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_856/WithoutBiases",
+    "layer": "node_Conv_856/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_858/WithoutBiases",
+    "layer": "node_Conv_858/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "GroupConvolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_67/WithoutBiases",
+    "layer": "node_conv2d_67/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_68/WithoutBiases",
+    "layer": "node_conv2d_68/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_860/WithoutBiases",
+    "layer": "node_Conv_860/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_862/WithoutBiases",
+    "layer": "node_Conv_862/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_864/WithoutBiases",
+    "layer": "node_Conv_864/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "GroupConvolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_72/WithoutBiases",
+    "layer": "node_conv2d_72/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_73/WithoutBiases",
+    "layer": "node_conv2d_73/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_866/WithoutBiases",
+    "layer": "node_Conv_866/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_868/WithoutBiases",
+    "layer": "node_Conv_868/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_870/WithoutBiases",
+    "layer": "node_Conv_870/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "GroupConvolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_77/WithoutBiases",
+    "layer": "node_conv2d_77/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_conv2d_78/WithoutBiases",
+    "layer": "node_conv2d_78/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_872/WithoutBiases",
+    "layer": "node_Conv_872/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   },
+   {
+    "name": "node_Conv_874/WithoutBiases",
+    "layer": "node_Conv_874/WithoutBiases",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU"
+   }
+  ],
+  "passed": true
+ },
+ "profile_layers": [
+  {
+   "name": "input",
+   "layer_type": "Parameter",
+   "exec_type": "DMA",
+   "real_time_us_median": 19.0
+  },
+  {
+   "name": "node_Conv_780/WithoutBiases/fq_weights_1",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 171.0
+  },
+  {
+   "name": "node_Conv_778/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 196.0
+  },
+  {
+   "name": "node_silu_2",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 615.0
+  },
+  {
+   "name": "node_silu_5",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 1286.0
+  },
+  {
+   "name": "node_silu_8",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 2808.0
+  },
+  {
+   "name": "node_silu_11",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 5136.0
+  },
+  {
+   "name": "node_silu_14",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 6074.0
+  },
+  {
+   "name": "node_Conv_810/WithoutBiases",
+   "layer_type": "GroupConvolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 6100.0
+  },
+  {
+   "name": "node_mul_5",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 7820.000000000001
+  },
+  {
+   "name": "node_silu_20",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 9594.0
+  },
+  {
+   "name": "node_Conv_822/WithoutBiases",
+   "layer_type": "GroupConvolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 9620.0
+  },
+  {
+   "name": "node_mul_7",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 14191.0
+  },
+  {
+   "name": "node_silu_26",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 20575.0
+  },
+  {
+   "name": "input/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 8.0
+  },
+  {
+   "name": "node_Conv_786/WithoutBiases",
+   "layer_type": "GroupConvolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 695.0
+  },
+  {
+   "name": "node_Conv_792/WithoutBiases",
+   "layer_type": "GroupConvolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 1347.0
+  },
+  {
+   "name": "node_mul_2",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 2807.0
+  },
+  {
+   "name": "node_Conv_834/WithoutBiases",
+   "layer_type": "GroupConvolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 20615.0
+  },
+  {
+   "name": "node_Conv_804/WithoutBiases",
+   "layer_type": "GroupConvolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 5170.0
+  },
+  {
+   "name": "node_mul_9",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 26987.0
+  },
+  {
+   "name": "node_mul_4",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 6071.0
+  },
+  {
+   "name": "node_silu_17",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 7801.0
+  },
+  {
+   "name": "node_Conv_816/WithoutBiases",
+   "layer_type": "GroupConvolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 7820.000000000001
+  },
+  {
+   "name": "node_mul_6",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 9594.0
+  },
+  {
+   "name": "node_silu_32",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 33378.0
+  },
+  {
+   "name": "node_silu_23",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 14166.0
+  },
+  {
+   "name": "node_Conv_846/WithoutBiases",
+   "layer_type": "GroupConvolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 33409.0
+  },
+  {
+   "name": "node_mul_11",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 44298.0
+  },
+  {
+   "name": "node_Conv_828/WithoutBiases",
+   "layer_type": "GroupConvolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 14201.0
+  },
+  {
+   "name": "node_mul_8",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 20570.0
+  },
+  {
+   "name": "node_silu_29",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 26961.0
+  },
+  {
+   "name": "node_silu_38",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 44347.0
+  },
+  {
+   "name": "node_Conv_840/WithoutBiases",
+   "layer_type": "GroupConvolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 27008.0
+  },
+  {
+   "name": "node_mul_10",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 33377.0
+  },
+  {
+   "name": "node_Conv_858/WithoutBiases",
+   "layer_type": "GroupConvolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 55001.0
+  },
+  {
+   "name": "node_mul_13",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 65171.00000000001
+  },
+  {
+   "name": "node_silu_35",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 44274.0
+  },
+  {
+   "name": "node_Conv_852/WithoutBiases",
+   "layer_type": "GroupConvolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 44306.0
+  },
+  {
+   "name": "node_mul_12",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 54970.0
+  },
+  {
+   "name": "node_silu_44",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 68943.0
+  },
+  {
+   "name": "node_silu_41",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 65137.0
+  },
+  {
+   "name": "node_Conv_870/WithoutBiases",
+   "layer_type": "GroupConvolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 68963.0
+  },
+  {
+   "name": "node_mul_15",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 69006.0
+  },
+  {
+   "name": "node_Conv_864/WithoutBiases",
+   "layer_type": "GroupConvolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 65173.99999999999
+  },
+  {
+   "name": "node_mul_14",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 68945.0
+  },
+  {
+   "name": "node_Conv_780/WithoutBiases",
+   "layer_type": "GroupConvolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 159.0
+  },
+  {
+   "name": "node_silu_47",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 68979.0
+  },
+  {
+   "name": "node_Conv_786/WithoutBiases/fq_weights_1",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 541.0
+  },
+  {
+   "name": "node_Sigmoid_14/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 4.0
+  },
+  {
+   "name": "node_silu",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 5.0
+  },
+  {
+   "name": "node_conv2d_2/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 419.0
+  },
+  {
+   "name": "node_Sigmoid_26",
+   "layer_type": "Sigmoid",
+   "exec_type": "Shave",
+   "real_time_us_median": 12.0
+  },
+  {
+   "name": "node_silu_1/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 372.0
+  },
+  {
+   "name": "node_mean",
+   "layer_type": "ReduceMean",
+   "exec_type": "DPU",
+   "real_time_us_median": 13.0
+  },
+  {
+   "name": "node_conv2d_3/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 10.0
+  },
+  {
+   "name": "node_mul",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 14.0
+  },
+  {
+   "name": "node_Conv_784/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 85.0
+  },
+  {
+   "name": "node_Conv_782/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 15.0
+  },
+  {
+   "name": "node_Conv_792/WithoutBiases/fq_weights_1",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 651.0
+  },
+  {
+   "name": "node_Sigmoid_53/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 65.0
+  },
+  {
+   "name": "node_conv2d_7/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 651.0
+  },
+  {
+   "name": "node_silu_3",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 65.0
+  },
+  {
+   "name": "node_conv2d_8/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 635.0
+  },
+  {
+   "name": "node_mul_1",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 634.0
+  },
+  {
+   "name": "node_Conv_788/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 624.0
+  },
+  {
+   "name": "node_Sigmoid_65",
+   "layer_type": "Sigmoid",
+   "exec_type": "Shave",
+   "real_time_us_median": 10.0
+  },
+  {
+   "name": "node_Conv_790/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 600.0
+  },
+  {
+   "name": "node_silu_4/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 23.0
+  },
+  {
+   "name": "node_mean_1",
+   "layer_type": "ReduceMean",
+   "exec_type": "DPU",
+   "real_time_us_median": 540.0
+  },
+  {
+   "name": "node_Conv_798/WithoutBiases/fq_weights_1",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 1536.0
+  },
+  {
+   "name": "node_conv2d_12/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 1510.0
+  },
+  {
+   "name": "node_Sigmoid_91/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 5.0
+  },
+  {
+   "name": "node_silu_6",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 21.0
+  },
+  {
+   "name": "node_conv2d_13/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 1465.0
+  },
+  {
+   "name": "node_Conv_796/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 1492.0
+  },
+  {
+   "name": "node_Conv_794/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 1473.0
+  },
+  {
+   "name": "node_Sigmoid_103",
+   "layer_type": "Sigmoid",
+   "exec_type": "Shave",
+   "real_time_us_median": 13.0
+  },
+  {
+   "name": "node_silu_7/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 23.0
+  },
+  {
+   "name": "node_mean_2",
+   "layer_type": "ReduceMean",
+   "exec_type": "DPU",
+   "real_time_us_median": 6.0
+  },
+  {
+   "name": "node_Conv_798/WithoutBiases",
+   "layer_type": "GroupConvolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 56.0
+  },
+  {
+   "name": "node_Conv_804/WithoutBiases/fq_weights_1",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 2315.0
+  },
+  {
+   "name": "node_conv2d_17/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 2324.0
+  },
+  {
+   "name": "node_conv2d_18/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 2323.0
+  },
+  {
+   "name": "node_add",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_mul_3",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 2322.0
+  },
+  {
+   "name": "node_Conv_800/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 2324.0
+  },
+  {
+   "name": "node_Conv_802/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 2330.0
+  },
+  {
+   "name": "node_Sigmoid_129/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 5.0
+  },
+  {
+   "name": "node_silu_9",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 6.0
+  },
+  {
+   "name": "node_Sigmoid_141",
+   "layer_type": "Sigmoid",
+   "exec_type": "Shave",
+   "real_time_us_median": 5.0
+  },
+  {
+   "name": "node_silu_10/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 14.0
+  },
+  {
+   "name": "node_mean_3",
+   "layer_type": "ReduceMean",
+   "exec_type": "DPU",
+   "real_time_us_median": 8.0
+  },
+  {
+   "name": "node_Conv_810/WithoutBiases/fq_weights_1",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 933.0
+  },
+  {
+   "name": "node_conv2d_22/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 929.0
+  },
+  {
+   "name": "node_Sigmoid_167/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 2.0
+  },
+  {
+   "name": "node_silu_12",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 2.0
+  },
+  {
+   "name": "node_conv2d_23/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 924.0
+  },
+  {
+   "name": "node_add_1",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 930.0
+  },
+  {
+   "name": "node_Conv_806/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 929.0
+  },
+  {
+   "name": "node_Conv_808/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 935.0
+  },
+  {
+   "name": "node_Sigmoid_179",
+   "layer_type": "Sigmoid",
+   "exec_type": "Shave",
+   "real_time_us_median": 7.0
+  },
+  {
+   "name": "node_silu_13/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 12.0
+  },
+  {
+   "name": "node_mean_4",
+   "layer_type": "ReduceMean",
+   "exec_type": "DPU",
+   "real_time_us_median": 862.0
+  },
+  {
+   "name": "node_Conv_816/WithoutBiases/fq_weights_1",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 1726.0
+  },
+  {
+   "name": "node_conv2d_27/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 1726.0
+  },
+  {
+   "name": "node_conv2d_28/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 1734.0
+  },
+  {
+   "name": "node_Sigmoid_205/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 2.0
+  },
+  {
+   "name": "node_Conv_814/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 1737.0
+  },
+  {
+   "name": "node_Conv_812/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 1729.0
+  },
+  {
+   "name": "node_silu_15",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 2.0
+  },
+  {
+   "name": "node_Sigmoid_217",
+   "layer_type": "Sigmoid",
+   "exec_type": "Shave",
+   "real_time_us_median": 3.0
+  },
+  {
+   "name": "node_silu_16/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 7.0
+  },
+  {
+   "name": "node_mean_5",
+   "layer_type": "ReduceMean",
+   "exec_type": "DPU",
+   "real_time_us_median": 4.0
+  },
+  {
+   "name": "node_Conv_822/WithoutBiases/fq_weights_1",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 1767.0
+  },
+  {
+   "name": "node_Sigmoid_243/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_conv2d_32/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 1763.0
+  },
+  {
+   "name": "node_silu_18",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_conv2d_33/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 1769.0
+  },
+  {
+   "name": "node_add_2",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 1771.0
+  },
+  {
+   "name": "node_Conv_820/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 1775.0
+  },
+  {
+   "name": "node_Conv_818/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 1769.0
+  },
+  {
+   "name": "node_Sigmoid_255",
+   "layer_type": "Sigmoid",
+   "exec_type": "Shave",
+   "real_time_us_median": 4.0
+  },
+  {
+   "name": "node_silu_19/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 9.0
+  },
+  {
+   "name": "node_mean_6",
+   "layer_type": "ReduceMean",
+   "exec_type": "DPU",
+   "real_time_us_median": 8.0
+  },
+  {
+   "name": "node_Conv_828/WithoutBiases/fq_weights_1",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 4564.0
+  },
+  {
+   "name": "node_conv2d_37/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 4562.0
+  },
+  {
+   "name": "node_Sigmoid_281/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_silu_21",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_conv2d_38/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 4566.0
+  },
+  {
+   "name": "node_Sigmoid_293",
+   "layer_type": "Sigmoid",
+   "exec_type": "Shave",
+   "real_time_us_median": 5.0
+  },
+  {
+   "name": "node_add_3",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 4566.0
+  },
+  {
+   "name": "node_Conv_824/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 4566.0
+  },
+  {
+   "name": "node_Conv_826/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 4571.0
+  },
+  {
+   "name": "node_silu_22/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 9.0
+  },
+  {
+   "name": "node_mean_7",
+   "layer_type": "ReduceMean",
+   "exec_type": "DPU",
+   "real_time_us_median": 8.0
+  },
+  {
+   "name": "node_Conv_834/WithoutBiases/fq_weights_1",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 6380.0
+  },
+  {
+   "name": "node_conv2d_42/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 6380.0
+  },
+  {
+   "name": "node_conv2d_43/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 6388.0
+  },
+  {
+   "name": "node_Sigmoid_319/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_silu_24",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_Conv_830/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 6387.0
+  },
+  {
+   "name": "node_Conv_832/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 6392.0
+  },
+  {
+   "name": "node_Sigmoid_331",
+   "layer_type": "Sigmoid",
+   "exec_type": "Shave",
+   "real_time_us_median": 5.0
+  },
+  {
+   "name": "node_silu_25/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 10.0
+  },
+  {
+   "name": "node_mean_8",
+   "layer_type": "ReduceMean",
+   "exec_type": "DPU",
+   "real_time_us_median": 8.0
+  },
+  {
+   "name": "node_Conv_840/WithoutBiases/fq_weights_1",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 6389.0
+  },
+  {
+   "name": "node_conv2d_47/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 6389.0
+  },
+  {
+   "name": "node_Sigmoid_357/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 2.0
+  },
+  {
+   "name": "node_conv2d_48/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 6394.0
+  },
+  {
+   "name": "node_silu_27",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 2.0
+  },
+  {
+   "name": "node_Conv_836/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 6399.0
+  },
+  {
+   "name": "node_Conv_838/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 6404.0
+  },
+  {
+   "name": "node_Sigmoid_369",
+   "layer_type": "Sigmoid",
+   "exec_type": "Shave",
+   "real_time_us_median": 6.0
+  },
+  {
+   "name": "node_silu_28/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 11.0
+  },
+  {
+   "name": "node_mean_9",
+   "layer_type": "ReduceMean",
+   "exec_type": "DPU",
+   "real_time_us_median": 11.0
+  },
+  {
+   "name": "node_Conv_846/WithoutBiases/fq_weights_1",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 6390.0
+  },
+  {
+   "name": "node_conv2d_52/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 6393.0
+  },
+  {
+   "name": "node_add_4",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 0.0
+  },
+  {
+   "name": "node_conv2d_53/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 6394.0
+  },
+  {
+   "name": "node_Sigmoid_395/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 2.0
+  },
+  {
+   "name": "node_Conv_842/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 6398.0
+  },
+  {
+   "name": "node_silu_30",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 2.0
+  },
+  {
+   "name": "node_Conv_844/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 6403.0
+  },
+  {
+   "name": "node_Sigmoid_407",
+   "layer_type": "Sigmoid",
+   "exec_type": "Shave",
+   "real_time_us_median": 6.0
+  },
+  {
+   "name": "node_silu_31/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 11.0
+  },
+  {
+   "name": "node_mean_10",
+   "layer_type": "ReduceMean",
+   "exec_type": "DPU",
+   "real_time_us_median": 11.0
+  },
+  {
+   "name": "node_Conv_852/WithoutBiases/fq_weights_1",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 10903.0
+  },
+  {
+   "name": "node_conv2d_57/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 43.0
+  },
+  {
+   "name": "node_add_5",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 0.0
+  },
+  {
+   "name": "node_conv2d_58/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 10905.0
+  },
+  {
+   "name": "node_Sigmoid_433/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 2.0
+  },
+  {
+   "name": "node_silu_33",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 2.0
+  },
+  {
+   "name": "node_Conv_848/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 10903.0
+  },
+  {
+   "name": "node_Conv_850/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 10904.0
+  },
+  {
+   "name": "node_Sigmoid_445",
+   "layer_type": "Sigmoid",
+   "exec_type": "Shave",
+   "real_time_us_median": 3.0
+  },
+  {
+   "name": "node_silu_34/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 6.0
+  },
+  {
+   "name": "node_mean_11",
+   "layer_type": "ReduceMean",
+   "exec_type": "DPU",
+   "real_time_us_median": 3.0
+  },
+  {
+   "name": "node_Conv_858/WithoutBiases/fq_weights_1",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 10664.0
+  },
+  {
+   "name": "node_Sigmoid_471/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_conv2d_62/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 46.0
+  },
+  {
+   "name": "node_silu_36",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_conv2d_63/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 10673.0
+  },
+  {
+   "name": "node_Conv_854/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 10674.0
+  },
+  {
+   "name": "node_Sigmoid_483",
+   "layer_type": "Sigmoid",
+   "exec_type": "Shave",
+   "real_time_us_median": 6.0
+  },
+  {
+   "name": "node_Conv_856/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 10671.0
+  },
+  {
+   "name": "node_silu_37/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 7.0
+  },
+  {
+   "name": "node_mean_12",
+   "layer_type": "ReduceMean",
+   "exec_type": "DPU",
+   "real_time_us_median": 5.0
+  },
+  {
+   "name": "node_Conv_864/WithoutBiases/fq_weights_1",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 10174.0
+  },
+  {
+   "name": "node_conv2d_67/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 48.0
+  },
+  {
+   "name": "node_add_6",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 0.0
+  },
+  {
+   "name": "node_Sigmoid_509/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_silu_39",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_conv2d_68/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 10182.0
+  },
+  {
+   "name": "node_Conv_860/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 10184.0
+  },
+  {
+   "name": "node_Conv_862/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 10183.0
+  },
+  {
+   "name": "node_Sigmoid_521",
+   "layer_type": "Sigmoid",
+   "exec_type": "Shave",
+   "real_time_us_median": 4.0
+  },
+  {
+   "name": "node_silu_40/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 8.0
+  },
+  {
+   "name": "node_mean_13",
+   "layer_type": "ReduceMean",
+   "exec_type": "DPU",
+   "real_time_us_median": 5.0
+  },
+  {
+   "name": "node_Conv_870/WithoutBiases/fq_weights_1",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 3774.0
+  },
+  {
+   "name": "node_conv2d_72/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 3776.0
+  },
+  {
+   "name": "node_add_7",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 0.0
+  },
+  {
+   "name": "node_Sigmoid_547/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_conv2d_73/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 3782.0
+  },
+  {
+   "name": "node_silu_42",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_Conv_866/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 3782.0
+  },
+  {
+   "name": "node_Conv_868/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 3779.0
+  },
+  {
+   "name": "node_Sigmoid_559",
+   "layer_type": "Sigmoid",
+   "exec_type": "Shave",
+   "real_time_us_median": 4.0
+  },
+  {
+   "name": "node_silu_43/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 7.0
+  },
+  {
+   "name": "node_mean_14",
+   "layer_type": "ReduceMean",
+   "exec_type": "DPU",
+   "real_time_us_median": 5.0
+  },
+  {
+   "name": "node_conv2d_77/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 55.0
+  },
+  {
+   "name": "node_conv2d_78/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 72.0
+  },
+  {
+   "name": "node_add_8",
+   "layer_type": "Add",
+   "exec_type": "DPU",
+   "real_time_us_median": 0.0
+  },
+  {
+   "name": "node_Sigmoid_585/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_silu_45",
+   "layer_type": "Multiply",
+   "exec_type": "DPU",
+   "real_time_us_median": 1.0
+  },
+  {
+   "name": "node_Conv_872/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 69.0
+  },
+  {
+   "name": "node_Sigmoid_597",
+   "layer_type": "Sigmoid",
+   "exec_type": "Shave",
+   "real_time_us_median": 4.0
+  },
+  {
+   "name": "node_Conv_874/WithoutBiases",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 63.0
+  },
+  {
+   "name": "node_silu_46/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 7.0
+  },
+  {
+   "name": "node_mean_15",
+   "layer_type": "ReduceMean",
+   "exec_type": "DPU",
+   "real_time_us_median": 4.0
+  },
+  {
+   "name": "node_linear/WithoutBiases",
+   "layer_type": "MatMul",
+   "exec_type": "DPU",
+   "real_time_us_median": 69.0
+  },
+  {
+   "name": "node_Sigmoid_623/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 2.0
+  },
+  {
+   "name": "node_silu_48/fq_output_0",
+   "layer_type": "FakeQuantize",
+   "exec_type": "Shave",
+   "real_time_us_median": 9.0
+  },
+  {
+   "name": "node_mean_16",
+   "layer_type": "ReduceMean",
+   "exec_type": "DPU",
+   "real_time_us_median": 6.0
+  },
+  {
+   "name": "output/sink_port_0",
+   "layer_type": "Result",
+   "exec_type": "DPU",
+   "real_time_us_median": 4.0
+  }
+ ],
+ "passed": true
+}

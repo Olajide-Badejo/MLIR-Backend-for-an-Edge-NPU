@@ -1,0 +1,382 @@
+{
+ "schema": "npu-int8-guard/2",
+ "member": "lenet",
+ "config": "minmax-asymmetric",
+ "compiler_type": "PLUGIN",
+ "timestamp_utc": "2026-12-24T13:15:58+00:00",
+ "git_sha": "f590303215e2556c92b81386cc140a80c7b88744",
+ "git_dirty": false,
+ "environment": {
+  "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+  "onnx_version": "1.24.0",
+  "python": "3.12.10",
+  "os": "Windows-11-10.0.26300-SP0",
+  "npu_device_present": true,
+  "compiler_type": "PLUGIN",
+  "compiler_version": 524293,
+  "driver_version": 1004841,
+  "device_architecture": "5010",
+  "full_device_name": "Intel(R) AI Boost",
+  "compile_cache": {
+   "cache_dir": "",
+   "npu_bypass_umd_caching": false
+  },
+  "compiler_versions": {
+   "PLUGIN": 524293,
+   "DRIVER": 524290
+  },
+  "pins": {
+   "compiler_type": "PLUGIN",
+   "platform": "5010",
+   "inference_precision_hint": "f16",
+   "performance_hint": "LATENCY"
+  }
+ },
+ "calibration": {
+  "file": "lenet.json",
+  "sha256": "95971d17c5594516e00f0ad9e8691b3ceb834bd8f5919b9b2bc649167277bb73"
+ },
+ "model_sha256": "35802cb75ccc2034b03f7239970818a840e4fd93873f4ad8ff7ad6d9be3814df",
+ "ir": {
+  "npu_mlir_sha256": "8415389486db4359a9f8e167b9cf90e68ede5d9fa174c0328026a2cfab315d59",
+  "xml_sha256": "30a7c4afa32e27ec329ea680f190df7410af9aac76a0683743645d551fe04588",
+  "bin_sha256": "c396512f8b982b26eaaf0e21eecd3ea360549f86c8b5940d1a5d3caafa734ec3"
+ },
+ "blob": {
+  "sha256": "b70e38720a28a71544998fd7908adc8915b1f9ea7e51c15b9b8090716e329dfc",
+  "bytes": 151681,
+  "config": {
+   "NPU_COMPILER_TYPE": "PLUGIN",
+   "INFERENCE_PRECISION_HINT": "f16",
+   "PERFORMANCE_HINT": "LATENCY",
+   "NPU_PLATFORM": "5010"
+  }
+ },
+ "profiling_blob": {
+  "sha256": "a31fc3518c1841543fd32b6b7f25d044f71d5081630e3063dd043f8a6cc6528c",
+  "bytes": 176257
+ },
+ "doctored_blob": {
+  "sha256": "652797faf567509d90f4e92945f3f9be2ea6370b09d76831fcedb7a98734e924",
+  "bytes": 151681
+ },
+ "inputs": {
+  "regular": "seeded_inputs seeds [1, 2, 3, 4]",
+  "stress_gain": 4.0
+ },
+ "thresholds": {
+  "attribution": 0.5,
+  "observable_std": 0.125
+ },
+ "bound": {
+  "max_ratio_per_input": [
+   0.0007171606805803869,
+   0.00035521707443452935,
+   0.0006176053740985683,
+   0.0006681065018362467
+  ],
+  "median_tolerance_over_max_output": 6.502064261985625,
+  "passed": true
+ },
+ "attribution": {
+  "quantizers": 5,
+  "rank": 5,
+  "residual_sigma": 0.00029488454421161455,
+  "max_abs_c": 0.01840249224035269,
+  "min_c": -0.004593948617905847,
+  "max_std": 0.009920752979419507,
+  "unobservable": [],
+  "dropped": [],
+  "distance_to_quantized": 0.0018631171000253904,
+  "distance_to_all_removed": 0.5534937221010288,
+  "effect_of_removing_all": 0.5538360303226474,
+  "rows": [
+   {
+    "quantizer": "input0/dequantize",
+    "c": -0.004594,
+    "std": 0.00624,
+    "effect_norm": 0.048668
+   },
+   {
+    "quantizer": "node_max_pool2d/dequantize",
+    "c": 0.001618,
+    "std": 0.006288,
+    "effect_norm": 0.051107
+   },
+   {
+    "quantizer": "node_view/dequantize",
+    "c": -0.001766,
+    "std": 0.002621,
+    "effect_norm": 0.123791
+   },
+   {
+    "quantizer": "node_relu_2/dequantize",
+    "c": -0.00357,
+    "std": 0.005623,
+    "effect_norm": 0.057911
+   },
+   {
+    "quantizer": "node_relu_3/dequantize",
+    "c": 0.018402,
+    "std": 0.009921,
+    "effect_norm": 0.032044
+   }
+  ],
+  "passed": true
+ },
+ "doctored": {
+  "quantizers": 5,
+  "rank": 5,
+  "residual_sigma": 0.059037972114215145,
+  "max_abs_c": 6.900879583968034,
+  "min_c": 0.03018544646549115,
+  "max_std": 1.9862049376540938,
+  "unobservable": [
+   "input0/dequantize",
+   "node_max_pool2d/dequantize",
+   "node_view/dequantize",
+   "node_relu_2/dequantize",
+   "node_relu_3/dequantize"
+  ],
+  "dropped": [
+   "input0/dequantize",
+   "node_view/dequantize",
+   "node_relu_2/dequantize",
+   "node_relu_3/dequantize"
+  ],
+  "distance_to_quantized": 0.5537588507810434,
+  "distance_to_all_removed": 0.00047057783034147534,
+  "effect_of_removing_all": 0.5538360303226474,
+  "rows": [
+   {
+    "quantizer": "input0/dequantize",
+    "c": 0.735198,
+    "std": 1.24922,
+    "effect_norm": 0.048668
+   },
+   {
+    "quantizer": "node_max_pool2d/dequantize",
+    "c": 0.030185,
+    "std": 1.258912,
+    "effect_norm": 0.051107
+   },
+   {
+    "quantizer": "node_view/dequantize",
+    "c": 2.685298,
+    "std": 0.52483,
+    "effect_norm": 0.123791
+   },
+   {
+    "quantizer": "node_relu_2/dequantize",
+    "c": 2.461505,
+    "std": 1.125847,
+    "effect_norm": 0.057911
+   },
+   {
+    "quantizer": "node_relu_3/dequantize",
+    "c": 6.90088,
+    "std": 1.986205,
+    "effect_norm": 0.032044
+   }
+  ],
+  "passed": false,
+  "failed_as_required": true
+ },
+ "profile": {
+  "quantized_ops": 5,
+  "present_on_dpu": 5,
+  "missing": [],
+  "not_a_dpu_contraction": [],
+  "fake_quantize_layers": [
+   {
+    "name": "input0/dequantize",
+    "exec_type": "DPU"
+   }
+  ],
+  "rows": [
+   {
+    "op": "npu.conv2d",
+    "name": "node_conv2d",
+    "layer": "node_conv2d",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU",
+    "precision": null,
+    "precision_null_reason": "the NPU profile has no precision field: name, type, unit, status and times only"
+   },
+   {
+    "op": "npu.conv2d",
+    "name": "node_conv2d_1",
+    "layer": "node_conv2d_1",
+    "matched_by": "name",
+    "layer_type": "Convolution",
+    "exec_type": "DPU",
+    "precision": null,
+    "precision_null_reason": "the NPU profile has no precision field: name, type, unit, status and times only"
+   },
+   {
+    "op": "npu.matmul",
+    "name": "node_linear",
+    "layer": "node_linear",
+    "matched_by": "name",
+    "layer_type": "MatMul",
+    "exec_type": "DPU",
+    "precision": null,
+    "precision_null_reason": "the NPU profile has no precision field: name, type, unit, status and times only"
+   },
+   {
+    "op": "npu.matmul",
+    "name": "node_linear_1",
+    "layer": "node_linear_1",
+    "matched_by": "name",
+    "layer_type": "MatMul",
+    "exec_type": "DPU",
+    "precision": null,
+    "precision_null_reason": "the NPU profile has no precision field: name, type, unit, status and times only"
+   },
+   {
+    "op": "npu.matmul",
+    "name": "node_linear_2",
+    "layer": "node_linear_2",
+    "matched_by": "name",
+    "layer_type": "MatMul",
+    "exec_type": "DPU",
+    "precision": null,
+    "precision_null_reason": "the NPU profile has no precision field: name, type, unit, status and times only"
+   }
+  ],
+  "passed": true
+ },
+ "profile_layers": [
+  {
+   "name": "input0/dequantize",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 5.0
+  },
+  {
+   "name": "node_conv2d_1",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 10.0
+  },
+  {
+   "name": "node_conv2d",
+   "layer_type": "Convolution",
+   "exec_type": "DPU",
+   "real_time_us_median": 5.0
+  },
+  {
+   "name": "node_linear",
+   "layer_type": "MatMul",
+   "exec_type": "DPU",
+   "real_time_us_median": 5.0
+  },
+  {
+   "name": "node_linear_1",
+   "layer_type": "MatMul",
+   "exec_type": "DPU",
+   "real_time_us_median": 4.0
+  },
+  {
+   "name": "node_max_pool2d",
+   "layer_type": "MaxPool",
+   "exec_type": "DPU",
+   "real_time_us_median": 0.0
+  },
+  {
+   "name": "node_max_pool2d_1",
+   "layer_type": "MaxPool",
+   "exec_type": "DPU",
+   "real_time_us_median": 0.0
+  },
+  {
+   "name": "node_linear_2",
+   "layer_type": "MatMul",
+   "exec_type": "DPU",
+   "real_time_us_median": 0.0
+  },
+  {
+   "name": "output/result",
+   "layer_type": "Result",
+   "exec_type": "Shave",
+   "real_time_us_median": 9.0
+  }
+ ],
+ "passed": true,
+ "differential": {
+  "quantizers": 5,
+  "inert": [],
+  "min_ratio": 0.9945449813354256,
+  "max_ratio": 1.0083741651027525,
+  "min_cos": 0.9987676043243012,
+  "dropped": [],
+  "rows": [
+   {
+    "quantizer": "input0/dequantize",
+    "reference_effect": 0.048668,
+    "device_effect": 0.048947,
+    "ratio": 1.00573,
+    "cos": 0.998768,
+    "inert": false,
+    "applied": true
+   },
+   {
+    "quantizer": "node_max_pool2d/dequantize",
+    "reference_effect": 0.051107,
+    "device_effect": 0.050828,
+    "ratio": 0.994545,
+    "cos": 0.99892,
+    "inert": false,
+    "applied": true
+   },
+   {
+    "quantizer": "node_view/dequantize",
+    "reference_effect": 0.123791,
+    "device_effect": 0.1238,
+    "ratio": 1.000074,
+    "cos": 0.999829,
+    "inert": false,
+    "applied": true
+   },
+   {
+    "quantizer": "node_relu_2/dequantize",
+    "reference_effect": 0.057911,
+    "device_effect": 0.058396,
+    "ratio": 1.008374,
+    "cos": 0.999509,
+    "inert": false,
+    "applied": true
+   },
+   {
+    "quantizer": "node_relu_3/dequantize",
+    "reference_effect": 0.032044,
+    "device_effect": 0.032083,
+    "ratio": 1.001232,
+    "cos": 0.999556,
+    "inert": false,
+    "applied": true
+   }
+  ],
+  "passed": true
+ },
+ "planted": {
+  "reference_effect": 0.007618550833528872,
+  "device_effect": 0.0,
+  "ratio": 0.0,
+  "cos": 0.0,
+  "inert": false,
+  "failed_as_required": true,
+  "scale": 0.004122064951305631
+ },
+ "differential_at": {
+  "git_sha": "5a3fbbdd76d5e61403962f9d002194c099949fc9",
+  "git_dirty": false,
+  "timestamp_utc": "2026-12-24T13:55:31+00:00",
+  "thresholds": {
+   "ratio": 0.5
+  }
+ },
+ "gate": "bound, differential, a red proof, profile (schema 2)",
+ "red_proof": "planted"
+}
