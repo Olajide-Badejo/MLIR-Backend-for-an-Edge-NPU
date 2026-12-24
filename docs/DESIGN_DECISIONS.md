@@ -48,3 +48,4 @@ on `main`, 0011 to 0014 on `phase/p14-int8`) and stay readable at tag
 | 0041 | [The variance studies: the NPU's clock ramps, cells warm up by time, and the runs per cell](adr/0041-variance-study-and-runs-per-cell.md) | Accepted | 2026-12-24 |
 | 0042 | [Energy: no trustworthy NPU power source on Windows 11 Home, so energy is null](adr/0042-energy-measurement.md) | Accepted | 2026-12-24 |
 | 0043 | [Coverage floors: a Python floor by coverage.py, and the C++ gap](adr/0043-coverage-floors.md) | Accepted | 2026-12-24 |
+| 0044 | [Timing bands from cold and warm sessions, validated in fresh checks](adr/0044-band-robustness.md) | Accepted | 2026-12-24 |

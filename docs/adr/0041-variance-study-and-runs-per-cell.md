@@ -158,6 +158,11 @@ members' level switching was a few percent; between sessions it is not.
    (`npu_bench.bands.confirm`). A real slowdown moves every session; a
    level switch does not repeat on cue. Correctness stays exact, and is
    never re-run.
+   **Amended by ADR 0044:** the bands of six sessions on one evening were
+   still left by single check sessions on four different members, so a
+   band robustness study added eight sessions under recorded cold and
+   warm conditions, and the bands are now derived, with this rule
+   unchanged, from all 14.
 5. **Bimodality** is reported, not acted on. The survey at the settled clock
    (`scripts/shave_modes.py`) finds 250 bimodal layers in 34 members: 198
    DPU, 27 SHAVE (of the suite's 51 SHAVE layers) and 25 DMA, so P1's two
