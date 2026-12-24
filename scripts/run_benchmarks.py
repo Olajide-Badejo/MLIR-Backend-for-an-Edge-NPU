@@ -13,7 +13,7 @@ Nothing of v2's simulator is here; the numbers are the NPU's.
     python scripts/run_benchmarks.py latency --work DIR --out DIR
         [--runs N] [--warmup N] [--warmup-ms MS] [--profile-runs N] [--cooldown-s S]
         [--session LABEL] [--order-seed N] [--members a,b]
-        [--condition cold|warm --condition-detail TEXT]
+        [--condition cold|warm --condition-detail TEXT] [--prediction ID]
     python scripts/run_benchmarks.py throughput --work DIR --out DIR
         [--in-flight 1,2,4] [--window-s S] [--windows N] [--members a,b]
     python scripts/run_benchmarks.py compile --work DIR --out DIR
@@ -75,7 +75,7 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "python"))
 
-from npu_bench import environment, results, stats  # noqa: E402
+from npu_bench import environment, predictions, results, stats  # noqa: E402
 from npu_compile import pins  # noqa: E402
 from npu_compile.device import (  # noqa: E402
     NPU_RUN_SETUP_TIMEOUT_MS,
@@ -484,8 +484,21 @@ def latency_cell(
     }
 
 
+def prediction_pair(identifier: str | None) -> tuple[str | None, str | None]:
+    """The prediction a run answers and the commit that added it; refuses a
+    prediction that is not committed, so a measurement can never precede
+    the prediction it names (law 4, test_predictions.py)."""
+    if not identifier:
+        return None, None
+    landed = predictions.landing_sha(identifier)
+    if landed is None:
+        raise EnvironmentRefusal(f"the prediction {identifier} is not committed")
+    return identifier, landed
+
+
 def latency(args: argparse.Namespace) -> int:
     prepared = load_prepared(args.work, args.members)
+    prediction_id, prediction_sha = prediction_pair(args.prediction)
     require_ac(environment.snapshot(cpu_interval_s=0.2))
     core = openvino_core()
     npu = results.npu_environment(core)
@@ -507,6 +520,10 @@ def latency(args: argparse.Namespace) -> int:
                 cooldown_s=args.cooldown_s, session=args.session, position=position,
                 scratch=Path(temporary), condition=condition,
             )  # fmt: skip
+            cell["prediction_id"], cell["prediction_sha"] = (
+                prediction_id,
+                prediction_sha,
+            )
             results.write_result(cell, args.out)
             device = cell["metrics"]["device_us"]
             print(
@@ -823,6 +840,7 @@ def main(argv: list[str] | None = None) -> int:
         help="the laptop's condition before the session, recorded in every manifest",
     )
     p.add_argument("--condition-detail", help="what made the condition, recorded")
+    p.add_argument("--prediction", help="the committed prediction these cells answer")
     p = sub.add_parser("throughput", help="K requests in flight")
     common(p)
     p.add_argument("--in-flight", type=ints, default=[1, 2, 4])
