@@ -7425,6 +7425,11 @@ ADR 0044 has the detail.
 whose lower limit is below zero prints as `0 (slowdown only)`; the thermal
 readings in this entry are the laptop's ACPI zone, not an NPU die.
 
+**The gate, again.** At 9bcbb15: `check-npu` 113 of 113 in both builds;
+pytest 576 passed and 4 skipped, with the tools and the NPU; every lint and
+repository check clean; `verify` red on an edited band, the schema red on an
+unknown condition.
+
 Bands before (the second study) and after (both studies), per member, as
 low to high in us, and the half width in percent of the centre:
 
