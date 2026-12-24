@@ -207,6 +207,9 @@ def compare(ov: list[list[dict[str, Any]]], npu: dict[str, Any]) -> dict[str, An
         "layer_count_npu_run": len(npu_names),
         "names_and_order_agree": names_agree,
         "openvino_names_stable_across_samples": stable_ov,
+        # npu-run lines its runs up by layer name (D-0086).
+        "npu_run_aligned_by": npu["profile"].get("aligned_by", "position"),
+        "npu_run_runs_reordered": npu["profile"].get("runs_reordered"),
         "types_agree": all(r.get("type_agrees", False) for r in rows),
         "exec_types_agree": all(r.get("exec_type_agrees", False) for r in rows),
         "max_abs_real_time_median_diff_us": max(diffs) if diffs else None,

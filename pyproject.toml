@@ -29,6 +29,8 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
   "pytest==9.2.0",
+  # Python line coverage, whose floor CI enforces (ADR 0043).
+  "coverage==7.18.0",
   "black==26.12.0",
   "ruff==0.17.8",
   "mypy==2.5.0",
@@ -132,3 +134,14 @@ markers = [
   "npu: needs an Intel NPU visible to OpenVINO; skipped with the reason when there is none",
   "suite: needs the export stack of requirements-suite.txt and the fetched suite cache; skipped with the reason when either is missing",
 ]
+
+# Python line coverage (ADR 0043). The floor is set from a measurement of
+# what the Windows python CI job runs (no built tools, no NPU), and CI
+# fails below it.
+[tool.coverage.run]
+source = ["python", "scripts"]
+omit = ["scripts/testdata/*"]
+
+[tool.coverage.report]
+precision = 1
+fail_under = 39.0

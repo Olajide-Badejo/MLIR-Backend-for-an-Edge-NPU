@@ -4,7 +4,8 @@
 #
 # NPURuntime: npu-run's Level Zero runtime (ADR 0019) and the pieces of it
 # that need no device (the .npy reader and writer, the statistics, the
-# argument descriptors), which the unit tests link on their own.
+# argument descriptors, the lining up of layer profiles by name), which the
+# unit tests link on their own.
 #
 # Level Zero is not linked: ze_loader.dll is loaded at run time from System32
 # (ADR 0018), so this library builds and links on a machine with no NPU and
@@ -16,6 +17,7 @@
 add_mlir_library(NPURuntime
   Argument.cpp
   Npy.cpp
+  Profile.cpp
   Runtime.cpp
   Stats.cpp
   Watchdog.cpp

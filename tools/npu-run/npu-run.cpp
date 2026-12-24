@@ -21,6 +21,7 @@
 #include "NPU/GitVersion.h"
 #include "NPU/Runtime/Argument.h"
 #include "NPU/Runtime/Npy.h"
+#include "NPU/Runtime/Profile.h"
 #include "NPU/Runtime/Runtime.h"
 #include "NPU/Runtime/Stats.h"
 #include "NPU/Runtime/Watchdog.h"
@@ -43,6 +44,8 @@
 #include <cstring>
 #include <ctime>
 #include <map>
+#include <optional>
+#include <thread>
 
 using namespace npu::rt;
 namespace cl = llvm::cl;
@@ -77,8 +80,20 @@ cl::opt<std::string>
               cl::value_desc("DIR"), cl::cat(category));
 cl::opt<unsigned> warmup("warmup", cl::desc("Untimed runs first (default 1)"),
                          cl::init(1), cl::cat(category));
+cl::opt<unsigned>
+    warmupMs("warmup-ms",
+             cl::desc("Keep warming up, after --warmup runs, until this many "
+                      "milliseconds of back to back runs have passed "
+                      "(default 0). The NPU's clock rises under sustained "
+                      "load for a few hundred milliseconds (ADR 0041)"),
+             cl::init(0), cl::cat(category));
 cl::opt<unsigned> iterations("iterations", cl::desc("Timed runs (default 10)"),
                              cl::init(10), cl::cat(category));
+cl::opt<unsigned>
+    idleUs("idle-us",
+           cl::desc("Idle time before each timed run, counted from the "
+                    "return of the previous run (default 0: back to back)"),
+           cl::init(0), cl::cat(category));
 cl::opt<unsigned> timeoutMs("timeout-ms",
                             cl::desc("Timeout of each device wait (default "
                                      "10000)"),
@@ -445,7 +460,9 @@ int run(Report &report) {
   };
   report.root["config"] = json::Object{
       {"warmup", static_cast<int64_t>(warmup)},
+      {"warmup_ms", static_cast<int64_t>(warmupMs)},
       {"iterations", static_cast<int64_t>(iterations)},
+      {"idle_us", static_cast<int64_t>(idleUs)},
       {"timeout_ms", static_cast<int64_t>(timeoutMs)},
       {"profile", static_cast<bool>(profile)},
       {"hash_outputs", static_cast<bool>(hashOutputs)},
@@ -529,17 +546,44 @@ int run(Report &report) {
   report.root["inputs"] = std::move(inputRecords);
 
   // Runs.
-  for (unsigned i = 0; i < warmup; ++i) {
+  using Clock = std::chrono::steady_clock;
+  // At least --warmup runs, and back to back until --warmup-ms has passed.
+  const Clock::time_point warmupStart = Clock::now();
+  const auto warmupFor = std::chrono::milliseconds(warmupMs);
+  uint64_t warmupRuns = 0;
+  while (warmupRuns < warmup || Clock::now() - warmupStart < warmupFor) {
     auto t = g.execute();
     if (!t)
       return deviceFailure(report, t.takeError());
+    ++warmupRuns;
   }
-  std::vector<double> hostNs, deviceNs, overheadNs;
+  const double warmupElapsedMs =
+      std::chrono::duration<double, std::milli>(Clock::now() - warmupStart)
+          .count();
+  // The query attached at load has been there since the first warmup run;
+  // after a long warmup it reads back no layers at all (D-0087). The first
+  // timed run gets a fresh one, as every later run does.
+  if (gi.profilingQueryAttached && profile)
+    if (auto err = g.renewProfilingQuery())
+      return deviceFailure(report, std::move(err));
+  std::vector<double> hostNs, deviceNs, overheadNs, idleNs;
   bool deviceComplete = true;
   std::vector<std::vector<LayerProfile>> profiles;
   json::Array hashRuns;
+  // The idle time of each timed run: from the return of the previous run (or
+  // of the last warmup) to this run's submit. With --idle-us it is at least
+  // that long; the sleep may overshoot, so what happened is recorded.
+  Clock::time_point lastReturn = Clock::now();
   for (unsigned i = 0; i < iterations; ++i) {
+    if (idleUs > 0)
+      std::this_thread::sleep_until(lastReturn +
+                                    std::chrono::microseconds(idleUs));
+    idleNs.push_back(static_cast<double>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(Clock::now() -
+                                                             lastReturn)
+            .count()));
     auto t = g.execute();
+    lastReturn = Clock::now();
     if (!t)
       return deviceFailure(report, t.takeError());
     hostNs.push_back(t->hostNs);
@@ -604,17 +648,51 @@ int run(Report &report) {
     hostSamples.push_back(v);
   for (double v : deviceNs)
     deviceSamples.push_back(v);
+  json::Array idleSamples;
+  for (double v : idleNs)
+    idleSamples.push_back(v);
+  timing["warmup_runs"] = static_cast<int64_t>(warmupRuns);
+  timing["warmup_elapsed_ms"] = warmupElapsedMs;
+  timing["samples_idle_ns"] = std::move(idleSamples);
+  timing["idle_what"] =
+      "from the return of the previous run (or the last warmup) to this "
+      "run's submit, steady clock; it includes the per run profile and hash "
+      "work, which is outside the timed region";
   timing["samples_host_ns"] = std::move(hostSamples);
   timing["samples_device_ns"] = std::move(deviceSamples);
   report.root["timing"] = std::move(timing);
 
-  if (!profiles.empty()) {
+  // A run whose query reads back no layers gives no profile sample; which
+  // runs did is recorded (D-0087).
+  std::vector<size_t> kept;
+  json::Array runsWithoutLayers;
+  for (size_t r = 0; r < profiles.size(); ++r) {
+    if (profiles[r].empty())
+      runsWithoutLayers.push_back(static_cast<int64_t>(r));
+    else
+      kept.push_back(r);
+  }
+  if (!kept.empty()) {
     json::Array layers;
-    const auto &last = profiles.back();
-    bool consistent = true;
-    for (const auto &p : profiles)
-      if (p.size() != last.size())
-        consistent = false;
+    const auto &last = profiles[kept.back()];
+    // The driver's order changes between runs where branches run side by
+    // side, so every run's layers are lined up with the last run's by name
+    // (D-0086). Position would mix two layers' samples.
+    std::vector<std::vector<std::string>> names;
+    for (size_t r : kept) {
+      std::vector<std::string> run;
+      for (const auto &l : profiles[r])
+        run.push_back(l.name);
+      names.push_back(std::move(run));
+    }
+    // Taken out of the Expected at once: testing an Expected after its
+    // error was taken marks it unchecked again.
+    std::optional<LayerAlignment> aligned;
+    std::string alignmentError;
+    if (auto a = alignLayersByName(names, names.size() - 1))
+      aligned = std::move(*a);
+    else
+      alignmentError = llvm::toString(a.takeError());
     for (size_t l = 0; l < last.size(); ++l) {
       json::Object layer{
           {"name", last[l].name},
@@ -630,13 +708,14 @@ int run(Report &report) {
                {"sw_ns", static_cast<int64_t>(last[l].swNs)},
                {"dma_ns", static_cast<int64_t>(last[l].dmaNs)}}},
       };
-      if (consistent) {
+      if (aligned) {
         std::vector<double> dur, dpu, sw, dma;
-        for (const auto &p : profiles) {
-          dur.push_back(static_cast<double>(p[l].durationNs));
-          dpu.push_back(static_cast<double>(p[l].dpuNs));
-          sw.push_back(static_cast<double>(p[l].swNs));
-          dma.push_back(static_cast<double>(p[l].dmaNs));
+        for (size_t k = 0; k < kept.size(); ++k) {
+          const LayerProfile &run = profiles[kept[k]][aligned->index[k][l]];
+          dur.push_back(static_cast<double>(run.durationNs));
+          dpu.push_back(static_cast<double>(run.dpuNs));
+          sw.push_back(static_cast<double>(run.swNs));
+          dma.push_back(static_cast<double>(run.dmaNs));
         }
         layer["duration_ns"] = summaryJson(llvm::cantFail(summarize(dur)), 1.0);
         json::Array samples;
@@ -649,12 +728,31 @@ int run(Report &report) {
       }
       layers.push_back(std::move(layer));
     }
+    json::Object profileJson{
+        {"level", "layer"},
+        {"source", "pfnProfilingQueryGetData(ZE_GRAPH_PROFILING_LAYER_LEVEL)"},
+        {"iterations_profiled", static_cast<int64_t>(profiles.size())},
+        {"runs_without_layers", std::move(runsWithoutLayers)},
+        {"aligned_by", "name"},
+        {"layers_aligned", aligned.has_value()},
+        {"layers", std::move(layers)},
+    };
+    if (aligned)
+      profileJson["runs_reordered"] =
+          static_cast<int64_t>(aligned->runsReordered);
+    else
+      profileJson["alignment_error"] = alignmentError;
+    report.root["profile"] = std::move(profileJson);
+  } else if (!profiles.empty()) {
     report.root["profile"] = json::Object{
         {"level", "layer"},
         {"source", "pfnProfilingQueryGetData(ZE_GRAPH_PROFILING_LAYER_LEVEL)"},
         {"iterations_profiled", static_cast<int64_t>(profiles.size())},
-        {"layer_count_consistent", consistent},
-        {"layers", std::move(layers)},
+        {"runs_without_layers", std::move(runsWithoutLayers)},
+        {"aligned_by", "name"},
+        {"layers_aligned", false},
+        {"alignment_error", "no profiled run read back any layer"},
+        {"layers", json::Array()},
     };
   } else if (profile) {
     report.root["profile"] = nullptr;
@@ -718,7 +816,7 @@ int run(Report &report) {
   if (!quiet) {
     llvm::outs() << "npu-run: " << llvm::sys::path::filename(blobPath) << ", "
                  << gi.numArgs << " arguments, " << iterations
-                 << " timed runs after " << warmup << " warmup\n";
+                 << " timed runs after " << warmupRuns << " warmup\n";
     llvm::outs() << llvm::formatv(
         "  host latency  median {0:F1} us (p5 {1:F1}, p95 {2:F1})\n",
         host->median * 1e-3, host->p5 * 1e-3, host->p95 * 1e-3);

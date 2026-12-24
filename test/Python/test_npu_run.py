@@ -126,6 +126,63 @@ def test_runs_the_fixture_blob(npu_run: Path, tmp_path: Path) -> None:
 
 
 @pytest.mark.npu
+def test_idle_time_before_each_timed_run(npu_run: Path, tmp_path: Path) -> None:
+    # --idle-us puts at least that much idle time before every timed run,
+    # outside the timed region, and the report records what each run got.
+    report_path = tmp_path / "idle.json"
+    proc = subprocess.run(
+        [
+            str(npu_run), str(FIXTURE), "--zero-inputs", "--warmup", "1",
+            "--iterations", "4", "--idle-us", "20000", "--json", str(report_path),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )  # fmt: skip
+    assert proc.returncode == 0, proc.stderr
+    report: dict[str, Any] = json.loads(report_path.read_text("utf-8"))
+    assert report["config"]["idle_us"] == 20000
+    idle = report["timing"]["samples_idle_ns"]
+    assert len(idle) == 4 and all(v >= 20_000_000 for v in idle)
+    # Back to back, the idle time is host bookkeeping only.
+    back_to_back = tmp_path / "b2b.json"
+    proc = subprocess.run(
+        [
+            str(npu_run), str(FIXTURE), "--zero-inputs", "--iterations", "4",
+            "--json", str(back_to_back),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )  # fmt: skip
+    assert proc.returncode == 0, proc.stderr
+    report = json.loads(back_to_back.read_text("utf-8"))
+    assert report["config"]["idle_us"] == 0
+    assert all(v < 20_000_000 for v in report["timing"]["samples_idle_ns"])
+
+
+@pytest.mark.npu
+def test_warmup_by_time(npu_run: Path, tmp_path: Path) -> None:
+    # --warmup-ms keeps warming up past the --warmup count until that much
+    # time has passed, and the report says how many runs that took.
+    report_path = tmp_path / "warm.json"
+    proc = subprocess.run(
+        [
+            str(npu_run), str(FIXTURE), "--zero-inputs", "--warmup", "1",
+            "--warmup-ms", "200", "--iterations", "2", "--json", str(report_path),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=300,
+    )  # fmt: skip
+    assert proc.returncode == 0, proc.stderr
+    report: dict[str, Any] = json.loads(report_path.read_text("utf-8"))
+    assert report["config"]["warmup_ms"] == 200
+    assert report["timing"]["warmup_elapsed_ms"] >= 200
+    assert report["timing"]["warmup_runs"] > 1
+
+
+@pytest.mark.npu
 def test_oracle_agrees_bitwise_and_deterministically(tmp_path: Path) -> None:
     npu_run = find_tool("npu-run")
     report_path = tmp_path / "oracle.json"
@@ -196,5 +253,8 @@ def test_profile_crosscheck_agrees_on_layers(tmp_path: Path) -> None:
     assert code == 0, output
     model = json.loads(report_path.read_text("utf-8"))["models"]["conv"]
     assert model["names_and_order_agree"] is True
+    # Each layer's samples are its own, lined up by name (D-0086).
+    assert model["npu_run_aligned_by"] == "name"
+    assert isinstance(model["npu_run_runs_reordered"], int)
     assert model["types_agree"] is True
     assert model["exec_types_agree"] is True

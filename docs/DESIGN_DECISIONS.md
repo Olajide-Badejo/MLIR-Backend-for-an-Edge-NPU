@@ -35,7 +35,7 @@ on `main`, 0011 to 0014 on `phase/p14-int8`) and stay readable at tag
 | 0028 | [The importer writes generic MLIR text with hexadecimal weights, verified by `npu-opt`](adr/0028-textual-generic-ir-emission-verified-by-npu-opt.md) | Accepted | 2026-12-23 |
 | 0029 | [The reference interpreter runs the verified module, and its tolerance is Monte Carlo arithmetic](adr/0029-reference-interpreter-with-monte-carlo-tolerances.md) | Accepted | 2026-12-23 |
 | 0030 | [The model suite is a manifest that pins every weight and every export by hash](adr/0030-suite-manifest-and-provenance.md) | Accepted | 2026-12-23 |
-| 0031 | [The accuracy evaluation dataset: Imagenette, or an owner provided ImageNet validation subset](adr/0031-evaluation-dataset.md) | Proposed | 2026-12-23 |
+| 0031 | [The accuracy evaluation dataset: ImageNetV2, with Imagenette for calibration](adr/0031-evaluation-dataset.md) | Accepted | 2026-12-23 |
 | 0032 | [The `ovir` dialect: one op per OpenVINO operation emitted, each pinned to an opset version](adr/0032-ovir-dialect-and-opset-pin.md) | Accepted | 2026-12-23 |
 | 0033 | [The -O0 lowering computes in f16, with the precision decisions explicit in the IR](adr/0033-o0-lowering-and-precision-policy.md) | Accepted | 2026-12-23 |
 | 0034 | [npu-compile pins NPU_COMPILER_TYPE=PLUGIN and platform 5010](adr/0034-npu-compiler-type-plugin.md) | Accepted | 2026-12-23 |
@@ -43,3 +43,9 @@ on `main`, 0011 to 0014 on `phase/p14-int8`) and stay readable at tag
 | 0036 | [An f16 contraction forms its products exactly and sums them in f32](adr/0036-f16-contractions-accumulate-in-f32.md) | Accepted | 2026-12-23 |
 | 0037 | [The FP16 tolerance model: the NPU's arithmetic in the reference interpreter](adr/0037-fp16-tolerance-model.md) | Accepted | 2026-12-23 |
 | 0038 | [INT8 on the NPU as built: FakeQuantize with f16 limits, weights as Convert, Subtract and Multiply](adr/0038-int8-lowering-as-built.md) | Accepted | 2026-12-23 |
+| 0039 | [The result schema, manifest, content hash, predictions and regression baseline, ported from v2 at e1a94d3](adr/0039-result-schema-ported-from-v2.md) | Accepted | 2026-12-23 |
+| 0040 | [The benchmark harness, and throughput through OpenVINO's asynchronous API](adr/0040-benchmark-harness-and-throughput-route.md) | Accepted | 2026-12-23 |
+| 0041 | [The variance studies: the NPU's clock ramps, cells warm up by time, and the runs per cell](adr/0041-variance-study-and-runs-per-cell.md) | Accepted | 2026-12-24 |
+| 0042 | [Energy: no trustworthy NPU power source on Windows 11 Home, so energy is null](adr/0042-energy-measurement.md) | Accepted | 2026-12-24 |
+| 0043 | [Coverage floors: a Python floor by coverage.py, and the C++ gap](adr/0043-coverage-floors.md) | Accepted | 2026-12-24 |
+| 0044 | [Timing bands from cold and warm sessions, validated in fresh checks](adr/0044-band-robustness.md) | Accepted | 2026-12-24 |

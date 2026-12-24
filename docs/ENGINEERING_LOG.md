@@ -7283,3 +7283,193 @@ clang-format 19.1.5, reuse and the dash lint are clean; check-reachability passe
 with an injected flip or offset, the constants test with a smaller constant, the offline
 compile with platform 9999, `check-reachability.py --due P4` while exemptions remained, and the fuzz test
 at seed 61 before the serializer fixes.
+
+## 2026-12-24 Phase v3 P5: measurement, the variance studies, baselines
+
+**What P5 built.** The result schema, manifest, content hash, prediction
+tooling and regression baseline, ported from v2 at e1a94d3 (ADR 0039); the
+benchmark harness with latency, throughput through OpenVINO's asynchronous
+API and compile time cells (ADR 0040); two variance studies over all 38
+members and a clock ramp measurement (ADR 0041); the energy source
+inventory (ADR 0042); coverage floors (ADR 0043); the README's measured
+section with a traceability test. npu-run gained `--idle-us`,
+`--warmup-ms`, and layer profiles lined up by name.
+
+**The first study measured the NPU's clock, not its noise.** Six sessions
+of 20 warmup runs and 200 timed runs gave a median device session range of
+22.6 percent and a median within session IQR of 10.1 percent of the
+median, both above the prediction's brackets. The samples were not
+scattered: within a session the trained models' device time fell steadily
+(`resnet18` from about 810 to about 520 us), with a lag one
+autocorrelation near 1. Four seconds of back to back runs from idle showed
+the whole shape: device time halves over the first 300 to 700 ms and then
+holds. The harness now warms up for 2000 ms, and a second study, with its
+own prediction committed first, measured the settled device.
+
+**The settled device is quiet inside a session and less so between them.**
+With 20 runs and 2000 ms of warmup, every member was faster than in the
+first study, and the median within session device IQR fell to 2.3 percent
+(predicted 0.5 to 4). Between sessions it did not settle as far as
+predicted: the median device session range was 10.8 percent (predicted 1
+to 6) and the worst 51.6 percent, on `mb_qdq_matmul_per_channel_i8`. The
+small members switch between clock levels even when settled; the five
+trained models do not, with an IQR of 0.25 to 0.55 percent and a session
+range of 2.9 to 10.6 percent. Host latency's median session range was 24.2
+percent, inside its bracket. Five of the eight points were met; the
+prediction file was not edited. Cells run 200 timed runs, the most any
+member needed for host latency.
+
+**The first regression check on an unchanged tree raised two false
+alarms.** Both were timing only and both fell back inside their bands in a
+fresh session, so a timing-only violation is now measured again before it
+counts (ADR 0041). The rule was added after that check and is reported as
+such. The second full check passed 37 of 38: `mb_depthwise_c144_h56_s1_f32`
+was cleared by its confirmation session, and `conv_bn_relu_stack` stayed
+out, at 31.88 us against a band of 27.80 to 31.81 us and 35.57 us when
+confirmed. The laptop's ACPI thermal zone (the firmware's view, not an NPU
+die reading) read 38 to 43 degrees in the check and 39 in the confirming
+session, against 31 to 43, median 36, over the second study's sessions.
+The band was not widened after the fact; whether bands from one evening
+hold on another day is what the band robustness study below asks.
+
+**The profile mixed layers.** The first study's summary refused to pool
+`efficientnet_b0`'s layers because two sessions listed them in different
+orders. npu-run had summarised position `l` of every run as one layer, and
+the driver's order moves from run to run where branches run side by side,
+in 20 to 28 of 30 runs on the branched trained models (D-0086). Layers are
+now lined up by name. Fixing that exposed a second fault: the first timed
+run read a profiling query attached since the first warmup run, which
+after a two second warmup read back nothing (D-0087).
+
+**Bimodality follows the clock, not the SHAVE.** The brief expected the
+two modes to sit on SHAVE layers. Of 250 bimodal layers in 34 of 38
+members, 198 run on the DPU, 27 on the SHAVE (of 51 SHAVE layers) and 25
+are DMA. The share of runs in the slow mode is 1.00 cold or after only 20
+warmup runs, 0.27 once settled, and 0.93 to 1.00 again with an idle gap of
+1 ms or more between runs, where device time is 2.7 to 3.2 times the
+settled value. The mechanism behind the clock is not observable from user
+space and stays unverified.
+
+**No energy per inference.** Windows exposes the package RAPL counters
+through the Energy Meter performance counters, without elevation, but no
+NPU domain; the Power Meter reads zero and SRUM needs elevation. The
+package draws 1.68 W idle (with a 1.13 W range) and 17.30 W running
+`resnet18`, but that is the whole SoC, so energy per inference stays null
+with its reason (ADR 0042).
+
+**Python has a floor; C++ has a measurement and a recorded gap.** The
+Windows python job's run (no built tools, no NPU) covers 40.8 percent of
+7314 statements; the floor is 39.0 and CI enforces it. For C++,
+Microsoft's code coverage console, which ships with the Build Tools,
+covers a GoogleTest binary it launches directly: the four unit test
+binaries together cover 40.9 percent of the 1655 lines linked into them.
+It does not follow lit's process chain, so the lit suite, which drives
+`npu-opt`, reports nothing, and static instrumentation fails on the 128 MB
+`npu-opt.exe`. A number that leaves out the compiler is not a floor for
+the compiler, so no C++ floor is set (ADR 0043).
+
+**The gate.** At 98191ad: `check-npu` 113 of 113 in both builds; pytest
+570 passed and 4 skipped, with the tools and the NPU; ruff, black, mypy,
+clang-format, reuse and the dash lint clean; reachability (also `--due P4`),
+dialect and OVIR coverage, the baseline's verify and the README check pass.
+Each new gate was shown to go red: an edited band, an edited README number,
+a coverage floor above the measurement, an injected hash change and an
+injected slowdown on the NPU, and a prediction committed after its
+measurement.
+
+### P5, continued: the band robustness study
+
+**Why.** After the gate above, an independent full check on a warm laptop
+put `mb_depthwise_c144_h56_s1_f32` outside its device band once (121.35 us
+against 94.44 to 110.74), cleared only by its confirming session. Across
+three checks, four different members had left a band on the unchanged
+tree. Six sessions in 80 minutes at one thermal state undersample the
+conditions a check runs in. The band rule and the confirm rule stayed as
+they were, and no band was touched by hand; the question was whether more
+sessions, under the conditions that broke the bands, give bands that hold.
+
+**The prediction came first** (`p5-band-robustness`, 92cfae6), with its
+acceptance criterion: the re-derived bands pass only if two fresh
+validation checks, one cold and one warm, have zero confirmed failures.
+
+**The study.** `scripts/band_study.py` ran 8 sessions from 04:18 to 08:35
+UTC, alternating cold (30 minutes with no NPU work and no heavy CPU work
+from this project) and warm (directly after 10 minutes of clean rebuilds of
+`build-ci`, 32 or 33 rounds), with a 30 minute free window after each warm
+session for other work. The condition, the ACPI thermal zone and the power
+mode are in every manifest. The zone read 30 degrees at the start of every
+cold session and 62 at the start of every warm one. Against the second
+study's bands, 23 of 608 member, metric and session pairs fell outside:
+11 cold, 12 warm, 18 slower, 5 faster. The heat did not matter; the small
+members' switching between clock levels did, and the trained models were
+2 to 7 percent faster than in the night study and steadier.
+
+**The bands, re-derived** from all 14 sessions with the unchanged rule:
+the median device half width went from 13.6 to 23.3 percent of the centre
+(29 wider), the median host half width from 34.9 to 37.6 percent (23
+wider), and five host bands now have a lower limit below zero, printed as
+`0 (slowdown only)`.
+
+**Validation passed.** A cold check (09:07 UTC, after 30 minutes idle) and
+a warm one (09:22 UTC, after 10.1 minutes of rebuilds), in fresh sessions,
+both passed all 38 members with zero confirmed failures. Three single
+session excursions, `lenet` device time in the cold check and
+`mb_matmul_m197_k192_n576_f16` device time and host latency in the warm
+one, were cleared by their confirming sessions. The prediction's five
+points were met, the warm against cold point only on the letter (12
+against 11) and the validation excursions at the limit (3 of at most 3).
+ADR 0044 has the detail.
+
+**Small fixes alongside.** `regression_baseline.py --out` became
+`--baseline`, since `check` and `verify` read the file it names; a band
+whose lower limit is below zero prints as `0 (slowdown only)`; the thermal
+readings in this entry are the laptop's ACPI zone, not an NPU die.
+
+**The gate, again.** At 9bcbb15: `check-npu` 113 of 113 in both builds;
+pytest 576 passed and 4 skipped, with the tools and the NPU; every lint and
+repository check clean; `verify` red on an edited band, the schema red on an
+unknown condition.
+
+Bands before (the second study) and after (both studies), per member, as
+low to high in us, and the half width in percent of the centre:
+
+| Member | Device old | Device new | Dev half % old to new | Host old | Host new | Host half % old to new |
+|---|---|---|---|---|---|---|
+| conv_bn_relu_stack | 27.8 to 31.8 | 18.6 to 41.9 | 6.7 to 38.5 | 58.3 to 90.8 | 54.5 to 96.4 | 21.8 to 27.8 |
+| depthwise_separable | 15.6 to 34.5 | 12.4 to 35.6 | 37.8 to 48.2 | 55.0 to 82.2 | 52.4 to 83.1 | 19.8 to 22.6 |
+| dilated_stack | 17.4 to 46.3 | 17.5 to 46.3 | 45.3 to 45.2 | 60.1 to 97.3 | 53.0 to 109.7 | 23.6 to 34.9 |
+| efficientnet_b0 | 427.1 to 466.9 | 413.7 to 462.3 | 4.5 to 5.5 | 509.1 to 600.0 | 402.2 to 683.9 | 8.2 to 25.9 |
+| inception_block | 17.1 to 45.9 | 15.1 to 46.6 | 45.8 to 51.1 | 58.4 to 104.7 | 45.6 to 103.5 | 28.4 to 38.8 |
+| lenet | 29.8 to 36.5 | 29.0 to 36.7 | 10.1 to 11.7 | 37.2 to 105.0 | 26.2 to 121.8 | 47.7 to 64.6 |
+| lenet_batched | 44.1 to 62.3 | 38.2 to 65.7 | 17.1 to 26.5 | 80.6 to 102.9 | 0 (slowdown only) to 275.4 | 12.1 to 197.1 |
+| mb_conv_c24_h56_k1_f16 | 44.4 to 84.9 | 42.6 to 88.2 | 31.3 to 34.9 | 0 (slowdown only) to 232.2 | 0 (slowdown only) to 230.5 | 121.4 to 116.1 |
+| mb_conv_c24_h56_k1_f32 | 15.6 to 110.1 | 15.4 to 110.2 | 75.2 to 75.5 | 63.7 to 147.6 | 65.5 to 147.0 | 39.7 to 38.4 |
+| mb_conv_c256_h14_k3_f16 | 56.1 to 60.5 | 52.1 to 64.4 | 3.7 to 10.6 | 55.2 to 144.1 | 50.0 to 147.3 | 44.6 to 49.3 |
+| mb_conv_c256_h14_k3_f32 | 56.8 to 68.7 | 54.8 to 69.8 | 9.5 to 12.0 | 90.7 to 122.6 | 0 (slowdown only) to 237.2 | 15.0 to 127.1 |
+| mb_conv_c64_h56_k3_f16 | 46.9 to 58.9 | 46.9 to 58.9 | 11.4 to 11.4 | 82.6 to 102.6 | 80.9 to 105.5 | 10.8 to 13.2 |
+| mb_conv_c64_h56_k3_f32 | 56.4 to 80.0 | 52.2 to 86.1 | 17.3 to 24.5 | 36.2 to 194.1 | 35.7 to 194.2 | 68.6 to 68.9 |
+| mb_depthwise_c144_h56_s1_f16 | 65.5 to 96.1 | 60.1 to 97.9 | 18.9 to 23.9 | 91.2 to 154.0 | 0 (slowdown only) to 417.0 | 25.6 to 244.5 |
+| mb_depthwise_c144_h56_s1_f32 | 94.4 to 110.7 | 52.6 to 150.8 | 7.9 to 48.2 | 25.6 to 268.7 | 4.4 to 285.0 | 82.6 to 97.0 |
+| mb_depthwise_c144_h56_s2_f16 | 53.3 to 61.5 | 44.3 to 70.2 | 7.2 to 22.6 | 48.2 to 146.9 | 0 (slowdown only) to 237.7 | 50.6 to 143.3 |
+| mb_depthwise_c144_h56_s2_f32 | 66.5 to 84.5 | 67.1 to 82.8 | 11.9 to 10.5 | 98.9 to 155.9 | 77.8 to 158.7 | 22.4 to 34.2 |
+| mb_elementwise_add_c64_h56_f16 | 27.8 to 41.2 | 28.2 to 40.0 | 19.5 to 17.3 | 51.5 to 98.5 | 51.8 to 98.4 | 31.3 to 31.0 |
+| mb_elementwise_add_c64_h56_f32 | 39.1 to 59.6 | 31.2 to 69.1 | 20.8 to 37.7 | 75.5 to 102.7 | 67.4 to 110.6 | 15.3 to 24.3 |
+| mb_elementwise_mul_c112_h14_channel_f16 | 4.8 to 60.8 | 6.1 to 60.3 | 85.3 to 81.7 | 26.1 to 116.1 | 35.4 to 113.0 | 63.3 to 52.3 |
+| mb_elementwise_mul_c112_h14_channel_f32 | 28.1 to 36.4 | 28.0 to 35.0 | 12.8 to 11.1 | 22.1 to 124.4 | 16.6 to 126.3 | 69.9 to 76.8 |
+| mb_matmul_m197_k192_n576_f16 | 27.6 to 35.7 | 26.3 to 37.2 | 12.8 to 17.2 | 53.8 to 96.9 | 53.8 to 92.9 | 28.6 to 26.6 |
+| mb_matmul_m197_k192_n576_f32 | 11.2 to 67.8 | 13.5 to 67.1 | 71.5 to 66.5 | 41.0 to 112.6 | 45.1 to 111.2 | 46.6 to 42.4 |
+| mb_matmul_m197_k768_n192_f16 | 30.6 to 36.2 | 24.1 to 43.0 | 8.3 to 28.1 | 63.5 to 89.3 | 57.0 to 101.1 | 16.9 to 28.0 |
+| mb_matmul_m197_k768_n192_f32 | 31.0 to 41.8 | 30.9 to 41.9 | 14.8 to 15.1 | 54.7 to 100.4 | 55.3 to 100.2 | 29.5 to 28.9 |
+| mb_pooling_avg_c64_h56_k2s2_f16 | 36.6 to 41.9 | 31.2 to 47.3 | 6.8 to 20.6 | 52.6 to 110.8 | 57.0 to 109.3 | 35.6 to 31.5 |
+| mb_pooling_avg_c64_h56_k2s2_f32 | 50.6 to 67.4 | 50.0 to 69.2 | 14.2 to 16.1 | 52.9 to 146.2 | 52.9 to 146.2 | 46.9 to 46.9 |
+| mb_pooling_max_c64_h112_k3s2_f16 | 55.3 to 68.0 | 52.0 to 69.0 | 10.3 to 14.1 | 51.0 to 152.1 | 48.5 to 152.9 | 49.8 to 51.8 |
+| mb_pooling_max_c64_h112_k3s2_f32 | 98.9 to 117.8 | 89.1 to 124.1 | 8.7 to 16.4 | 90.0 to 320.9 | 85.0 to 320.5 | 56.2 to 58.1 |
+| mb_qdq_conv_per_channel_i8 | 24.0 to 46.9 | 17.5 to 49.0 | 32.4 to 47.4 | 55.4 to 113.0 | 56.8 to 108.9 | 34.2 to 31.5 |
+| mb_qdq_conv_per_tensor_i8 | 13.5 to 54.7 | 11.6 to 55.4 | 60.5 to 65.3 | 47.8 to 105.7 | 47.8 to 105.7 | 37.7 to 37.7 |
+| mb_qdq_matmul_per_channel_i8 | 0.5 to 75.5 | 3.8 to 74.8 | 98.8 to 90.4 | 47.2 to 112.9 | 60.1 to 114.2 | 41.0 to 31.1 |
+| mb_qdq_matmul_per_tensor_i8 | 25.0 to 69.0 | 12.9 to 73.1 | 46.9 to 70.1 | 27.2 to 138.9 | 22.7 to 140.4 | 67.3 to 72.2 |
+| mobilenet_v2 | 169.6 to 202.8 | 164.9 to 193.9 | 8.9 to 8.1 | 163.7 to 366.2 | 172.1 to 340.8 | 38.2 to 32.9 |
+| mobilenet_v3_small | 162.0 to 194.0 | 155.8 to 187.1 | 9.0 to 9.1 | 159.5 to 381.1 | 163.5 to 359.6 | 41.0 to 37.5 |
+| resnet18 | 383.5 to 497.7 | 354.3 to 471.0 | 13.0 to 14.1 | 388.4 to 707.5 | 375.5 to 663.3 | 29.1 to 27.7 |
+| resnet_block | 22.4 to 28.7 | 15.5 to 34.6 | 12.2 to 38.2 | 60.9 to 80.9 | 59.6 to 82.2 | 14.1 to 15.9 |
+| vit_tiny_patch16_224 | 838.6 to 1132.3 | 760.8 to 1158.2 | 14.9 to 20.7 | 864.6 to 1272.3 | 858.5 to 1274.4 | 19.1 to 19.5 |

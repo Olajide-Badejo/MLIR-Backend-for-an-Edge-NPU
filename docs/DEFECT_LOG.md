@@ -60,9 +60,10 @@ legal spill, because its view rule was wider than its reason. Tiling is in the
 suite now and the trade it makes is a table rather than an argument.
 
 **D-0080 is upstream and open.** The Intel NPU compiler (OpenVINO 2026.5.1,
-PLUGIN and DRIVER) drops a standalone per tensor FakeQuantize, and passes
-values outside the range unclamped through one that feeds an identity int8
-convolution. No suite member is affected; the entry has the reproducer.
+PLUGIN and DRIVER) drops a standalone per tensor FakeQuantize whose input and
+output ranges match, and PLUGIN also drops one that feeds an int8
+convolution. It is openvinotoolkit/openvino issue #40750, which predates the
+finding. No suite member is affected; the entry has the reproducer.
 
 ## Resolved
 
@@ -4581,9 +4582,31 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
 - **What was wrong:** not this project's code; recorded as the stop and
   report rule asks, because it is the Intel compiler's treatment of IR this
   project emits. The IR is what the specification describes, and the CPU
-  plugin reads it so. A search of the OpenVINO issue tracker and the Intel
-  community forum found no matching report; nothing has been filed
-  upstream, which is the owner's call.
+  plugin reads it so. The P4 search of the OpenVINO issue tracker and the
+  Intel community forum missed the matching report below.
+- **Upstream:** openvinotoolkit/openvino issue #40750, "[NPU] FakeQuantize
+  with matching in/out ranges silently drops saturation and preceding
+  Clamp/ReLU", opened 2026-12-08 on NPU 3720 with OpenVINO 2026.4.1, before
+  this finding. An Intel support engineer reproduced it on NPU 3, 4 and 5
+  and escalated it to the development team. The owner's account added this
+  project's data on 2026-12-23:
+  https://github.com/openvinotoolkit/openvino/issues/40750#issuecomment-8010752396
+- **Measured again (2026-12-23):** on the NPU 5010 (OpenVINO 2026.5.1,
+  driver 32.0.100.4841), with a reproducer written against the OpenVINO API
+  alone, no code of this project:
+  1. A FakeQuantize whose input range equals its output range, at 256
+     levels, is removed entirely on the NPU, with no clamping and no
+     rounding: the output equals the input. This holds with
+     `NPU_COMPILER_TYPE=DRIVER` (`NPU_COMPILER_VERSION` 524290) and with
+     `PLUGIN` (524293). The CPU plugin applies it.
+  2. A FakeQuantize whose ranges differ (input -2 to 2, output -1 to 1) is
+     applied correctly by both compilers.
+  3. When the FakeQuantize feeds a 1x1 convolution with int8 weights (an i8
+     Constant, Convert, Multiply), DRIVER applies it exactly and PLUGIN
+     still drops it, deterministically over 3 compiles of each. The offline
+     path of this project pins PLUGIN (ADR 0034), so this matters for P7.
+  4. Relu then FakeQuantize with range 0 to 1, the case of #40750, also
+     reproduces: the NPU returns negative values.
 - **Effect:** none on the suite. The four QDQ members quantize a
   convolution's or a matmul's input with int8 weights, and on the NPU their
   out of range inputs are clamped (checked with inputs to plus and minus
@@ -4674,3 +4697,56 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
 - **Resolved:** 2026-12-23. When constants were written and the weights are
   empty, the serializer writes one zero byte, which no Const covers;
   `test/Target/OpenVINOIR/empty-weights.mlir` checks the layer and the byte.
+
+### D-0086 npu-run built each layer's profile samples by position, and the driver's order moves
+
+- **Found:** 2026-12-23, P5, when the variance study's summary refused to
+  pool the profiled layers of `efficientnet_b0` across sessions: the
+  sessions listed `node_mul_8` and `node_mul_13` in opposite orders.
+- **Reproduce:** at ea61679, `npu-run <member>.profile.blob --profile
+  --warmup 20 --iterations 30` on `efficientnet_b0`, three processes. The
+  layer listed at position 12 is `node_mul_14` in two of them and
+  `node_Conv_780` in the third, and its 30 samples hold both layers'
+  durations: median 27.6 us with a maximum of 778 us in one process,
+  median 764.7 us with a minimum of 27.0 us in another. Four of the five
+  trained models showed the same in the study; `lenet` and the
+  microbenchmarks did not.
+- **What was wrong:** npu-run summarised position `l` of every run's
+  profile as one layer. The driver lists a run's layers in an order of its
+  own that changes from run to run where branches can run side by side (a
+  squeeze and excitation block, an attention block): with layers lined up
+  by name, 20 to 28 of 30 runs of `mobilenet_v3_small`, `efficientnet_b0`
+  and `vit_tiny_patch16_224` list them in another order than the last run,
+  and 0 of 30 of `lenet`. The P1 cross-check used models whose order did
+  not move, which is why it did not show there. Whole model device time
+  is not affected.
+- **Resolved:** 2026-12-24. `alignLayersByName` lines every run up with the
+  last run's names and refuses a repeated or missing name (gtest
+  `Profile.*`); npu-run reports `aligned_by`, `runs_reordered`, or the
+  alignment error and no samples. The variance study's per layer modes,
+  recorded by position, are null with this reason, and
+  `scripts/shave_modes.py` measures them again by name. With alignment,
+  `node_mul_14` is 754 to 779 us in all 30 runs.
+
+### D-0087 npu-run's first profiled run read a query attached since the first warmup run
+
+- **Found:** 2026-12-24, P5, when the second variance study's first session
+  stopped at `mobilenet_v3_small`: with `--warmup-ms 2000` the first
+  profiled run read back no layers.
+- **Reproduce:** at 4b93f57, `npu-run mobilenet_v3_small.profile.blob
+  --profile --warmup 20 --warmup-ms 2000 --iterations 30` reports
+  `run 0 lists 0 layers, the reference 90`. The same build then aborted
+  instead of reporting it, because the code tested the `Expected` holding
+  the alignment again after taking its error, which marks it unchecked.
+- **What was wrong:** the query attached when the graph loads is renewed
+  after every timed run (D-0076) but not after the warmup, so the first
+  timed run read a query that had been attached since the first warmup
+  run. By D-0076's rule that reports the first warmup's execution; after
+  thousands of warmup runs it reported nothing. With the query renewed
+  after the warmup, a run occasionally still reads back no layers after a
+  long warmup (run 4 of 30 for `efficientnet_b0`, runs 1 and 6 for
+  `vit_tiny_patch16_224`); why is not known.
+- **Resolved:** 2026-12-24. The query is renewed after the warmup; a run
+  that reads back no layers gives no profile sample and is listed in
+  `profile.runs_without_layers`; the alignment is taken out of its
+  `Expected` at once.

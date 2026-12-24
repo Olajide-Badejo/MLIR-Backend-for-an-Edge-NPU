@@ -60,6 +60,21 @@ if(MSVC)
   add_compile_options(/permissive- /Zc:__cplusplus /utf-8)
 endif()
 
+# C++ line coverage under MSVC (ADR 0043). Microsoft.CodeCoverage.Console,
+# which ships with Visual Studio 2022 (Build Tools included), instruments a
+# binary at run time from its debug information, so a coverage build only
+# adds that: /Z7 puts the debug information in each object (no PDB server,
+# safe under Ninja's parallel compiles) and /DEBUG /PROFILE writes a PDB the
+# instrumenter can use. Code generation is unchanged.
+option(NPU_ENABLE_COVERAGE "Build with the debug information MSVC code coverage needs." OFF)
+if(NPU_ENABLE_COVERAGE)
+  if(NOT MSVC)
+    message(FATAL_ERROR "NPU_ENABLE_COVERAGE supports MSVC only (ADR 0043).")
+  endif()
+  add_compile_options(/Z7)
+  add_link_options(/DEBUG:FULL /PROFILE)
+endif()
+
 # lit runs with this interpreter, and the MLIR Python bindings test imports the
 # bindings into it, so it must be the minor version the bindings were built
 # for. The LLVM build used Python 3.12 (docs/BUILD.md). An out of tree project
