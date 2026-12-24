@@ -8,8 +8,9 @@
 
 Reads the Cobertura file that Microsoft's code coverage console writes
 (``Microsoft.CodeCoverage.Console collect --output-format cobertura``) around
-a run of the lit and GoogleTest suites of a build configured with
-``-DNPU_ENABLE_COVERAGE=ON``. A source file linked into several binaries
+a run of a build configured with ``-DNPU_ENABLE_COVERAGE=ON``, or the merge of
+several such files. Run directly, each GoogleTest binary yields one; lit's
+chain of processes does not (ADR 0043). A source file linked into several binaries
 appears once per binary; a line counts as covered when any binary ran it.
 Only this project's own sources count: ``include/NPU``, ``lib`` and
 ``tools`` below the repository root (``--root``), not LLVM, MLIR, the
@@ -29,7 +30,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-#: The floor, in percent of lines, set from the measurement in ADR 0043.
+#: The floor, in percent of lines. None is set yet: the console does not
+#: follow lit to npu-opt, so no measurement covers the compiler (ADR 0043).
 FLOOR_PERCENT = 0.0
 
 REPO = Path(__file__).resolve().parents[1]
