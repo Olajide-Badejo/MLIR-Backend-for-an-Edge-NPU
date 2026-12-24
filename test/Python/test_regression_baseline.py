@@ -129,6 +129,14 @@ def test_a_band_violation_fails_in_either_direction() -> None:
         assert "device_us" in findings[0].what
 
 
+def test_a_lower_limit_below_zero_prints_as_slowdown_only() -> None:
+    band = bands.derive_band([10.0, 30.0, 12.0, 11.0], "host_us")
+    assert band["low"] < 0
+    assert bands.describe(band) == f"[0 (slowdown only), {band['high']:.2f}]"
+    assert bands.describe({"low": 1.0, "high": 2.0}) == "[1.00, 2.00]"
+    assert bands.in_band(band, 0.0)
+
+
 def test_a_changed_output_hash_fails() -> None:
     entry = an_entry()
     observed = observed_like(entry)
@@ -228,7 +236,7 @@ def test_verify_goes_red_on_an_edited_baseline(tmp_path: Path) -> None:
     edited = tmp_path / "baseline.json"
     edited.write_text(json.dumps(document), encoding="utf-8")
     completed = subprocess.run(
-        [sys.executable, str(SCRIPT), "verify", "--out", str(edited)],
+        [sys.executable, str(SCRIPT), "verify", "--baseline", str(edited)],
         capture_output=True,
         text=True,
         timeout=600,

@@ -6,17 +6,21 @@
 ``scripts/regression_baseline.py`` at e1a94d3, ADR 0039).
 
     python scripts/regression_baseline.py record
-        [--variance experiments/p5/variance-steady]
-        [--out experiments/baseline/baseline.json]
+        [--variance DIR ...] [--baseline experiments/baseline/baseline.json]
     python scripts/regression_baseline.py check --work DIR [--members a,b]
-        [--inject hash|slow]
-    python scripts/regression_baseline.py verify
+        [--inject hash|slow] [--condition cold|warm --condition-detail TEXT]
+        [--baseline FILE]
+    python scripts/regression_baseline.py verify [--baseline FILE]
 
-``record`` derives the baseline from the committed second variance study,
-the one at the settled clock (ADR 0041): per
-member, the compiler input and the blob by sha256, the seeded inputs, the
-output hashes (identical in every session, or it refuses), and a band per
-timing metric (``npu_bench.bands``). It needs no device.
+``--baseline`` names the baseline file: the one ``record`` writes and the
+one ``check`` and ``verify`` read.
+
+``record`` derives the baseline from the committed variance studies at the
+settled clock (ADR 0041), ``VARIANCE`` unless ``--variance`` names others,
+their sessions pooled per member: the compiler input and the blob by
+sha256, the seeded inputs, the output hashes (identical in every session
+of every study, or it refuses), and a band per timing metric
+(``npu_bench.bands``) from all the session medians. It needs no device.
 
 ``check`` (local, on the NPU) compiles every member from the current tree
 (``run_benchmarks.py prepare``), runs one latency session with the study's
@@ -25,7 +29,9 @@ blob for correctness, banded for timing. A member outside a band on timing
 alone is measured again in a second session, and the timing regression
 stands only if the same metric is outside its band again
 (``npu_bench.bands.confirm``, ADR 0041). ``--inject`` proves the check can fail: a
-flipped output hash, or the device and host medians doubled.
+flipped output hash, or the device and host medians doubled. ``--condition``
+records the laptop's condition in every manifest of the check
+(``scripts/band_study.py condition`` supplies it).
 
 ``verify`` (CI, no device) re-derives the baseline from the committed
 variance files and requires it to equal the committed baseline, so the
@@ -51,7 +57,8 @@ sys.path.insert(0, str(REPO / "python"))
 from npu_bench import bands, results  # noqa: E402
 
 SCHEMA = "npu-regression-baseline/1"
-VARIANCE = REPO / "experiments" / "p5" / "variance-steady"
+#: The variance studies the baseline is derived from, pooled per member.
+VARIANCE: tuple[Path, ...] = (REPO / "experiments" / "p5" / "variance-steady",)
 BASELINE = REPO / "experiments" / "baseline" / "baseline.json"
 
 EXIT_OK, EXIT_REGRESSION, EXIT_ENVIRONMENT, EXIT_TIMEOUT, EXIT_REBASELINE = (
@@ -67,14 +74,23 @@ def toolchain(manifest: dict[str, Any]) -> dict[str, Any]:
     return {f: manifest[f] for f in bands.TOOLCHAIN_FIELDS}
 
 
-def derive(variance_dir: Path) -> dict[str, Any]:
-    """The baseline document, from the committed variance results."""
+def derive(variance_dirs: tuple[Path, ...]) -> dict[str, Any]:
+    """The baseline document, from the committed variance results of one or
+    more studies, their sessions pooled per member."""
+    pooled: dict[str, list[dict[str, Any]]] = {}
+    for variance_dir in variance_dirs:
+        paths = sorted(variance_dir.glob("*-variance.json"))
+        if not paths:
+            raise SystemExit(f"no variance results under {variance_dir}")
+        for path in paths:
+            document = results.load_result(path)
+            pooled.setdefault(document["cell"]["member"], []).append(document)
     members: dict[str, Any] = {}
-    measured_at = set()
-    for path in sorted(variance_dir.glob("*-variance.json")):
-        document = results.load_result(path)
-        name = document["cell"]["member"]
-        sessions = document["metrics"]["sessions"]
+    measured_at: set[str] = set()
+    for name, documents in sorted(pooled.items()):
+        if len(documents) != len(variance_dirs):
+            raise SystemExit(f"{name}: not in every variance study")
+        sessions = [s for d in documents for s in d["metrics"]["sessions"]]
         outputs = {json.dumps(s["output_sha256"]) for s in sessions}
         if len(outputs) != 1:
             raise SystemExit(
@@ -85,18 +101,23 @@ def derive(variance_dir: Path) -> dict[str, Any]:
         }
         if len(protocols) != 1:
             raise SystemExit(f"{name}: the sessions ran different protocols")
+        if len({d["manifest"]["blob"]["sha256"] for d in documents}) != 1:
+            raise SystemExit(f"{name}: the studies ran different blobs")
+        if len({json.dumps(toolchain(d["manifest"])) for d in documents}) != 1:
+            raise SystemExit(f"{name}: the studies ran different toolchains")
         warmup, warmup_ms, runs = protocols.pop()
-        blob = document["manifest"]["blob"]
-        measured_at.add(document["manifest"]["git_sha"])
+        first = documents[0]
+        blob = first["manifest"]["blob"]
+        measured_at.update(d["manifest"]["git_sha"] for d in documents)
         members[name] = {
-            "cell": document["cell"]["name"].replace("-variance", "-latency"),
+            "cell": first["cell"]["name"].replace("-variance", "-latency"),
             "model_sha256": blob["model_sha256"],
             "xml_sha256": blob["xml_sha256"],
             "bin_sha256": blob["bin_sha256"],
             "blob_sha256": blob["sha256"],
             "inputs": {k: v["sha256"] for k, v in blob["inputs"].items()},
             "output_sha256": sessions[0]["output_sha256"],
-            "toolchain": toolchain(document["manifest"]),
+            "toolchain": toolchain(first["manifest"]),
             "runs": runs,
             "warmup": warmup,
             "warmup_ms": warmup_ms,
@@ -108,13 +129,13 @@ def derive(variance_dir: Path) -> dict[str, Any]:
             },
         }
     if not members:
-        raise SystemExit(f"no variance results under {variance_dir}")
+        raise SystemExit("no variance results")
     return {
         "schema": SCHEMA,
-        "derived_from": (
-            f"{variance_dir.resolve().relative_to(REPO).as_posix()} "
-            "(scripts/regression_baseline.py record)"
-        ),
+        "derived_from": [
+            d.resolve().relative_to(REPO).as_posix() for d in variance_dirs
+        ],
+        "derived_by": "scripts/regression_baseline.py record",
         "measured_at_git_sha": sorted(measured_at),
         "band_rule": bands.BAND_RULE,
         "correctness_rule": (
@@ -127,24 +148,27 @@ def derive(variance_dir: Path) -> dict[str, Any]:
 
 def record(args: argparse.Namespace) -> int:
     document = derive(args.variance)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(results.dumps(document) + "\n", encoding="utf-8", newline="\n")
-    print(f"recorded {len(document['members'])} members into {args.out}")
+    args.baseline.parent.mkdir(parents=True, exist_ok=True)
+    args.baseline.write_text(
+        results.dumps(document) + "\n", encoding="utf-8", newline="\n"
+    )
+    print(f"recorded {len(document['members'])} members into {args.baseline}")
     return EXIT_OK
 
 
 def verify(args: argparse.Namespace) -> int:
-    committed = json.loads(args.out.read_text(encoding="utf-8"))
+    committed = json.loads(args.baseline.read_text(encoding="utf-8"))
     derived = json.loads(results.dumps(derive(args.variance)))
     if committed != derived:
         print(
-            f"{args.out} differs from what the committed variance results give; "
-            "re-run `scripts/regression_baseline.py record`",
+            f"{args.baseline} differs from what the committed variance results "
+            "give; re-run `scripts/regression_baseline.py record`",
             file=sys.stderr,
         )
         return EXIT_REGRESSION
     print(
-        f"{args.out}: {len(committed['members'])} members, derived from the variance study"
+        f"{args.baseline}: {len(committed['members'])} members, derived from "
+        f"{', '.join(committed['derived_from'])}"
     )
     return EXIT_OK
 
@@ -187,6 +211,11 @@ def latency_session(
         "--runs", str(first["runs"]), "--warmup", str(first["warmup"]),
         "--warmup-ms", str(first["warmup_ms"]),
     ]  # fmt: skip
+    if args.condition:
+        step += [
+            "--condition", args.condition,
+            "--condition-detail", args.condition_detail or "",
+        ]  # fmt: skip
     return subprocess.run(step, check=False).returncode
 
 
@@ -204,7 +233,7 @@ def compare_session(
 
 
 def check(args: argparse.Namespace) -> int:
-    baseline = json.loads(args.out.read_text(encoding="utf-8"))
+    baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
     names = args.members or list(baseline["members"])
     first = baseline["members"][names[0]]
     prepare = [
@@ -235,6 +264,8 @@ def check(args: argparse.Namespace) -> int:
     (args.work / "check.json").write_text(
         json.dumps(
             {
+                "baseline": str(args.baseline),
+                "condition": args.condition,
                 "confirmed": doubtful,
                 "findings": [f.as_json() for f in findings],
             },
@@ -258,13 +289,22 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="mode", required=True)
     for mode in ("record", "verify", "check"):
         p = sub.add_parser(mode)
-        p.add_argument("--variance", type=Path, default=VARIANCE)
-        p.add_argument("--out", type=Path, default=BASELINE)
+        p.add_argument(
+            "--variance", type=Path, action="append",
+            help="a variance study directory; repeat to pool studies",
+        )  # fmt: skip
+        p.add_argument(
+            "--baseline", type=Path, default=BASELINE,
+            help="the baseline file record writes and check and verify read",
+        )  # fmt: skip
         if mode == "check":
             p.add_argument("--work", type=Path, required=True)
             p.add_argument("--members", type=csv)
             p.add_argument("--inject", choices=("hash", "slow"))
+            p.add_argument("--condition", choices=results.CONDITIONS)
+            p.add_argument("--condition-detail")
     args = parser.parse_args(argv)
+    args.variance = tuple(args.variance or VARIANCE)
     return int({"record": record, "verify": verify, "check": check}[args.mode](args))
 
 

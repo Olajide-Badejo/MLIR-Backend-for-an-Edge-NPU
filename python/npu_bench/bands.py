@@ -100,6 +100,15 @@ def in_band(band: dict[str, Any], value: float) -> bool:
     return bool(band["low"] <= value <= band["high"])
 
 
+def describe(band: dict[str, Any]) -> str:
+    """A band as printed. A lower limit below zero, which a member whose
+    session medians spread widely can get, shows as 0, slowdown only: no
+    median can fall below it. The arithmetic keeps the negative limit."""
+    if band["low"] < 0:
+        return f"[0 (slowdown only), {band['high']:.2f}]"
+    return f"[{band['low']:.2f}, {band['high']:.2f}]"
+
+
 @dataclass(frozen=True)
 class Finding:
     """One comparison of a check against the baseline."""
@@ -190,7 +199,7 @@ def compare(
                     member,
                     "regression",
                     f"{metric} median {value:.2f} is outside its band "
-                    f"[{band['low']:.2f}, {band['high']:.2f}]",
+                    f"{describe(band)}",
                     metric,
                 )
             )
