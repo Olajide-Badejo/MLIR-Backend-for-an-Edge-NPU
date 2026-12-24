@@ -8,13 +8,17 @@ Ported in shape from v2's ``test/Python/test_traceability.py`` at e1a94d3
 row of its table names a suite member, and every number in the row must be
 a faithful rounding (at the precision printed) of a field of that member's
 committed result files; every number in the section's prose must be a
-faithful rounding of a field of some committed result. Outside the section,
-no number with a unit of measurement may appear at all, so a figure typed
+faithful rounding of a field of some committed result. The cost model's
+section (its own markers) traces each row to its summary in
+``experiments/p6/validation_error.json``, a report CI recomputes from
+committed results (``test_cost_model.py``). Outside the two sections, no
+number with a unit of measurement may appear at all, so a figure typed
 into the introduction cannot dodge the check. Each rule is shown failing.
 """
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Any, Final
@@ -26,8 +30,14 @@ REPO: Final[Path] = Path(__file__).resolve().parents[2]
 README: Final[Path] = REPO / "README.md"
 BEGIN: Final[str] = "<!-- measured:begin -->"
 END: Final[str] = "<!-- measured:end -->"
+COST_BEGIN: Final[str] = "<!-- cost-model:begin -->"
+COST_END: Final[str] = "<!-- cost-model:end -->"
+VALIDATION: Final[Path] = REPO / "experiments" / "p6" / "validation_error.json"
 
 _NUMBER = re.compile(r"(?<![\w.])(\d+(?:\.\d+)?)(?![\w.])")
+
+#: A number with its sign: the cost model section prints signed biases.
+_SIGNED = re.compile(r"(?<![\w.])(-?\d+(?:\.\d+)?)(?![\w.])")
 
 #: A number followed by a unit: what a measurement looks like in prose.
 _MEASUREMENT = re.compile(
@@ -72,10 +82,10 @@ def is_a_faithful_rounding(printed: str, recorded: set[float]) -> bool:
     return any(round(candidate, digits) == value for candidate in recorded)
 
 
-def section(text: str) -> str:
-    if BEGIN not in text or END not in text:
+def section(text: str, begin: str = BEGIN, end: str = END) -> str:
+    if begin not in text or end not in text:
         return ""
-    return text.split(BEGIN, 1)[1].split(END, 1)[0]
+    return text.split(begin, 1)[1].split(end, 1)[0]
 
 
 def table_rows(block: str) -> list[list[str]]:
@@ -114,8 +124,52 @@ def untraced(text: str, by_member: dict[str, set[float]]) -> list[str]:
         ):
             problems.append(f"{number} in the measured section's prose")
     outside = text.replace(block, "") if block else text
+    cost = section(outside, COST_BEGIN, COST_END)
+    outside = outside.replace(cost, "") if cost else outside
     for match in _MEASUREMENT.finditer(re.sub(r"`[^`]*`", "", outside)):
         problems.append(f"{match.group(0)!r} outside the measured section")
+    return problems
+
+
+def cost_untraced(text: str, report: dict[str, Any]) -> list[str]:
+    """Every number of the cost model section that is not a rounding of its
+    summary in the validation report (which CI recomputes from committed
+    results, ``test_cost_model.py``): a layer type's row from that type's
+    summary, the pooled and per member rows from theirs, the prose from
+    those and from a member's device time error."""
+    problems: list[str] = []
+    block = section(text, COST_BEGIN, COST_END)
+    pooled = numeric_leaves(report["busy_all_layers"])
+    device = numeric_leaves(report["device"])
+    per_member = {
+        float(m[k])
+        for m in report.get("members", {}).values()
+        for k in ("ape", "signed_pct")
+    }
+    for row in table_rows(block):
+        label = row[0].strip("` ")
+        if label == "All layers":
+            recorded = pooled
+        elif label.startswith("Device time"):
+            recorded = device
+        elif label in report["busy_by_layer_type"]:
+            recorded = numeric_leaves(report["busy_by_layer_type"][label])
+        else:
+            problems.append(f"the row {row[0]!r} names no layer type of the report")
+            continue
+        for cell in row[1:]:
+            for match in _SIGNED.finditer(cell):
+                if not is_a_faithful_rounding(match.group(1), recorded):
+                    problems.append(f"{match.group(1)} in the row of {label}")
+    prose = "\n".join(
+        line for line in block.splitlines() if not line.strip().startswith("|")
+    )
+    for match in _NUMBER.finditer(re.sub(r"`[^`]*`|\[[^\]]*\]\([^)]*\)", "", prose)):
+        number = match.group(1)
+        if number not in NOT_MEASUREMENTS and not is_a_faithful_rounding(
+            number, pooled | device | per_member
+        ):
+            problems.append(f"{number} in the cost model section's prose")
     return problems
 
 
@@ -137,6 +191,48 @@ def test_every_number_in_the_readme_traces_to_a_committed_result() -> None:
     assert by_member, "no committed result files"
     problems = untraced(README.read_text(encoding="utf-8"), by_member)
     assert not problems, "untraced numbers in README.md:\n" + "\n".join(problems)
+
+
+def test_every_cost_model_number_traces_to_the_validation_report() -> None:
+    text = README.read_text(encoding="utf-8")
+    assert table_rows(section(text, COST_BEGIN, COST_END)), "no cost model table"
+    report = json.loads(VALIDATION.read_text(encoding="utf-8"))
+    problems = cost_untraced(text, report)
+    assert not problems, "untraced cost model numbers:\n" + "\n".join(problems)
+
+
+def test_a_typed_cost_model_number_is_caught() -> None:
+    report = {
+        "busy_all_layers": {"n": 9, "median_ape": 21.04, "p90_ape": 50.0},
+        "device": {"n": 3, "median_ape": 12.34, "p90_ape": 30.0},
+        "busy_by_layer_type": {
+            "MatMul/DPU": {"n": 4, "median_ape": 7.04, "bias_pct": -3.01}
+        },
+    }
+    sample = (
+        f"{COST_BEGIN}\nmedian 21.0 percent, device 12.3 percent.\n\n"
+        "| Layer type | Layers | Median | Bias |\n|---|---|---|---|\n"
+        "| `MatMul/DPU` | 4 | 7.0 | -3.0 |\n"
+        f"| All layers | 9 | 21.0 | 21.0 |\n{COST_END}\n"
+    )
+    assert cost_untraced(sample, report) == []
+    # A sign is part of the number.
+    assert cost_untraced(sample.replace("| -3.0 |", "| 3.0 |"), report) == [
+        "3.0 in the row of MatMul/DPU"
+    ]
+    assert cost_untraced(sample.replace("| 7.0 |", "| 7.5 |"), report) == [
+        "7.5 in the row of MatMul/DPU"
+    ]
+    # A number from another row's summary is not this row's.
+    assert cost_untraced(sample.replace("| 4 | 7.0 |", "| 9 | 7.0 |"), report) == [
+        "9 in the row of MatMul/DPU"
+    ]
+    assert cost_untraced(sample.replace("device 12.3", "device 13.3"), report) == [
+        "13.3 in the cost model section's prose"
+    ]
+    # And a measurement typed beside the section, outside both, is caught.
+    text = sample + "It predicts within 5 percent.\n"
+    assert untraced(text, {}) == ["'5 percent' outside the measured section"]
 
 
 def test_the_readme_results_were_measured_at_real_clean_commits() -> None:
