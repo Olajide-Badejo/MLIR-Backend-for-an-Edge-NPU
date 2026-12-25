@@ -68,7 +68,55 @@ equalization is optional in the brief and was not attempted.
 
 ## Results
 
-To be filled from `experiments/p8/mixed_precision/`.
+**Sensitivity and candidates** (`experiments/p8/mixed_precision/<member>.json`,
+`policy.json`). No synthetic CNN and not `resnet18` has a quantizer below
+20 dB alone (the lowest: `dilated_stack`'s input at 37.0 dB, `resnet18`'s
+`node_relu_14` at 29.2 dB), so their policies are empty without a device
+run.
+- `mobilenet_v3_small`: output 2.47 dB; its stem quantizer `n0` alone
+  2.51 dB, then 53 more between 18.1 and 20 dB. Budget 5 of its
+  contractions: the first depthwise convolution and four more.
+- `efficientnet_b0`: output 9.86 dB; ten quantizers below 20 dB, the stem
+  SiLU `node_silu` lowest at 13.40 dB. Budget 8, filled by the eight
+  lowest.
+- `mobilenet_v2`: output 18.07 dB, and 53 quantizers between 19.1 and 20
+  dB, none a culprit: every quantizer alone is close to the whole. Budget
+  5.
+
+**Acceptance on the selection split** (500 images, NPU, guarded; kept
+under `experiments/p8/mixed_precision/acceptance/`):
+
+| Member | With the candidates | Without | Decision |
+|---|---|---|---|
+| `mobilenet_v3_small` | 365 | 93 (the P7 headline build, D-0099) | accepted, 5 contractions in f16 |
+| `efficientnet_b0` | 426 | 419 | accepted, 8 contractions in f16 |
+| `mobilenet_v2` | 364 | 366 | rejected, policy empty |
+
+**The deviation.** The -O2 build of `mobilenet_v3_small` without the
+policy fails its guard: DRIVER drops the quantizer at `node_mean_4`
+(D-0099). A number of it may not exist, so the comparison uses the
+guarded build without the policy that exists, P7's headline build, whose
+blob is byte identical to -O2 without the fold and the policy. This case
+was added to the tool when it arose, after the rule was committed; it
+changes nothing about which images or splits were read.
+
+**ImageNetV2** (`experiments/p8/accuracy/summary.json`, 10000 images,
+measured after `p8-mixed-precision-accuracy` landed; deltas paired, 95
+percent intervals):
+
+| Member | -O2 top-1 | minus FP32 | minus the P7 headline |
+|---|---|---|---|
+| `resnet18` | 56.91 | -0.36 [-0.60, -0.12] | 0.00, 0 gained and 0 lost (same blob) |
+| `mobilenet_v2` | 59.63 | -0.04 [-0.39, +0.31] | 0.00, 0 gained and 0 lost (same blob) |
+| `mobilenet_v3_small` | 53.77 | -0.95 [-1.38, -0.52] | +44.51 [+43.49, +45.53] |
+| `efficientnet_b0` | 65.73 | -0.32 [-0.66, +0.02] | +1.93 [+1.44, +2.42] |
+
+**The prediction**, answered point by point: `efficientnet_b0` against
+FP32 (bracket -2.0 to +0.3) and against the headline (-0.3 to +2.5) are
+met, and so are `resnet18` and `mobilenet_v2` (0 gained, 0 lost). The two
+`mobilenet_v3_small` points are not: it recovered slightly more than
+predicted, -0.95 against FP32 (bracket -8.0 to -1.0) and +44.51 against
+the headline (bracket +36.0 to +44.5). Four of six met.
 
 ## Consequences
 
