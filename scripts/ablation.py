@@ -47,6 +47,7 @@ sys.path[:0] = [str(REPO / "python")]
 
 LATENCY: Final[Path] = REPO / "experiments" / "p8" / "latency"
 OUT: Final[Path] = REPO / "experiments" / "p8" / "ablation" / "summary.json"
+GUARD: Final[Path] = REPO / "experiments" / "p8" / "guard"
 SCHEMA: Final[str] = "npu-ablation-summary/1"
 SESSIONS: Final[tuple[str, ...]] = ("s1", "s2")
 METRICS: Final[tuple[str, ...]] = ("device_us", "host_us")
@@ -173,7 +174,10 @@ def document() -> dict[str, Any]:
             entry["variants"][variant] = {
                 "precision": first["cell"]["precision"],
                 "opt_level": first["cell"]["opt_level"],
-                "compiler_type": first["manifest"]["compiler_type"],
+                # The pins record says which compiler built the blob; the
+                # manifest's own compiler fields are OpenVINO's default
+                # (PLUGIN) whatever the blob.
+                "compiler_type": first["manifest"]["pins"]["compiler_type"],
                 "blob_sha256": first["manifest"]["blob"]["sha256"],
                 "sessions": sorted(by_session),
                 **{m: metric_entry(by_session, m) for m in METRICS},
@@ -205,11 +209,30 @@ def document() -> dict[str, Any]:
         for by_session in variants.values():
             for document_ in by_session.values():
                 manifest = document_["manifest"]
-                for key in ("driver_version", "compiler_version", "openvino_version"):
+                for key in ("driver_version", "openvino_version"):
                     environment.setdefault(key, set()).add(str(manifest[key]))
                 environment.setdefault("compiler_type", set()).add(
-                    str(manifest["compiler_type"])
+                    str(manifest["pins"]["compiler_type"])
                 )
+    # The compilers' versions as the guard reports record them for each
+    # compiler type (the latency manifest records only the default's).
+    versions: dict[str, set[str]] = {}
+    for path in sorted(GUARD.glob("*.json")):
+        recorded = load(path)["environment"].get("compiler_versions", {})
+        for ctype, version in recorded.items():
+            versions.setdefault(ctype, set()).add(str(version))
+    environment["compiler_version"] = {
+        f"{v} ({ctype})" for ctype, vs in versions.items() for v in vs
+    }
+    null_comparisons, null_changes = 0, 0
+    null_members: set[str] = set()
+    for name_, entry_ in members.items():
+        for comparison in entry_["comparisons"].values():
+            if comparison["same_blob"]:
+                null_comparisons += 1
+                if comparison["device_us"]["rule_on_the_same_blob"] in ("gain", "loss"):
+                    null_changes += 1
+                    null_members.add(name_)
     return {
         "schema": SCHEMA,
         "rule": (
@@ -219,6 +242,15 @@ def document() -> dict[str, Any]:
             "change beyond the overlap"
         ),
         "environment": {k: sorted(v) for k, v in sorted(environment.items())},
+        "null_control": {
+            "what": (
+                "comparisons of two measurements of one blob: how often the "
+                "rule, applied to device time, would call a change"
+            ),
+            "comparisons": null_comparisons,
+            "rule_says_change": null_changes,
+            "members": sorted(null_members),
+        },
         "members": members,
     }
 
