@@ -67,4 +67,4 @@ on `main`, 0011 to 0014 on `phase/p14-int8`) and stay readable at tag
 | 0060 | [The P8 ablation: what counts as a gain, and what each pass gained](adr/0060-ablation-rule-and-results.md) | Accepted | 2026-12-25 |
 | 0061 | [CPU partitioning: measured, and not built](adr/0061-cpu-partitioning.md) | Accepted | 2026-12-25 |
 | 0062 | [The 3.0.0 report: v1's structure, every number a generated macro](adr/0062-the-report-ported-from-v1.md) | Accepted | 2026-12-25 |
-| 0063 | [N0: building Intel's NPU compiler from its public sources](adr/0063-n0-building-intels-npu-compiler.md) | Proposed | 2026-12-25 |
+| 0063 | [N0: building Intel's NPU compiler from its public sources](adr/0063-n0-building-intels-npu-compiler.md) | Accepted | 2026-12-25 |

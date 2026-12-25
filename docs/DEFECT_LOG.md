@@ -80,6 +80,13 @@ The compiler miscomputes a depthwise convolution whose weight
 FakeQuantize has one range per kernel column, which is how NNCF writes
 it. The same models are right on the CPU.
 
+**D-0102 and D-0103 are upstream and open, worked around, not
+reported.** Both are in Intel's build, found while N0 built the NPU
+compiler from source: OpenVINO's `ENABLE_QSPECTRE` adds nothing with MSVC,
+and the compiler's embedded cost model data and its full PDB link need
+more memory than a 31.5 GB laptop has free. Neither touches code
+generation; the orchestrator decides whether to report them.
+
 ## Resolved
 
 ### D-0001 lit exits nonzero on a genuinely empty test suite
@@ -5212,3 +5219,57 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
   before the change and passes after it. No compiler code changed, so the
   levels check and the guard were not rerun (the brief's rule for a QA
   defect).
+
+## Option 2 (from 2026-12-25)
+
+Entries from here on were found in Option 2's N phases. Intel's build
+problems are logged as upstream, with the evidence; nothing is reported
+upstream from here (the orchestrator decides).
+
+### D-0102 OpenVINO's ENABLE_QSPECTRE adds no /Qspectre with MSVC (upstream)
+
+- **Found:** 2026-12-25, N0, comparing the self-built compiler's compile
+  flags with the ones Intel's PDB records (`-Qspectre` on every unit).
+- **Reproduce:** configure `openvinotoolkit/openvino` at 88f8c6bf7c46 with
+  MSVC and `-DENABLE_QSPECTRE=ON` (the N0 configure,
+  `experiments/n0/scripts/configure.cmd`, without the two
+  `CMAKE_*_FLAGS` lines). The configure prints
+  `ENABLE_QSPECTRE = OFF`, and no unit's `FLAGS` in `build.ninja` carry
+  `/Qspectre` except a few third party targets that set it themselves.
+- **What was wrong:** upstream, in OpenVINO's build. The option is
+  `ov_dependent_option(ENABLE_QSPECTRE ... OFF "CMAKE_CXX_COMPILER_ID
+  STREQUAL MSVC" OFF)` in `cmake/developer_package/features.cmake`. In a
+  CMake condition the unquoted `MSVC` names a variable, which is `1` with
+  MSVC, so the test compares `MSVC` with `1`, is false, and forces the
+  option to its fallback, OFF, whatever the user passed. Later revisions
+  were not checked.
+- **Worked around:** `/Qspectre` in `CMAKE_C_FLAGS` and `CMAKE_CXX_FLAGS`.
+  The first LLVM build, made before this was found, was redone with the
+  flag. `/Qspectre` inserts speculation barriers and does not change what
+  the program computes; the blob comparison was made with the flag on.
+
+### D-0103 the compiler build needs more memory than a 31.5 GB laptop has free (upstream)
+
+- **Found:** 2026-12-25, N0, when a commit limit watchdog stopped the
+  compiler build five times (`experiments/n0/build.json`,
+  `commit_watchdog`).
+- **Reproduce:** build `openvino_intel_npu_compiler` from npu_compiler
+  2504676 with MSVC 14.44 (`experiments/n0/scripts/`) on a machine
+  with 31.5 GB of RAM, a 2 GB page file and about 21 GB already committed
+  by other programs. At 3 jobs and more, committed memory reaches the
+  limit; at 1 job, `cost_model_data_6_1.cpp` alone takes 9.2 GB of private
+  memory in one `cl.exe`. The final link of the DLL with a full PDB
+  (`/DEBUG`) passes a 14.5 GB working set with 2.4 GB of RAM left.
+- **What was wrong:** upstream, a build requirement more than a fault.
+  The four `cost_model_data_*.cpp` units include generated headers that
+  hold the cost models as C++ arrays; for NPU60XX,
+  `cost_model_cache_data_6_1.hpp.inc` is 188 MB of text. npu_compiler's
+  requirements recommend 32 GB of RAM; at that size there is no room for
+  a full PDB link beside anything else.
+- **Worked around:** the four units built one at a time
+  (`build-costdata.cmd`), the rest at 6 jobs, and the final links with
+  `_LINK_=/DEBUG:FASTLINK` (`build-npu-link.cmd`), which keeps
+  `/OPT:REF /OPT:ICF` and leaves the debug types in the object files.
+  Nothing is compiled at link time (no `/LTCG`), so only the debug
+  information should differ; that was not checked against a full PDB
+  link. The blob comparison used that DLL.

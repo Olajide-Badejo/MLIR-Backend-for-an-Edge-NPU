@@ -7913,3 +7913,97 @@ run at e06ba8c named six `pages` lines of `report/references.bib` (69,
 was the one in the PDF). The six `pages` fields are removed. Rebuilt with
 tectonic 0.17.0, the PDF went from 1 en dash to 0, at 13 pages before
 and after, with every citation resolved.
+
+## 2026-12-25 Phase N0: Intel's NPU compiler built from source, and its blob reproduced to the commit id
+
+**What N0 set out to do.** Option 2's first gate (spec Section 19, ADR
+0063): build Intel's NPU compiler from its public sources on this laptop,
+compile one convolution with it, and compare the blob with the installed
+PLUGIN compiler's. Branch `phase/v3-n0-intel-compiler` from v3.0.0
+(7872ab1). Sources and build trees under `C:\dev\n0`, nothing installed
+system-wide.
+
+**The exact source is not public, and the gap was measured instead.** The
+installed DLL is byte for byte Intel's published package (apart from the
+signature), and its PDB records the SHA-256 of every source file it was
+compiled from. The DLL names npu_compiler a6ffbea, which GitHub does not
+have; the public 2504676 (the 2026.5.1 drop) matches 3,314 of its 3,350
+npu_compiler files, and the LLVM fork and OpenVINO match in every file.
+Eleven files differ in code (the PDB maps code to lines that are blank or
+comments in the public file), and Intel compiled with three embargo
+defines that nothing public reads. The cost model matched at 0b0a4098,
+not at the submodule pin. N0 went ahead on the judgment that a measured
+gap is not an unestablished revision; only the blob could say whether
+the gap reaches a convolution (ADR 0063, `experiments/n0/pin-evidence.json`).
+
+**`ENABLE_QSPECTRE=ON` adds nothing.** Intel's command lines carry
+`-Qspectre`; the self-built ones did not. OpenVINO's condition for the
+option, `CMAKE_CXX_COMPILER_ID STREQUAL MSVC`, dereferences the unquoted
+`MSVC` (which is `1`) and is false, so the option falls back to OFF. The
+first LLVM build (21 minutes) was stopped and redone with `/Qspectre` in
+`CMAKE_C_FLAGS` and `CMAKE_CXX_FLAGS` (D-0102, upstream). It cannot change
+what the compiler computes, but every difference removed is one fewer
+suspect if the blobs disagree.
+
+**Memory, not time, was the constraint.** About 21 GB of the laptop's
+34.3 GB commit limit is taken by everything else (a 2 GB page file). The
+LLVM and MLIR libraries built in 25 minutes at 8 jobs, peaking at 27 GB
+committed. The compiler did not: a watchdog that stops Ninja within
+2.5 GB of the limit fired at 8 jobs after 28 minutes, then within seconds
+at 6, 4 and 3. A sampler of the largest compiler processes named the
+cause: `cost_model_data_6_1.cpp`, which includes 188 MB of generated C++
+array (the NPU60XX cost model and its cache), took 9.2 GB in one
+`cl.exe`. The four such units were built one at a time, the rest at 6
+jobs. The watchdog then stopped the final link: the full PDB merge of
+the 109 MB DLL passed a 14.5 GB working set with 2.4 GB of RAM left. The
+final links ran with `_LINK_=/DEBUG:FASTLINK`, which keeps
+`/OPT:REF /OPT:ICF` and showed a 0.8 GB working set (D-0103, upstream). In
+all, about 75 minutes of building and 2 hours of wall clock; 44 GB on
+disk. The estimates in ADR 0063 had 5 to 9 hours and 24 GB.
+
+**An offline compile still hands the blob to the driver.** Before running
+anything self-built, the plugin's source showed that with the NPU present
+`PluginCompilerAdapter::compile` passes every blob to `zeGraphCreate`, and
+`CompiledModel` initializes the graph on the device while
+`NPU_CREATE_EXECUTOR` is 1, offline or not. So "compile offline" is not
+by itself "never reaches the NPU". The self-built compiler ran with the
+NPU hidden from its process: the Level Zero loader in System32 (1.29.0)
+honours `ZE_ENABLE_ALT_DRIVERS`, and pointing it at a path that does not
+exist leaves the plugin with no driver. Each compile process lists its
+modules: `npu_level_zero_umd.dll` is loaded in the normal process and in
+none of the hidden ones.
+
+**The comparison.** `mb_conv_c64_h56_k3_f16`, IR from npu-compile at
+`-O0`, compiled offline with the pinned configuration in four fresh
+processes: the installed package; the installed package with the NPU
+hidden; a copy of the package with the installed compiler DLL (the
+control, NPU hidden); the same copy with the self-built DLL (NPU hidden).
+The plugin loads the compiler loader beside `openvino.dll` and the loader
+loads the compiler beside itself, so the copy on `PYTHONPATH` runs the
+self-built compiler under the installed plugin and nothing else changes.
+The prediction (3dfc9eb) said the control would be identical and the
+self-built blob would differ in 1 to 40 bytes, all in
+`info.compiler.hash`. Result at d2a5288 (`experiments/n0/reproduce.json`):
+the first three blobs are the installed blob byte for byte; the
+self-built blob has the same 118,913 bytes and 45 sections and differs in
+38 bytes, all in `info.compiler.hash`, which holds `a6ffbeaded9b...`
+against `2504676f1267...`. The two hashes differ in 38 of their 40
+characters. Every compile repeated three times, deterministically.
+Prediction confirmed.
+
+**What ran on the NPU.** Nothing self-built. The brief allows it only for
+a blob byte identical to the installed compiler's, and a self-built blob
+can never be one, because it carries its compiler's commit. The
+installed compiler ran as npu-compile always runs it.
+
+**What N0 does not show.** One FP16 convolution, at `-O0`, on the 5010.
+The eleven differing files, the six cost model files that differ, the
+ELF library's differences, MSVC 14.44 against 14.51 and the missing
+OneCore toolchain did not reach this blob; other models, platforms and
+options are untested. The self-built DLL is 7.8 MB larger than the
+installed one (108.8 against 100.9 MB with its signature), not explained
+here. FASTLINK's DLL was not compared with a full PDB link's.
+
+**The release line.** The owner decided at N0 (2026-12-25) that Option 2
+releases on the 3.x line: the backend is additive and opt-in, and nothing
+in 3.0.0 breaks.

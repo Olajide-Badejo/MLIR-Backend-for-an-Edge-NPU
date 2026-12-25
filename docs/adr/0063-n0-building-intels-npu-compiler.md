@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 
 # 63. N0: building Intel's NPU compiler from its public sources
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-25, after Stage C)
 - **Date:** 2026-12-25
 - **Phase:** N0, Option 2 (after release 3.0.0)
 - **Diataxis type:** explanation
@@ -180,14 +180,87 @@ revision. N0 builds the closest public sources because N1 and N2 would
 use those same sources, and only the blob comparison can say whether the
 gap reaches a single convolution on the 5010.
 
+## Result
+
+**The route is viable.** The self-built PLUGIN compiler reproduces the
+installed compiler's blob for `mb_conv_c64_h56_k3_f16` (IR from npu-compile
+at `-O0`, offline for the 5010, the pinned configuration) apart from the
+compiler's own commit id (`experiments/n0/reproduce.json`):
+
+- Both blobs are 118,913 bytes with the same 45 sections. They differ in
+  38 bytes, all in `info.compiler.hash`: `a6ffbeaded9b...` against
+  `2504676f1267...`, two 40 character strings that differ in 38 places.
+  Every other byte is identical.
+- The control (the installed DLL from the copied package, the NPU hidden)
+  and the installed package with the NPU hidden each give the installed
+  blob byte for byte. Every compile was repeated three times and was
+  deterministic.
+- The prediction (`experiments/predictions/n0-blob-reproduction.md`,
+  committed at 3dfc9eb before the comparison) said: control identical,
+  same size, 1 to 40 differing bytes, all in `info.compiler.hash`. It is
+  confirmed on every count.
+- Nothing self-built ran on the NPU. The brief allows a self-built blob on
+  the device only when it is byte identical to the installed compiler's;
+  this one is not, by the 38 bytes. The self-built compiler's process
+  never loaded the NPU driver (`npu_level_zero_umd.dll`).
+
+So for this convolution neither the source gap (eleven npu_compiler files
+whose code differs from Intel's, six cost model files, the ELF library)
+nor the toolchain (MSVC 14.44 against 14.51, no OneCore toolchain) reaches
+the blob. The difference is fully explained, which is the brief's
+definition of a viable route.
+
+### The build as it ran
+
+| Quantity | Estimate | Measured (`experiments/n0/build.json`) |
+|---|---|---|
+| Disk | 60 to 120 GB | 44 GB under `C:\dev\n0`: build tree 29.1 GB, sources and products 10.3 GB, Stage A's download 2.1 GB |
+| Time | 5 to 9 hours | about 75 minutes of building (configure 1 min, LLVM and MLIR 25 min at 8 jobs, the compiler about 50 min, the links and tools 1 min); 2 hours of wall clock with the dead ends below |
+| Peak memory | about 24 GB compiling, 10 to 16 GB for the link | committed memory up to 33.4 GB of the 34.3 GB limit, of which about 21 GB is the rest of the laptop; one compiler process 9.2 GB; the full PDB link passed a 14.5 GB working set |
+
+The estimate of time was too high and the one of memory too low. Three
+things differ from the plan, none of them in code generation:
+
+- **`/Qspectre`.** `ENABLE_QSPECTRE=ON` adds nothing (D-0102), so the first
+  LLVM build (21 minutes) ran without it and was redone with the flag in
+  `CMAKE_C_FLAGS` and `CMAKE_CXX_FLAGS`.
+- **The cost model data units.** `cost_model_data_6_1.cpp` includes a
+  generated 188 MB array and took 9.2 GB in one compiler process
+  (D-0103). With other jobs beside it the build reached the commit limit
+  at 8, 6, 4 and 3 jobs (a sampler named this unit at 3 jobs), so the four
+  such units were built one at a time. A watchdog stopped Ninja whenever
+  committed memory came within 2.5 GB of the limit, five times in all
+  with the link below; Ninja resumed each time.
+- **The final links.** The full PDB merge of the compiler DLL passed a
+  14.5 GB working set with 2.4 GB of RAM left and was stopped (D-0103).
+  The final links ran with `_LINK_=/DEBUG:FASTLINK` instead, which keeps
+  `/OPT:REF /OPT:ICF` and the code and leaves the debug types in the
+  object files. The DLL is 108,761,600 bytes against the installed one's
+  100,927,240 (which includes its signature); the size gap is not
+  explained here and did not reach the blob.
+
+### The release line
+
+Option 2 releases on the 3.x line, not as 4.0.0: the owner's decision at
+N0 (2026-12-25), because the backend is additive and opt-in and nothing
+in 3.0.0 breaks. The minor number is assigned when an N phase is
+released.
+
 ## Consequences
 
 - Option 2 rests on sources that are not exactly what Intel ships: the
-  public tree lacks embargoed code in at least eleven files. Any finding
-  of N1 or later that depends on those files has to be checked against
-  blobs from the installed compiler.
-- If the self-built blob differs beyond the `CompilerHash`, the cause can
-  be the source gap, the cost model, the ELF library or the toolchain;
-  Stage C compares section by section to separate them.
-- The evidence script reruns from the download and the clones, so the
-  table can be rebuilt for any later OpenVINO release.
+  public tree lacks embargoed code in at least eleven files. For one
+  FP16 convolution on the 5010 that gap does not reach the blob; for other
+  models, platforms or options it is untested, and any finding of N1 or
+  later that depends on those files has to be checked against blobs from
+  the installed compiler.
+- A self-built blob can never be byte identical to an installed one,
+  because each carries its compiler's commit. Running one on the NPU needs
+  a decision the brief leaves to the orchestrator and the owner, for
+  example on the evidence that the driver does not read
+  `info.compiler.hash`.
+- N1 can read the self-built compiler's sources and run `vpux-opt` and
+  `vpux-translate` knowing that, for this convolution, they are the code
+  that produced the installed blob.
+- The evidence script and the build record rerun from the clones, so the
+  table and the build can be redone for a later OpenVINO release.
