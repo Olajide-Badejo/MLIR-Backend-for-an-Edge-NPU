@@ -8,7 +8,7 @@
    "keep_float": [],
    "quantizers_removed": [],
    "sensitivity_sha256": "c8d3fc87b8a0cc8b42224c23dee962464b20fcfcc3c8a357bc403b7cebf026a0",
-   "status": "candidate"
+   "status": "empty: no candidate"
   },
   "depthwise_separable": {
    "below_threshold": [],
@@ -17,7 +17,7 @@
    "keep_float": [],
    "quantizers_removed": [],
    "sensitivity_sha256": "85e443b1e095384b50f86ec220cd5f80a4540691e78dc47570dcaef0782271cb",
-   "status": "candidate"
+   "status": "empty: no candidate"
   },
   "dilated_stack": {
    "below_threshold": [],
@@ -26,7 +26,7 @@
    "keep_float": [],
    "quantizers_removed": [],
    "sensitivity_sha256": "00c05885b4e3d11d850f0b4eeafd7fe4db4874f46bd5a63d6382762109b65e5b",
-   "status": "candidate"
+   "status": "empty: no candidate"
   },
   "efficientnet_b0": {
    "below_threshold": [
@@ -63,8 +63,12 @@
     "node_silu_6",
     "node_silu_45"
    ],
+   "selection_correct": {
+    "with": 426,
+    "without": 419
+   },
    "sensitivity_sha256": "c269acb2858b6dce438c1938f870da677929613dec94090f96b5ecbbdd989f08",
-   "status": "candidate"
+   "status": "accepted: more top-1 correct on the selection split"
   },
   "inception_block": {
    "below_threshold": [],
@@ -73,7 +77,7 @@
    "keep_float": [],
    "quantizers_removed": [],
    "sensitivity_sha256": "15948894770d1c33eead0481cb980df5207251d2d5003b190cb45f378e688c4e",
-   "status": "candidate"
+   "status": "empty: no candidate"
   },
   "lenet": {
    "below_threshold": [],
@@ -82,7 +86,7 @@
    "keep_float": [],
    "quantizers_removed": [],
    "sensitivity_sha256": "aabaee2e314babea1d175de37fbdc2026f6426853ce47b1e2a410217d9c8b460",
-   "status": "candidate"
+   "status": "empty: no candidate"
   },
   "lenet_batched": {
    "below_threshold": [],
@@ -91,7 +95,7 @@
    "keep_float": [],
    "quantizers_removed": [],
    "sensitivity_sha256": "8d8d0189dfd530ee0f6fbf450544eda0bc630011680adb3215e16fe84db2ba9e",
-   "status": "candidate"
+   "status": "empty: no candidate"
   },
   "mobilenet_v2": {
    "below_threshold": [
@@ -151,13 +155,7 @@
    ],
    "budget": 5,
    "config": "minmax-symmetric",
-   "keep_float": [
-    "node_Conv_811",
-    "node_Conv_815",
-    "node_Conv_821",
-    "node_Conv_827",
-    "node_Conv_905"
-   ],
+   "keep_float": [],
    "quantizers_removed": [
     "n4",
     "node_Conv_813",
@@ -165,8 +163,12 @@
     "node_add_9",
     "node_Conv_819"
    ],
+   "selection_correct": {
+    "with": 364,
+    "without": 366
+   },
    "sensitivity_sha256": "79d8df22ac63f6ad5fa55581cb2edd8046e48bbbbf312949e1e94c2d444866c1",
-   "status": "candidate"
+   "status": "rejected: no more top-1 correct on the selection split"
   },
   "mobilenet_v3_small": {
    "below_threshold": [
@@ -241,8 +243,13 @@
     "node_mul_8",
     "n0_2"
    ],
+   "selection_correct": {
+    "with": 365,
+    "without": 93
+   },
    "sensitivity_sha256": "bae0c117f4e3a6dff11b70d2b7b2bb6683703180d5afccb2d3f4d72107f66482",
-   "status": "candidate"
+   "status": "accepted: more top-1 correct on the selection split",
+   "without_is": "the P7 headline build: the -O2 build without the policy failed its guard"
   },
   "resnet18": {
    "below_threshold": [],
@@ -251,7 +258,7 @@
    "keep_float": [],
    "quantizers_removed": [],
    "sensitivity_sha256": "f4b2e7e4e9150856211acaea7636eecde0ac5669d626d55080cf7814e4e4b0f9",
-   "status": "candidate"
+   "status": "empty: no candidate"
   },
   "resnet_block": {
    "below_threshold": [],
@@ -260,11 +267,11 @@
    "keep_float": [],
    "quantizers_removed": [],
    "sensitivity_sha256": "a08a9e04855d3312443d7cbe37ce3ee83ed0510b62b70ce48df1fc6b2227dd1b",
-   "status": "candidate"
+   "status": "empty: no candidate"
   }
  },
  "rule": "sensitivity: output SQNR with one activation quantizer alone, weights float, against the float -O2 build, reference interpreter, the 16 SQNR inputs; candidates: below 20 dB, lowest first, every contraction reading one kept float, at most 10 percent of the quantized contractions (at least 1); acceptance: more top-1 correct on the 500 selection images on the NPU than without (trained), or a higher computed output SQNR (synthetic); otherwise empty",
  "schema": "npu-mixed-precision-policy/1",
- "stage": "candidates",
+ "stage": "final",
  "threshold_db": 20.0
 }
