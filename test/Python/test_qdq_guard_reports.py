@@ -52,3 +52,5 @@ def test_the_qdq_member_passed_the_guard_on_its_measured_blob(member: str) -> No
         for m in _json(REPO / "experiments" / "p4" / "suite_o0.json")["members"]
     }
     assert p4[member]["manifest"]["blob"]["sha256"] == blob
+    p5 = REPO / "experiments" / "p5" / "variance-steady"
+    assert blob in (p5 / f"{member}-O0-int8-qdq-variance.json").read_text("utf-8")
