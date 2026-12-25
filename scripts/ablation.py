@@ -193,7 +193,10 @@ def document() -> dict[str, Any]:
                 "profile_difference": profile_difference(a["profile"], b["profile"]),
             }
             if same_blob:
+                # The rule's own answer is kept beside the verdict: two
+                # measurements of one blob are the null control of the rule.
                 for m in METRICS:
+                    result[m]["rule_on_the_same_blob"] = result[m]["verdict"]
                     result[m]["verdict"] = "no change: the same blob"
             entry["comparisons"][name] = result
         members[member] = entry

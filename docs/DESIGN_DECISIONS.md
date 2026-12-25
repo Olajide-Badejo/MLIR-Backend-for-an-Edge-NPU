@@ -60,3 +60,8 @@ on `main`, 0011 to 0014 on `phase/p14-int8`) and stay readable at tag
 | 0053 | [FP8 on the NPU 5010: accepted as storage, dropped as arithmetic](adr/0053-fp8-on-the-npu-5010.md) | Accepted | 2026-12-24 |
 | 0054 | [The compiler type of INT8 results: DRIVER where PLUGIN drops quantizers](adr/0054-int8-compiler-type.md) | Accepted | 2026-12-24 |
 | 0055 | [The INT8 accuracy audit: the collapses come from the policy and the method, and NNCF's failures from the compiler](adr/0055-int8-accuracy-audit.md) | Accepted | 2026-12-24 |
+| 0056 | [-O1 is hygiene: canonicalization and CSE, with no gain expected on the device](adr/0056-o1-hygiene.md) | Proposed | 2026-12-25 |
+| 0057 | [Mixed precision at -O2: the layers whose quantizer alone breaks the output stay float](adr/0057-mixed-precision-by-layer-sensitivity.md) | Proposed | 2026-12-25 |
+| 0058 | [SHAVE to DPU at -O2: the hard sigmoid folds into its convolution; attention and normalization have no DPU route](adr/0058-shave-to-dpu-hard-sigmoid-fold.md) | Proposed | 2026-12-25 |
+| 0059 | [What -O2 is, and what it does to a member without calibration data](adr/0059-o2-composition.md) | Proposed | 2026-12-25 |
+| 0060 | [The P8 ablation: what counts as a gain, and what each pass gained](adr/0060-ablation-rule-and-results.md) | Proposed | 2026-12-25 |
