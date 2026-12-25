@@ -84,6 +84,7 @@ def test_compile_records_the_quantization(tmp_path: Path) -> None:
         "calibration_sha256": manifest["quantization"]["calibration_sha256"],
         "config": "entropy-symmetric",
         "activations": True,
+        "keep_float": [],
     }
     assert len(manifest["quantization"]["calibration_sha256"]) == 64
     assert "Users" not in json.dumps(manifest)
