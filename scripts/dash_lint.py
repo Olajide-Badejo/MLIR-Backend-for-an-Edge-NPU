@@ -5,7 +5,9 @@
 
 Ground rule 3 of the build specification bans em dashes and en dashes
 everywhere, and bans the TeX ligature spellings ``--`` and ``---`` in ``.tex``
-prose. It grants exactly one exemption, and the exemption is the reason this is
+prose. The same reasoning reaches ``.bib``: BibTeX copies field text into TeX,
+so ``--`` and ``---`` are banned there too, and so is any hyphen in a ``pages``
+field, because the plain style rewrites it as ``--``. It grants exactly one exemption, and the exemption is the reason this is
 a real program rather than a grep: a command line flag such as ``--check`` is
 not prose, so verbatim, lstlisting and minted environments and ``\\texttt{}``
 spans in ``.tex``, and fenced code blocks and backticked spans in markdown, may
@@ -124,6 +126,8 @@ _TEX_TEXTTT = re.compile(r"\\(?:texttt|verb|url|href|path|lstinline)\b")
 _TEX_VERB_BEGIN = re.compile(
     r"\\begin\{(verbatim|lstlisting|minted|Verbatim|alltt)\*?\}"
 )
+# A BibTeX pages field on one line: pages = {...} or pages = "...".
+_BIB_PAGES = re.compile(r"\bpages\s*=\s*[{\"]([^}\"]*)[}\"]?", re.IGNORECASE)
 _TEX_VERB_END = re.compile(r"\\end\{(verbatim|lstlisting|minted|Verbatim|alltt)\*?\}")
 
 
@@ -168,6 +172,7 @@ def check_text(path: str, text: str) -> list[Violation]:
     """Check one file's contents and return every violation in it."""
     suffix = Path(path).suffix.lower()
     is_tex = suffix in {".tex", ".sty", ".cls"}
+    is_bib = suffix == ".bib"
 
     violations: list[Violation] = []
     in_tex_verbatim = False
@@ -199,6 +204,32 @@ def check_text(path: str, text: str) -> list[Violation]:
         # markdown never had. What markdown does keep is the unicode dash rule
         # above, which applies inside a fenced block exactly as it does
         # outside, and the fixture pins both halves of that.
+        #
+        # A .bib file gets the rule too, with no exemption, because BibTeX
+        # copies its field text into the .bbl that TeX typesets. And a .bib
+        # file needs one rule more: BibTeX's plain style (n.dashify) rewrites
+        # every hyphen in a pages field as --, so a page range written with a
+        # single hyphen still prints as an en dash. A line that starts with %
+        # sits between entries, where BibTeX copies nothing, so it is skipped.
+        if is_bib:
+            if raw.lstrip().startswith("%"):
+                continue
+            line = raw
+            for m in _BIB_PAGES.finditer(line):
+                if "-" in m.group(1):
+                    violations.append(
+                        Violation(
+                            path,
+                            lineno,
+                            m.start() + 1,
+                            "bib-pages-dash",
+                            "BibTeX's plain style typesets every hyphen in a "
+                            "pages field as an en dash; drop the page range",
+                        )
+                    )
+                line = _mask_spans(line, [m.span()])
+            violations.extend(_double_hyphens(path, lineno, line, ".bib field text"))
+            continue
         if not is_tex:
             continue
 
@@ -219,25 +250,31 @@ def check_text(path: str, text: str) -> list[Violation]:
                 break
 
         line = _mask_spans(line, _tex_exempt_spans(line))
-
-        for idx in _find_all(line, "--"):
-            # Report the run once: skip an index whose predecessor also matched.
-            if idx > 0 and line[idx - 1] == "-":
-                continue
-            run = len(line[idx:]) - len(line[idx:].lstrip("-"))
-            violations.append(
-                Violation(
-                    path,
-                    lineno,
-                    idx + 1,
-                    "tex-ligature",
-                    f"{'-' * run} in .tex prose becomes a dash ligature; "
-                    f"use an ASCII hyphen, or wrap it in \\texttt{{}} or "
-                    f"a verbatim environment if it is a flag",
-                )
-            )
+        violations.extend(_double_hyphens(path, lineno, line, ".tex prose"))
 
     return violations
+
+
+def _double_hyphens(path: str, lineno: int, line: str, where: str) -> list[Violation]:
+    """Report each run of two or more hyphens on an already masked line."""
+    out: list[Violation] = []
+    for idx in _find_all(line, "--"):
+        # Report the run once: skip an index whose predecessor also matched.
+        if idx > 0 and line[idx - 1] == "-":
+            continue
+        run = len(line[idx:]) - len(line[idx:].lstrip("-"))
+        out.append(
+            Violation(
+                path,
+                lineno,
+                idx + 1,
+                "tex-ligature",
+                f"{'-' * run} in {where} becomes a dash ligature; "
+                f"use an ASCII hyphen, or wrap it in \\texttt{{}} or "
+                f"a verbatim environment if it is a flag",
+            )
+        )
+    return out
 
 
 def is_text_file(p: Path) -> bool:
@@ -302,6 +339,8 @@ def run_self_test(fixture_dir: Path) -> int:
         ("tex-doublehyphen-in-prose-fail.tex", "tex-ligature"),
         ("py-flag-in-comment-pass.py", None),
         ("py-endash-fail.py", "unicode-dash"),
+        ("bib-hyphenated-title-pass.bib", None),
+        ("bib-pages-range-fail.bib", "bib-pages-dash"),
     ]
     failures = 0
     for name, expected_rule in expectations:
@@ -345,7 +384,7 @@ def main(argv: list[str]) -> int:
     ap = argparse.ArgumentParser(
         prog="dash-lint",
         description="Reject em dashes and en dashes everywhere, and TeX dash "
-        "ligatures in .tex prose.",
+        "ligatures in .tex prose and .bib files.",
     )
     ap.add_argument(
         "paths",

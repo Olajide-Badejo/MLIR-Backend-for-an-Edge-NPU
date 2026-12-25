@@ -58,6 +58,9 @@ In brief, per phase:
 - **The README** written from the results: what the project owns and what
   is Intel's, the headline results, a one model quickstart, how to
   reproduce, the limitations, the upstream defects, the versions.
+- **No en dash in the bibliography.** The dash lint flags a hyphen in a
+  `.bib` `pages` field and a double hyphen in `.bib` field text; the
+  report's page ranges are removed.
 - **The QDQ members through the D-0080 guard.** `int8_guard.py` takes the
   quantizer pairs from the imported IR of a QDQ ONNX member; the four
   `mb_qdq_*` microbenchmarks pass with PLUGIN on the blobs P4, P5 and P8
