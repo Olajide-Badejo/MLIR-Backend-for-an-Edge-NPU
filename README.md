@@ -6,29 +6,90 @@ SPDX-License-Identifier: MIT
 
 # MLIR Backend for an Edge NPU
 
-**Release 3.0.0 is being rebuilt from scratch for a real target: the Intel NPU
-(architecture 5010) in a Panther Lake laptop.** The project owns the ONNX
-frontend, its own MLIR dialects and passes, a Level Zero runtime and the
-measurement; Intel's NPU compiler generates the native code from OpenVINO IR. Nothing in this tree is finished yet, and no performance number
-is claimed until it is measured and committed.
+**Release 3.0.0: an MLIR compiler front and middle end, a runtime and a
+measurement harness for a real NPU, the Intel NPU (architecture 5010) in a
+Panther Lake laptop.**
 
-**Current phase: P8 is done, at its stop point.** All 38 models of the
-suite are imported from ONNX and lowered through this project's `npu` and
-`ovir` dialects. They are serialized to OpenVINO IR, compiled by Intel's
-compiler for the NPU 5010 and run on it. Every timing below is a
-distribution from committed result files with full manifests, measured
-after the NPU's clock has settled (`docs/MEASUREMENT.md`).
+## What this project is, and what it is not
 
-P6 added a cost model of Intel's compiler output (`docs/COST_MODEL.md`).
-P7 added INT8 post-training quantization of the eleven CNNs
-(`docs/QUANTIZATION.md`). A build counts as INT8 only when the device has
-shown that its quantizers were applied. P8 added the optimization levels
-`-O1` and `-O2`, each piece of `-O2` measured by a leave one out ablation
-(`docs/PASSES.md`).
-See [`docs/PHASE_STATE.md`](docs/PHASE_STATE.md) for where the work stands.
+The Intel NPU's native code generator is Intel's, and it is closed. This
+project does not replace it. It is Option 1 of the spec: everything up to
+the IR that Intel's compiler reads, and everything after the blob it
+writes, is this project's; the native code in between is Intel's.
 
-The repository was renamed from `MLIR-Backend-for-a-Simulated-Edge-NPU` to
-`MLIR-Backend-for-an-Edge-NPU`. GitHub redirects the old address.
+| This project's | Intel's |
+|---|---|
+| The ONNX frontend, into this project's `npu` MLIR dialect | The NPU compiler (in OpenVINO's NPU plugin, or in the driver) |
+| The `npu` and `ovir` dialects, their verifiers and passes: `-O1` hygiene, and at `-O2` a hard sigmoid fold, INT8 quantization with calibration and a mixed precision policy | Tiling, scheduling, fusion, layout, and the choice of DPU, SHAVE or DMA for each layer |
+| `npu-translate`, a serializer to OpenVINO IR version 11 | The driver, the firmware and the device |
+| `npu-run`, a Level Zero runtime that runs a blob with no OpenVINO in the loop, and `npu-objdump` | |
+| The measurement: device time, host latency, throughput, compile time, per layer profiles, every number with a full version manifest | |
+| A cost model of Intel's compiler output, fitted on single op sweeps | |
+
+So a device time below is mostly Intel's compiler's work. This project
+claims only what its own passes change in the IR Intel's compiler
+receives, measured with the compiler, its type, the driver and OpenVINO
+held fixed ([`docs/adr/0060-ablation-rule-and-results.md`](docs/adr/0060-ablation-rule-and-results.md)).
+The design is explained in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md),
+and the full account is the report in [`report/`](report/), whose PDF CI
+builds.
+
+## Headline results
+
+Every number in this README traces to a committed result file with a full
+version manifest; `test/Python/test_traceability.py` checks the tables and
+`scripts/readme_measured.py --check` regenerates them.
+
+- **All 38 models of the suite run on the NPU at `-O0`, `-O1` and `-O2`,**
+  each checked against this project's reference interpreter and against
+  onnxruntime within its precision's tolerance: 114 of 114 cells pass
+  (`experiments/p8/levels/summary.json`).
+- **`npu-run` agrees with OpenVINO's runtime bit for bit** on every blob of
+  the suite (`experiments/p4/suite_o0.json`, and every cell of the levels
+  check).
+- **`-O2` is faster than `-O0` on all four trained CNNs**, by the
+  ablation's rule, and its accuracy is in the optimization levels table:
+  each point estimate within a point of FP32. `mobilenet_v3_small`, whose
+  P7 INT8 headline build collapsed (the INT8 table), is back near FP32 at
+  `-O2`, where the mixed precision policy keeps its most sensitive layers
+  in f16 (ADR 0057; there is no comparison with its own `-O2` build
+  without the policy, which failed its guard: D-0099, corrected by
+  D-0100).
+- **INT8 for every CNN**, calibrated by this project and applied only where
+  the device has shown its quantizers were applied (the D-0080 guard), with
+  NNCF, OpenVINO's own quantizer, measured beside it
+  ([`docs/QUANTIZATION.md`](docs/QUANTIZATION.md)).
+- **A cost model of Intel's compiler output**, with its error on members no
+  fit read, and its weakness stated: it overpredicts the large networks.
+- **Upstream defects in Intel's compiler**, each with a minimal
+  reproduction, listed below.
+
+
+## Quickstart: one model, end to end
+
+After building (below, and [`docs/BUILD.md`](docs/BUILD.md)), on the laptop
+with the NPU, from the repository root. The suite venv is the second venv
+of `docs/BUILD.md`, section 2, made from `requirements-suite.txt`.
+
+```
+C:\dev\venvs\npu-suite\Scripts\python -I scripts\fetch_suite.py --only lenet
+cd python
+..\.venv\Scripts\python -m npu_compile ..\.suite-cache\onnx\synthetic\lenet.onnx --out-dir ..\out\lenet --level O2 --mode both
+cd ..
+.venv\Scripts\python scripts\npu_agreement.py --suite --members lenet --json out\lenet.json --work out\agree
+```
+
+The first line exports `lenet` from its pinned generator and checks its
+hash against `models/suite.json`. The second imports the ONNX model into
+the `npu` dialect, runs `-O2`, lowers to `ovir`, serializes OpenVINO IR,
+and has Intel's compiler build a blob offline for platform 5010 and on the
+device; it prints whether the two blobs are byte identical. The last
+compiles `lenet` again, at `-O0`, in its own work directory, runs that blob
+on the NPU through `npu-run` and through OpenVINO, requires the two to
+agree bit for bit, and compares the output with the reference
+interpreter and with onnxruntime; it prints `lenet: pass` and the worst
+tolerance ratio. `npu-compile`'s options are in
+[`docs/PIPELINE.md`](docs/PIPELINE.md).
 
 ## Measured
 
@@ -140,6 +201,84 @@ every level against the reference interpreter and onnxruntime
 
 <!-- levels:end -->
 
+## Reproducing the results
+
+Each result set has the script that made it, and a summary that CI or a
+`--check` recomputes from the committed files. On the NPU, from a clean
+tree (the files record the commit and refuse a dirty one):
+
+| Result | Command | Doc |
+|---|---|---|
+| The suite on the NPU at `-O0` | `python scripts/npu_agreement.py --suite` | [`docs/PIPELINE.md`](docs/PIPELINE.md) |
+| Timing, the variance study and the regression baseline | `python scripts/run_benchmarks.py`, `scripts/variance_study.py`, `scripts/regression_baseline.py check --work DIR` | [`docs/MEASUREMENT.md`](docs/MEASUREMENT.md) |
+| The cost model | `python -m npu_cost predict`, `scripts/cost_sweep.py`, `scripts/calibrate.py` | [`docs/COST_MODEL.md`](docs/COST_MODEL.md) |
+| INT8: calibration, the guard, accuracy | `scripts/int8_guard.py`, `scripts/evaluate.py`, `scripts/quant_summary.py --check` | [`docs/QUANTIZATION.md`](docs/QUANTIZATION.md) |
+| The levels and the ablation | `scripts/levels_agreement.py run`, `scripts/ablation.py --check` | [`docs/PASSES.md`](docs/PASSES.md) |
+| This README's tables | `python scripts/readme_measured.py --check` | |
+| The report's numbers | `python report/scripts/results_to_tex.py --check` | [`report/`](report/) |
+
+Every gate, and the proof that each can fail, is in
+[`docs/GATES.md`](docs/GATES.md); the evidence for each item of the
+definition of done is in [`docs/RELEASE.md`](docs/RELEASE.md).
+
+## Limitations
+
+- **The native code is Intel's.** Tiling, scheduling and fusion are Intel's
+  compiler's; this project's passes change only the IR it receives
+  (Option 1). Option 2, this project's own code generation for parts of a
+  model, is post-release work ([`docs/PHASE_STATE.md`](docs/PHASE_STATE.md)).
+- **Two members' INT8 builds use DRIVER**, the driver's compiler, not the
+  pinned PLUGIN: `mobilenet_v3_small` and `efficientnet_b0`
+  ([`docs/adr/0054-int8-compiler-type.md`](docs/adr/0054-int8-compiler-type.md)).
+  The reason ADR 0054 gave was corrected by D-0100: the quantizers P7 and P8
+  excluded as dropped by the compiler are in the blob, and were only inert
+  on the device at the guard's four inputs. DRIVER stays for 3.0.0, because
+  switching would change blobs that were measured. Whether ADR 0052's rule
+  would pick another headline configuration with those configurations
+  readmitted cannot be said from the committed selection data.
+- **Accuracy is ImageNetV2 matched frequency**, not the ImageNet validation
+  set (spec Section 6); the real ImageNet step is optional, after the
+  release.
+- **The cost model is a first round.** It is fitted on single op sweeps and
+  overpredicts the networks with the most layers; the second round is
+  after the release.
+- **NNCF fails its check on three of the four trained networks** because of
+  an Intel compiler defect (D-0089), so its accuracy and latency there are
+  not reported.
+- **No energy number.** No NPU power reading is exposed without
+  elevation, and a package figure would charge the NPU with the host's
+  work, so both energy fields are null with their reason
+  ([`docs/adr/0042-energy-measurement.md`](docs/adr/0042-energy-measurement.md)).
+- **The NPU's clock is not controlled.** Every timing is taken after the
+  clock has settled under sustained work, and a single inference on an
+  idle NPU takes longer ([`docs/MEASUREMENT.md`](docs/MEASUREMENT.md)).
+- **Offline compilation needs Windows.** The Linux OpenVINO wheel ships no
+  NPU compiler (D-0075), so CI compiles blobs only on its Windows runners.
+
+## Upstream defects
+
+Found by this project in Intel's software and logged with their evidence
+in [`docs/DEFECT_LOG.md`](docs/DEFECT_LOG.md):
+
+| Defect | What | Upstream |
+|---|---|---|
+| D-0080 | The NPU compiler drops a per tensor FakeQuantize that nothing quantized follows; the reason the D-0080 guard exists | [openvinotoolkit/openvino#40750](https://github.com/openvinotoolkit/openvino/issues/40750) |
+| D-0089 | The NPU compiler computes a depthwise convolution wrongly when its weight quantizer has one range per kernel column, which is how NNCF writes it | [openvinotoolkit/openvino#41576](https://github.com/openvinotoolkit/openvino/issues/41576) |
+| D-0088 | The NPU compiler drops a FakeConvert to FP8 without a word | no issue recorded |
+
+D-0093 and D-0099 were logged as quantizers the compiler drops. The P9
+recheck (`experiments/p9/d0093-recheck/`) showed every one of those pairs
+is in the blob, so neither is a compiler defect as stated, and neither was
+reported (D-0100).
+
+## Versions
+
+Every result file records its own manifest. The release was measured with
+OpenVINO 2026.5.1, the Intel NPU driver 32.0.100.4841, the NPU compiler as
+OpenVINO reports it (PLUGIN 524293, DRIVER 524290), NNCF 3.5.0, LLVM and
+MLIR 23.1.8 built with MSVC 19.44, and Python 3.12, on Windows 11 build
+26300. [`docs/BUILD.md`](docs/BUILD.md) has every tool version.
+
 ## Earlier releases
 
 The simulated machine lines are complete and stay reachable:
@@ -155,23 +294,28 @@ The simulated machine lines are complete and stay reachable:
 
 Native Windows, no WSL. The full instructions, with exact versions, are in
 [`docs/BUILD.md`](docs/BUILD.md). In short, inside a Visual Studio 2022 x64
-developer prompt, with LLVM and MLIR 23.1.8 built once at
-`C:\dev\llvm-project\build`:
+developer prompt, with the published LLVM and MLIR 23.1.8 package extracted
+to `C:\dev\llvm-ci` (`docs/BUILD.md`, section 1a, which also checks its
+SHA-256), or LLVM built from source:
 
 ```
-python -m venv .venv
+py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-lock.txt
 cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release ^
-  -DMLIR_DIR=C:/dev/llvm-project/build/lib/cmake/mlir ^
+  -DMLIR_DIR=C:/dev/llvm-ci/lib/cmake/mlir ^
   -DPython3_EXECUTABLE=C:/dev/npu-mlir/.venv/Scripts/python.exe ^
   -DPython_EXECUTABLE=C:/dev/npu-mlir/.venv/Scripts/python.exe
+cmake --build build
 cmake --build build --target check-npu
 .venv\Scripts\python -m pytest
-.venv\Scripts\python scripts\probe_npu.py
 ```
 
 The repository must live at a path with no spaces (`C:\dev\npu-mlir`), because
-lit and FileCheck do not support them.
+lit and FileCheck do not support them. pytest skips, visibly and with the
+reason, the tests that need the NPU when there is none.
+
+The repository was renamed from `MLIR-Backend-for-a-Simulated-Edge-NPU` to
+`MLIR-Backend-for-an-Edge-NPU`. GitHub redirects the old address.
 
 ## Licence
 
