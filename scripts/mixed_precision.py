@@ -28,8 +28,8 @@ The rule, fixed before any ImageNetV2 run of a changed model (ADR 0057):
    down, and at least one. Writes ``policy.json`` with the candidates.
 3. **Acceptance** (`policy`). A trained member keeps its candidates only if
    its guarded -O2 build with them gets more of the 500 selection images
-   right (top-1, on the NPU) than its guarded build without them
-   (``experiments/p8/accuracy/selection/``). Where the -O2 build without
+   right (top-1, on the NPU) than its guarded build without them (the
+   runs are kept under ``experiments/p8/mixed_precision/acceptance/``). Where the -O2 build without
    them fails its guard, so that no number of it exists, the guarded build
    without them is P7's headline build (byte identical to -O2 without the
    fold and the policy, D-0099); this case was added after the rule,
@@ -69,7 +69,12 @@ from npu_quant import accuracy, audit  # noqa: E402
 
 OUT: Final[Path] = REPO / "experiments" / "p8" / "mixed_precision"
 POLICY: Final[Path] = OUT / "policy.json"
-SELECTION: Final[Path] = REPO / "experiments" / "p8" / "accuracy" / "selection"
+#: The selection runs step 3 compared, copied from
+#: ``experiments/p8/accuracy/selection/`` when the policy was decided: a
+#: rejected member's -O2 changes with the decision, and its later -O2 runs
+#: replace the file there. Guard reports that were replaced the same way are
+#: kept under ``acceptance/guard/``.
+SELECTION: Final[Path] = REPO / "experiments" / "p8" / "mixed_precision" / "acceptance"
 GUARD: Final[Path] = REPO / "experiments" / "p8" / "guard"
 P7_SELECTION: Final[Path] = REPO / "experiments" / "p7" / "accuracy" / "selection"
 SENSITIVITY_SCHEMA: Final[str] = "npu-mixed-precision-sensitivity/1"

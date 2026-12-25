@@ -210,3 +210,23 @@ def test_a_failed_guard_without_the_policy_falls_back_to_the_p7_headline(
         {"members": {"mobilenet_v3_small": {"keep_float": ["y"]}}}
     )
     assert final["members"]["mobilenet_v3_small"]["status"].startswith("rejected")
+
+
+def test_every_acceptance_run_names_a_passing_guard_of_its_blob() -> None:
+    """The selection runs the policy was decided on were guarded: each names
+    a passing report of its own blob, kept beside it if it was replaced."""
+    checked = 0
+    for path in sorted(mixed.SELECTION.glob("*.json")):
+        document = json.loads(path.read_text(encoding="utf-8"))
+        guard = document["manifest"].get("guard")
+        if guard is None:
+            continue
+        name = Path(guard["report"]).name
+        kept = mixed.SELECTION / "guard" / name
+        report_path = kept if kept.is_file() else REPO / guard["report"]
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        assert report["passed"], path.name
+        assert report["blob"]["sha256"] == guard["blob_sha256"], path.name
+        checked += 1
+    if not checked:
+        pytest.skip("no acceptance run is committed yet")
