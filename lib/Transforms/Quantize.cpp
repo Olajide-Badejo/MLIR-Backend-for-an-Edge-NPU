@@ -35,6 +35,7 @@
 #include "llvm/ADT/APFloat.h"
 #include "llvm/ADT/DenseMap.h"
 #include "llvm/ADT/StringMap.h"
+#include "llvm/ADT/StringSet.h"
 #include "llvm/Support/JSON.h"
 #include "llvm/Support/MemoryBuffer.h"
 
@@ -100,9 +101,12 @@ double roundUpToF16(double value) {
 class Quantization {
 public:
   Quantization(ModuleOp module, func::FuncOp function, StringRef config,
-               bool activations)
+               bool activations, ArrayRef<std::string> keepFloat)
       : module(module), function(function), config(config.str()),
-        activations(activations), builder(module.getContext()) {}
+        activations(activations), builder(module.getContext()) {
+    for (const std::string &name : keepFloat)
+      this->keepFloat.insert(name);
+  }
 
   LogicalResult readFile(StringRef path);
   LogicalResult apply();
@@ -112,6 +116,8 @@ private:
   func::FuncOp function;
   std::string config;
   bool activations;
+  /// The ONNX names of the ops the mixed precision policy keeps float.
+  llvm::StringSet<> keepFloat;
   OpBuilder builder;
 
   SmallVector<Operation *> ops;
@@ -121,6 +127,7 @@ private:
 
   std::string keyOf(Value value) const;
   bool quantizedByPolicy(Operation *op) const;
+  bool keptFloat(Operation *op) const;
   LogicalResult checkEntry(const llvm::json::Object &entry);
 
   Value quantizeActivation(Value value, const Quantizer &q);
@@ -144,6 +151,13 @@ bool Quantization::quantizedByPolicy(Operation *op) const {
   if (auto matmul = dyn_cast<npu::MatMulOp>(op))
     return isa_and_nonnull<npu::ConstantOp>(matmul.getRhs().getDefiningOp());
   return false;
+}
+
+/// Whether the mixed precision policy (ADR 0057) keeps `op` float: its
+/// location is the ONNX node name the policy file lists.
+bool Quantization::keptFloat(Operation *op) const {
+  auto name = dyn_cast<NameLoc>(op->getLoc());
+  return name && keepFloat.contains(name.getName().strref());
 }
 
 LogicalResult Quantization::readFile(StringRef path) {
@@ -197,8 +211,12 @@ LogicalResult Quantization::readFile(StringRef path) {
   }
 
   // Every value the policy quantizes has a quantizer, and no other value
-  // does: the file and the policy agree exactly.
+  // does: the file and the policy agree exactly. An op the mixed precision
+  // policy keeps float still has its statistics in the file, which was
+  // written for the whole INT8 policy, and every name it keeps must be an
+  // op the INT8 policy quantizes.
   llvm::StringMap<bool> needed;
+  llvm::StringSet<> kept;
   for (Operation *op : ops)
     if (quantizedByPolicy(op)) {
       std::string key = keyOf(op->getOperand(0));
@@ -207,12 +225,19 @@ LogicalResult Quantization::readFile(StringRef path) {
                << "reads the value " << key
                << ", which the calibration file has no statistics for";
       needed[key] = true;
+      if (keptFloat(op))
+        kept.insert(cast<NameLoc>(op->getLoc()).getName().strref());
     }
   for (const auto &entry : quantizers)
     if (!needed.count(entry.getKey()))
       return module.emitError()
              << "the calibration file names " << entry.getKey()
              << ", which the INT8 policy does not quantize";
+  for (const auto &name : keepFloat)
+    if (!kept.contains(name.getKey()))
+      return module.emitError()
+             << "keep-float names " << name.getKey()
+             << ", which is not an op the INT8 policy quantizes";
   return success();
 }
 
@@ -422,7 +447,7 @@ LogicalResult Quantization::quantizeBias(Operation *consumer, unsigned operand,
 LogicalResult Quantization::apply() {
   SmallVector<Operation *> targets;
   for (Operation *op : ops)
-    if (quantizedByPolicy(op))
+    if (quantizedByPolicy(op) && !keptFloat(op))
       targets.push_back(op);
   for (Operation *op : targets) {
     Value input = op->getOperand(0);
@@ -467,7 +492,8 @@ struct NPUQuantizePass : public npu::impl::NPUQuantizeBase<NPUQuantizePass> {
                          << functions.size();
       return signalPassFailure();
     }
-    Quantization quantization(module, functions.front(), config, activations);
+    Quantization quantization(module, functions.front(), config, activations,
+                              keepFloat);
     if (failed(quantization.readFile(calibration)) ||
         failed(quantization.apply()))
       return signalPassFailure();
