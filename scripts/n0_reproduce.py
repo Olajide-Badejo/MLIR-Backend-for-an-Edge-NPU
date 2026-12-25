@@ -103,6 +103,8 @@ def scrub(text: str) -> str:
 
 def loaded_modules() -> list[str]:
     """The full paths of every module loaded in this process (Windows)."""
+    if sys.platform != "win32":  # Windows only; also tells mypy so on Linux
+        raise OSError("Windows only")
     import ctypes
     from ctypes import wintypes
 

@@ -187,6 +187,8 @@ def tree_gb(root: Path) -> float:
 
 def version_info(path: Path) -> dict[str, str]:
     """The VS_VERSION_INFO strings of a PE file (Windows)."""
+    if sys.platform != "win32":  # Windows only; also tells mypy so on Linux
+        raise OSError("Windows only")
     import ctypes
     from ctypes import wintypes
 
