@@ -43,7 +43,6 @@ REPO = Path(__file__).resolve().parents[2]
 OUT = REPO / "report" / "generated"
 RECHECK = REPO / "experiments" / "p9" / "d0093-recheck"
 QDQ_GUARD = REPO / "experiments" / "p9" / "mb-qdq-guard"
-REGRESSION = REPO / "experiments" / "p9" / "regression-rc"
 
 # The generated files' own header, as strings: reuse would read the tags as
 # this file's (D-0092).
@@ -97,6 +96,7 @@ CPU = "experiments/p8/cpu/summary.json"
 PRESENCE = "experiments/p9/d0093-recheck/presence.json"
 CLAMP = "experiments/p9/d0093-recheck/clamp.json"
 DETERMINISM = "experiments/p9/d0093-recheck/determinism.json"
+RC_CHECK = "experiments/p9/regression-rc/check.json"
 V2 = ("datasets", "imagenetv2")
 MV3 = (*V2, "mobilenet_v3_small", "runs")
 EFF = (*V2, "efficientnet_b0", "runs")
@@ -191,6 +191,10 @@ MACROS: tuple[Macro, ...] = (
         ("rows", 0, "outputs_differing_from_the_first_run"),
         "d",
     ),
+    # The release candidate against the regression baseline (P9).
+    Macro("RegressionMembers", RC_CHECK, ("findings",), "count"),
+    Macro("RegressionConfirmed", RC_CHECK, ("confirmed",), "count"),
+    Macro("RegressionCondition", RC_CHECK, ("condition",), "str"),
 )
 
 
