@@ -1,0 +1,42 @@
+% SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+%
+% SPDX-License-Identifier: MIT
+
+\section{Measurement methodology and bands}
+\label{sec:measurement}
+
+\paragraph{The protocol.} A cell is one member at one level with one
+compiler type. It runs in six sessions, each a fresh process, spread over
+more than an hour. Each session warms the device for two seconds and then
+times two hundred runs back to back (ADR 0041). The warmup matters: from
+idle, device time falls to about half over the first few hundred
+milliseconds of sustained work, so the numbers here are for a busy NPU,
+and a single inference on an idle one takes longer. A cell reports the
+median over sessions with the lowest and highest session median. Device
+time is the difference of the device's two timestamps; host latency adds
+submission and the waits; throughput is measured through OpenVINO with
+four requests in flight (ADR 0040).
+
+\paragraph{The manifest.} Every result file records the git commit and
+whether the tree was clean, the NPU driver version, the compiler version
+and type, the OpenVINO version, the device architecture, the power source
+and the power mode (ADR 0039), and a content hash. A change of driver,
+compiler or OpenVINO asks for a re-baseline.
+
+\paragraph{Bands and the regression check.} The regression baseline gives
+each member a band per metric, derived from the variance study (ADR 0044):
+twice the largest session deviation, with floors. A session outside its
+band is an excursion; a confirming session decides whether it repeats,
+and only a repeated excursion is a failure. The bands come from one UTC
+day; P8 checked them on another day, cold and warm, with no confirmed
+failure, and P9 checked them again on the release candidate
+(Section~\ref{sec:correctness}).
+
+\paragraph{Predictions.} Each claimed gain had a prediction committed in
+an earlier commit than the cells that answer it, never edited afterwards,
+and a test checks the order in git. The ablation rule (ADR 0060) calls a
+gain or a loss only when the two variants' session envelopes do not
+overlap and both sessions agree. Its null control, two measurements of
+one blob, called a change in \NullFalseChanges{} of \NullComparisons{}
+comparisons, all on microbenchmarks: the rule is liberal on very short
+runs, and no verdict in this report rests on a microbenchmark.

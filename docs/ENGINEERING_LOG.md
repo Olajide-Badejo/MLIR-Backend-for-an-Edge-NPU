@@ -7805,3 +7805,99 @@ arrive quantized, were not, as in every phase before.
 **Device time used.** About 2 hours 10 minutes: bands 13 minutes, guards
 about 45, prepare about 12, the two latency sessions 40, the levels check
 about 15, the selection and ImageNetV2 runs 3.
+
+## 2026-12-25 Phase v3 P9: the release, and a verdict the guard never had the evidence for
+
+**What P9 built.**
+- `docs/RELEASE.md`, the definition of done of spec Section 21 with the
+  evidence and a re-verify command per item, and `docs/GATES.md`, every
+  gate with its red proof.
+- The report under `report/` (ADR 0062), every number a generated macro,
+  and its workflow.
+- The README written from the results; `docs/ARCHITECTURE.md`; an index of
+  the docs; the docs reviewed against P5 to P8.
+- The `mb_qdq_*` members through the D-0080 guard.
+- The correction of D-0093 and D-0099 (D-0100).
+
+**The upstream double check found this project's mistake.** Before
+reporting D-0093 and D-0099 upstream, the cases were rerun in the
+repository (`experiments/p9/d0093-recheck/`, at aab6623 with a clean
+tree). The guard's verdict reproduced: the device output did not move
+when the pair was removed, at the guard's four inputs, in eight of the
+nine cases, and moved by 0.44 of the reference's change in the ninth.
+But compiled without the pair, every one of the nine models gives a
+different blob whose outputs differ from the original's on 4 to 22 of
+28 inputs (four images at five gains, eight noise seeds). The pairs are
+in the blobs. A sparse rounding effect reaches the output only where it
+tips a later quantizer, and on the device that happened on none of the
+guard's four inputs. The guard's gate was never wrong in the unsafe
+direction, only its word: "dropped" became "inert on the device at the
+guard's inputs" (D-0100), with a presence stage that tells the two
+apart. The consequences are written where the claims were: ADR 0054's
+reason for DRIVER does not hold, DRIVER stays for 3.0.0, and whether the
+headline rule would choose differently cannot be said from data that was
+never measured. Nothing was reported upstream for these two.
+
+**The QDQ members pass the guard.** The guard now takes the pairs from
+the imported IR of a QDQ ONNX member. All four pass with PLUGIN, ratio
+1.000, the planted red proof failing as required, on blobs byte identical
+to the ones P4, P5 and P8 measured. Nothing needed flagging.
+
+**Every gate got a red proof.** Most had one. The ones that did not:
+the five linters, pytest itself, every summary `--check`, the levels
+check, check-npu, the dialect references' staleness step, the suite's
+hash check and the report's `--check`, each now a test that feeds the
+gate an input it must refuse. A first version of the README check's red
+test passed for the wrong reason: the changed digit was outside the
+generated sections, which the check does not read. It now changes a digit
+inside one. The PDF build has a recorded red run: at 9750f55, the report
+from `git archive` builds with tectonic 0.17.0 and exits 0, and with one
+undefined control sequence added to `sections/introduction.tex` it exits
+1 with "Undefined control sequence".
+
+**QA from a fresh clone.** `main` at 827ccfd cloned into
+`C:\dev\npu-mlir-qa`, built by following `docs/BUILD.md` with the
+published LLVM package (its SHA-256 equal to the published one), a fresh
+venv from the lock and a fresh suite venv from `requirements-suite.txt`:
+- configure and build clean; `check-npu` 129 of 129;
+- `pytest -m "not npu"`: 660 passed, 82 skipped, 12 deselected, in 19
+  minutes;
+- `fetch_suite.py --only lenet` reproduced the pinned hash;
+  `npu_compile` on `lenet` at `-O0` and at `-O2` with `--mode both` gave
+  one blob offline and on the device;
+- `npu_agreement.py --suite --members lenet` with a relative `--work`
+  failed: D-0101, npu-compile runs in `python/` and was given the
+  relative path. Fixed at 4c58f06 with a test that failed first; at that
+  commit, in the same clone, `lenet` passed (worst ratio 0.193).
+
+What the docs lacked: BUILD.md described only the source build of LLVM,
+not the package CI uses, and never said how to make the suite venv; the
+README had no quickstart; PIPELINE.md did not know the levels. All fixed.
+The clone was deleted after `git status` showed nothing but ignored
+build output.
+
+**The regression check of the release candidate.** At 6ed35fc, the
+branch head after the docs, with a clean tree, warm: 30 clean rebuilds of
+`build-ci` over 10.2 minutes, then `regression_baseline.py check` over the
+38 members (07:33 to 07:40 UTC). Every blob and every output hash held.
+Two members had a host latency median outside its band in the first
+session, `conv_bn_relu_stack` (190.90 us against [54.48, 96.38]) and
+`mb_matmul_m197_k192_n576_f32` (112.60 us against [45.05, 111.25]); the
+confirming session repeated neither. Host latency is the metric that
+feels the rest of the machine, and this was the harsher of the two
+conditions. No confirmed failure, no defect
+(`experiments/p9/regression-rc/`).
+
+**Device time used.** About 20 minutes: the D-0093 and D-0099 recheck
+about 10 (its clamp stage is CPU only), the four QDQ guards 1, the fresh
+clone's quickstart 2, the regression check about 7.
+
+**The orchestrator's verification.** At 4f41792, on a clean tree and AC
+power, two clean check-npu builds passed, then the full pytest gave 793
+passed, 1 failed and 5 skipped. The failure was
+`test_regression_baseline.py::test_the_device_check_passes_and_goes_red`:
+`lenet` device time medians of 40.9 and 42.0 us in its two sessions,
+against the band [29.04, 36.74], after 24 minutes of device tests. The
+blob was unchanged (32ea2db6eebe), and the test passed when run alone
+straight after. Lints and every `--check` tool were clean. No defect is
+logged; it is post-release item 13 in `docs/PHASE_STATE.md`.

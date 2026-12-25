@@ -21,6 +21,36 @@ re-baselining.
 Each entry gives the date, the phase, what breaks, why, and what a reader who
 depended on the old behaviour should do.
 
+## From v2 to v3, plainly
+
+Release 3.0.0 is not an upgrade of 2.0.0. It is a different compiler for a
+different machine, built in the same repository.
+
+| | v2 (`v2.0.0`, e1a94d3) | v3 (3.0.0) |
+|---|---|---|
+| Target | a simulated edge NPU, defined by this project | the Intel NPU 5010 in the owner's laptop, a real device |
+| Native code | this project's ISA, binary format and encoder | Intel's NPU compiler, from OpenVINO IR (spec Option 1) |
+| Execution | this project's C++ simulator | the device, through Level Zero (`npu-run`) or OpenVINO |
+| Performance numbers | simulated cycles from an analytical cost model | measured device time and host latency, as distributions with a full version manifest |
+| Dialects | a tensor dialect and an instruction dialect with an explicit memory model | `npu` (tensor level) and `ovir` (OpenVINO opset) |
+| Tools | `npu-opt`, the encoder, the simulator | `npu-opt`, `npu-translate`, `npu-run`, `npu-objdump`, `npu-compile` (Python) |
+| Toolchain | its own LLVM pin | LLVM and MLIR 23.1.8 built with MSVC, Python 3.12, OpenVINO 2026.5.1, native Windows |
+| Repository | `MLIR-Backend-for-a-Simulated-Edge-NPU` | renamed `MLIR-Backend-for-an-Edge-NPU`; GitHub redirects the old address |
+
+**Nothing of v2 builds or runs from the v3 tree**, and no v2 number is
+comparable with a v3 number: a simulated cycle count and a measured device
+time are different quantities. v2 stays at the tag `v2.0.0` and on the
+branch `v2`, v1 at `v1.0.0` and on `v1`.
+
+**Ported on purpose, each under an ADR naming its source commit** (spec
+Section 5): the ONNX importer core and mapping table (ADR 0027), the
+seeded model generator, the numpy reference interpreter (ADR 0029), the
+result schema, manifest and content hash (ADR 0039), the regression
+baseline tooling, the dash lint, the REUSE setup (ADR 0017), the coverage
+scripts, and the report's structure (ADR 0062). The kept logs
+(`CHANGELOG.md`, `docs/ENGINEERING_LOG.md`, `docs/DEFECT_LOG.md`) continue
+across the line; ADRs continue from 0015 and defects from D-0073.
+
 ## Entries
 
 ### 2026-12-22, P0: the v2 source tree is removed
@@ -66,3 +96,20 @@ depended on the old behaviour should do.
   type PLUGIN at version 524293, OpenVINO 2026.5.1, architecture 5010. A
   change of any of these asks for a re-baseline (`regression_baseline.py
   check`, exit 4), recorded here.
+
+### 2026-12-25, P9: the guard names a quantizer inert on the device, not dropped
+
+- **What breaks:** the D-0080 guard report (`npu-int8-guard/2`). In a
+  report written from P9 on, the differential's list of quantizers below
+  the ratio threshold is `device_inert`, not `dropped`, and each row has a
+  `verdict`. A report can carry a `presence` block (`int8_guard.py --stage
+  presence`). The configuration `imported` is new: it guards the pairs a
+  QDQ ONNX member imports with.
+- **Why:** D-0100. A zero device change at the guard's few inputs does
+  not show that the compiler dropped the pair; the P9 recheck found every
+  such pair in its blob.
+- **What to do instead:** read the list through
+  `npu_quant.guard.device_inert()`, which reads both keys. Reports
+  committed before P9 keep `dropped`; they are results and are not
+  rewritten. The gate (`passed`) is unchanged.
+

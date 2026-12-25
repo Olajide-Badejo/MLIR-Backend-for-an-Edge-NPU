@@ -64,7 +64,7 @@ def image_tensors(
     sidecar = scratch / f"{name}.json"
     shape = (len(samples), 3, transform.crop, transform.crop)
     # The key is the transform's parameters, not its name: models whose
-    # transforms are the same share one cache (D-0093).
+    # transforms are the same share one cache (D-0094).
     key = {
         "listing_sha256": dataset.listing_sha256(listing),
         "resize": transform.resize,

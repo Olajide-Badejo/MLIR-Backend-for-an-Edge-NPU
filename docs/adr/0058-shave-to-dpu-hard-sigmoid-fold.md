@@ -70,10 +70,12 @@ time) to 0. Both conditions of ADR 0060 hold, so the fold stays in -O2.
 by a convolution, so the fold changes no other module (the leave one out
 variant exists only for `mobilenet_v3_small`).
 
-**A defect it exposes.** With the fold and without the mixed precision
-policy, DRIVER drops the quantizer `node_mean_4/dequantize` of
-`mobilenet_v3_small` (D-0099, upstream, the D-0093 family); the D-0080
-guard catches it. The shipped -O2 build (fold and policy) and the build
+**A guard failure it exposes.** With the fold and without the mixed
+precision policy, the quantizer `node_mean_4/dequantize` of
+`mobilenet_v3_small` shows no device change on the guard's inputs under
+DRIVER, and the D-0080 guard fails the build (D-0099). P8 read this as an
+upstream drop; P9 showed the pair is in the blob, inert on the device at
+the guard's inputs only (D-0100). The shipped -O2 build (fold and policy) and the build
 without the fold both pass their guards.
 
 **The prediction** (`p8-o2-latency`, fold part): ratio, verdict and

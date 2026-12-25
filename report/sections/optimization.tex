@@ -1,0 +1,52 @@
+% SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+%
+% SPDX-License-Identifier: MIT
+
+\section{Optimization levels and ablation}
+\label{sec:optimization}
+
+\paragraph{\texttt{-O1}.} Canonicalization with eight named patterns of
+this project, among them a batch normalization fold, then common
+subexpression elimination (ADR 0056). The prediction, committed first, was
+a gain near nothing, because Intel's compiler does the same. It held: for
+every member but \texttt{conv\_bn\_relu\_stack} the \texttt{-O1} blob is
+byte identical to the \texttt{-O0} blob, and on that member the change in
+device time is within the overlap of the sessions.
+
+\paragraph{\texttt{-O2}.} The decisions Intel's compiler does not make
+(ADR 0059): \texttt{npu-fold-hard-sigmoid}, which folds a hard sigmoid
+read from a convolution into the convolution followed by a clamp, a
+SHAVE to DPU rewrite chosen from the measured profiles (ADR 0058); then
+\texttt{npu-quantize} at the headline configuration with the mixed
+precision policy; then the hygiene.
+
+\paragraph{The ablation.} Each piece was measured leave one out in two
+sessions with the compiler, its type, the driver and OpenVINO fixed (ADR
+0060). Quantization is the gain of \texttt{-O2} on the trained CNNs: on
+\texttt{resnet18} the build with it runs in \QuantizeRatioResNet{} of the
+device time of the build without it. It loses on the small synthetic
+graphs \texttt{lenet\_batched}, \texttt{resnet\_block} and
+\texttt{inception\_block}, and the profiles do not show why. The fold
+takes the device time of \texttt{mobilenet\_v3\_small} to \FoldRatio{}
+of the build without it, and its \FoldHSigmoidLayers{} hard sigmoid
+layers leave SHAVE. Mixed precision costs
+\texttt{efficientnet\_b0} no device time beyond the overlap.
+Table~\ref{tab:levels} gives the levels on the trained CNNs. Everything
+below the IR is Intel's compiler's work at every level; a difference
+between levels is what this project's passes changed in the IR it
+receives.
+
+\paragraph{CPU partitioning.} Measured and not built (ADR 0061): no
+subgraph of the suite runs faster end to end on the CPU when the transfer
+is counted. The largest candidate, ViT-Tiny's attention layers, take
+\AttentionCpuUs{} microseconds on the CPU against \AttentionShaveUs{} of
+SHAVE time.
+
+\begin{table}[ht]
+\centering
+\caption{The levels on the trained CNNs: device time per session in
+microseconds, the verdict of ADR 0060, and ImageNetV2 top-1 at
+\texttt{-O2} with paired deltas.}
+\label{tab:levels}
+\input{generated/tab_levels}
+\end{table}

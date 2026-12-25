@@ -1,0 +1,35 @@
+% SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+%
+% SPDX-License-Identifier: MIT
+
+\section{Post-release work}
+\label{sec:post}
+
+\paragraph{Option 2: native code generation.} Intel's compiler is public
+under Apache 2.0 and contains the NPU 5010's sources down to register
+level dialects. The plan (spec Section 19) builds it from source and
+reproduces the installed compiler's blob for one convolution (N0), writes
+hardware notes from those sources only (N1), hands this project's IR to
+Intel's backend at an intermediate level (N2), and then emits native
+graphs for a minimal subset (N3) and a small network (N4). N3 and N4 run
+untested blobs on the device and need the owner present. N0 may show the
+approach is not viable on this driver, which would be a legitimate
+outcome.
+
+\paragraph{The cost model's second round.} A sweep of chained models in
+which the measured layer sits inside the chain, a wall model that accounts
+for overlap, calibration on those sweeps only, and validation on networks
+outside the suite, which is spent as a validation set, with a new
+prediction committed first (owner decision of 2026-12-24).
+
+\paragraph{Real ImageNet.} The ILSVRC validation set as a second
+evaluation backend that reads a local folder pinned by a committed
+listing, run locally, with numbers beside the ImageNetV2 ones (owner
+request of 2026-12-23).
+
+\paragraph{From this release.} Revisit the compiler type of
+\texttt{efficientnet\_b0} and \texttt{mobilenet\_v3\_small} and the nine
+excluded configurations now that D-0100 removed the reason for excluding
+them; an outlier robust band rule; verify the NPU\_5\_0 assumption; a C++
+coverage route; energy; what drives the clock; and the torchvision
+weights' licence.

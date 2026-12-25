@@ -1,0 +1,69 @@
+% SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+%
+% SPDX-License-Identifier: MIT
+%
+% The report of release 3.0.0. Structure ported from v1's report/main.tex at
+% b276195 (ADR 0062). Every number is a macro of generated/macros.tex or a
+% cell of a generated table, written by scripts/results_to_tex.py from
+% committed results; test/Python/test_report_macros.py traces them.
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs}
+\usepackage{adjustbox}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+
+\input{generated/macros}
+
+% Long code names in running text break lines more easily than they hyphenate.
+\sloppy
+
+\title{An MLIR Compiler for the Intel NPU 5010\\[0.3em]
+  \large Release 3.0.0}
+\author{Olajide Badejo}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This report describes release 3.0.0 of an MLIR based compiler that takes
+trained ONNX models to the Intel NPU 5010 in a laptop and runs them there.
+The project owns the ONNX frontend, two MLIR dialects, the passes on them,
+a serializer to OpenVINO IR, a Level Zero runtime, the references every
+device output is checked against, and the measurement. Intel's NPU compiler
+generates the native code from the OpenVINO IR. All \SuiteMembers{} members
+of the model suite run on the NPU at three optimization levels and pass two
+references at each. Every timing is a distribution measured on the device
+with a full version manifest, and every gain is credited to one of this
+project's passes only by a leave one out ablation with Intel's compiler and
+driver held fixed. Post-training INT8 quantization owned by this project is
+the main gain of the highest level; one SHAVE to DPU rewrite is the other.
+The report states what was measured and what was not, including four
+upstream findings, two of which a recheck in the last phase withdrew.
+\end{abstract}
+
+\tableofcontents
+
+\input{sections/introduction}
+\input{sections/target}
+\input{sections/architecture}
+\input{sections/dialects}
+\input{sections/frontend}
+\input{sections/codegen}
+\input{sections/runtime}
+\input{sections/measurement}
+\input{sections/costmodel}
+\input{sections/quantization}
+\input{sections/optimization}
+\input{sections/correctness}
+\input{sections/limitations}
+\input{sections/upstream}
+\input{sections/postrelease}
+\input{sections/conclusion}
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}

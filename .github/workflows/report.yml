@@ -1,0 +1,80 @@
+# SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+#
+# The report of release 3.0.0 (docs/adr/0062). On a push that touches
+# report/** or the files its numbers come from, and on demand: check that
+# report/generated/ is what report/scripts/results_to_tex.py writes from
+# the committed results, build the PDF with tectonic, and keep it as an
+# artifact. The tectonic release binary is pinned by version and sha256.
+
+name: report
+
+on:
+  push:
+    paths:
+      - "report/**"
+      - "experiments/**"
+      - "scripts/readme_measured.py"
+      - ".github/workflows/report.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: report-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.12"
+  TECTONIC_VERSION: "0.17.0"
+  TECTONIC_SHA256: "8533d07f9ccbd7a65824b9e0459041bca34af1eb33daba48f59215593753a3b7"
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install the lock file
+        run: |
+          set -euxo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements-lock.txt
+
+      # A stale macro or table is a red build, never a silent rebuild: the
+      # committed files must already be what the results give.
+      - name: The generated macros and tables are current
+        run: python report/scripts/results_to_tex.py --check
+
+      - name: Install tectonic
+        run: |
+          set -euo pipefail
+          name="tectonic-${TECTONIC_VERSION}-x86_64-unknown-linux-musl.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$name" \
+            "https://github.com/tectonic-typesetting/tectonic/releases/download/tectonic%40${TECTONIC_VERSION}/$name"
+          echo "${TECTONIC_SHA256}  $RUNNER_TEMP/$name" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/$name" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/tectonic" --version
+
+      - name: Build the PDF
+        working-directory: report
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/tectonic" -X compile main.tex
+          test -s main.pdf
+
+      - name: Upload the PDF
+        uses: actions/upload-artifact@v7
+        with:
+          name: npu-mlir-report
+          path: report/main.pdf
+          if-no-files-found: error

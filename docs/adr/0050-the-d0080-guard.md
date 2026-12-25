@@ -93,11 +93,13 @@ for the same IR and blob sha256 passed (`evaluate.py`,
 checks every committed INT8 accuracy file.
 
 **Compiler type.** The guard runs with either compiler type, and each
-report names its own. PLUGIN dropped quantizers of `efficientnet_b0` and
-`mobilenet_v3_small` (D-0093). Under the brief's rule those two members
-are measured with DRIVER, and their DRIVER builds are guarded the same way
-(ADR 0054). DRIVER drops quantizers too, in other configurations, which
-the guard catches the same way.
+report names its own. Under PLUGIN the guard found quantizers of
+`efficientnet_b0` and `mobilenet_v3_small` below its threshold, which P7
+read as dropped by the compiler (D-0093; corrected by D-0100: they are in
+their blobs, inert on the device at the guard's inputs). Under the
+brief's rule those two members are measured with DRIVER, and their DRIVER
+builds are guarded the same way (ADR 0054). Under DRIVER the guard found
+such quantizers too, in other configurations.
 
 ## Results
 
@@ -105,7 +107,7 @@ All 104 reports are in `experiments/p7/guard/`: eleven CNNs in eight
 configurations with PLUGIN, plus the two DRIVER members in eight with
 DRIVER. Their summary is in `experiments/p7/summary.json` under `guard`.
 
-| Model | Compiler type | Configurations passed | Activation quantizers | Differential ratio, lowest to highest | Dropped | Inert | Red proof | Profile, DPU layers |
+| Model | Compiler type | Configurations passed | Activation quantizers | Differential ratio, lowest to highest | Inert on the device at the guard's inputs (P7: dropped) | Inert in the reference | Red proof | Profile, DPU layers |
 |---|---|---|---|---|---|---|---|---|
 | `resnet18` | PLUGIN | 8 of 8 | 18 | 0.88 to 1.16 | none | 0 | planted | 21/21 |
 | `mobilenet_v2` | PLUGIN | 8 of 8 | 53 | 0.70 to 1.33 | none | 0 | planted | 53/53 |
@@ -121,10 +123,11 @@ DRIVER. Their summary is in `experiments/p7/summary.json` under `guard`.
 | `conv_bn_relu_stack` | PLUGIN | 8 of 8 | 3 | 0.97 to 1.28 | none | 0 | planted | 3/3 |
 | `dilated_stack` | PLUGIN | 8 of 8 | 2 | 1.00 to 1.00 | none | 0 | planted | 2/2 |
 
-- **Dropped quantizers were found, and only by the differential.** Eight
-  reports fail, and all eight passed the bound check. In seven of them the
-  device's effect is exactly 0, so the pair was missing from the compiled
-  blob. In the eighth, `efficientnet_b0` at `percentile-asymmetric` under
+- **Eight reports fail, and only the differential caught them.** All
+  eight passed the bound check. In seven of them the device's effect is
+  exactly 0 on the guard's inputs, which P7 read as the pair missing from
+  the compiled blob; P9 showed the pair is there (see the correction
+  below). In the eighth, `efficientnet_b0` at `percentile-asymmetric` under
   PLUGIN, the device's effect is 0.96 against the reference's 2.17. That
   is a ratio of 0.44, with a direction unrelated to the quantizer's
   (cos -0.005).
@@ -155,3 +158,18 @@ DRIVER. Their summary is in `experiments/p7/summary.json` under `guard`.
   evidence of that.
 - A configuration that fails is excluded from every INT8 table and listed
   with its reason.
+
+## Correction (2026-12-25, P9, D-0100)
+
+The P9 recheck (`experiments/p9/d0093-recheck/`) found every pair the guard called dropped in its blob: compiled with and without the pair, the two blobs' NPU outputs differ on 4 to 22 of 28 inputs in all nine cases (eight of P7, one of P8). A zero device change on the guard's four inputs at one scale showed the pair inert on the device at those inputs, not absent; its effect there is mostly rounding that reaches the outputs only where it tips a later quantizer. D-0093 and D-0099 are not compiler defects as far as shown, and the guard's verdict is now named `device_inert`.
+
+What stays: the gate. A quantizer below the threshold still fails the
+report, so every number of 3.0.0 comes from a build whose quantizers all
+changed the device's output on the guard's inputs; excluding a build
+never produced a wrong number. What changes: the verdict's name, and the
+docs. `int8_guard.py --stage presence` now separates a pair that is in
+the blob from one the inputs cannot distinguish, without changing
+`passed`. The four `mb_qdq_*` microbenchmarks, which arrive quantized,
+passed the guard in P9 (`--configs imported`,
+`experiments/p9/mb-qdq-guard/`), so every INT8 build of 3.0.0 is now
+guarded.

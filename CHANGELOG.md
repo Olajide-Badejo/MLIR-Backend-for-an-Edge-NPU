@@ -4,13 +4,82 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to follow
 Semantic Versioning once a release is tagged.
 
-## Unreleased (3.0.0)
+## [3.0.0] - 2026-12-25
 
 Release 3.0.0 rebuilds the compiler from scratch for the Intel NPU 5010 in
 place of the simulated edge NPU. The repository is renamed
 `MLIR-Backend-for-an-Edge-NPU`. The section headed `[2.0.0]` below holds the
 v2 line's entries, which shipped as `v2.0.0` (tag at e1a94d3); they are left as
 written.
+
+In brief, per phase:
+- **P0**, foundations: native Windows and MSVC, LLVM and MLIR 23.1.8 as a
+  published package, CI with an offline compile for the NPU 5010.
+- **P1**, the hardware walking skeleton: `npu-run` on Level Zero,
+  `npu-objdump`, the oracle against OpenVINO and the profile cross-check.
+- **P2**, the `npu` dialect, its verifiers and the census of the suite.
+- **P3**, the ONNX frontend, the reference interpreter and the 38 member
+  model suite.
+- **P4**, the `ovir` dialect, the serializer to OpenVINO IR version 11,
+  `npu-compile`, the derived FP16 tolerance, and the whole suite on the
+  NPU.
+- **P5**, measurement: the harness, the variance studies, the settled
+  clock, and the regression baseline.
+- **P6**, a cost model of Intel's compiler output, validated on members no
+  fit read.
+- **P7**, INT8 post-training quantization with this project's calibration
+  and pass, the D-0080 guard, ImageNetV2 accuracy and NNCF beside it.
+- **P8**, `-O1` and `-O2`, each pass credited only with what its leave one
+  out ablation shows.
+- **P9**, the release: the docs and the report, the gates' red proofs, the
+  QDQ members' guard, the correction of D-0093 and D-0099, and the checks
+  of the release candidate.
+
+### Phase P9: the release
+
+- **The definition of done, with evidence** (`docs/RELEASE.md`), one row
+  per item of spec Section 21, each with the command that re-verifies it
+  (`test/Python/test_release.py`).
+- **Every gate proven able to fail** (`docs/GATES.md`). New red proofs in
+  `test/Python/test_gates_red.py` for the linters, pytest, every summary
+  `--check` tool and the README check, the levels check, check-npu, the
+  dialect references' staleness step and the suite's hash check; the two
+  that need the build run by name in CI's build-and-test job. A red test
+  for the report's `--check`; a recorded red run of the PDF build.
+- **The report** (`report/`, ADR 0062): ported in form from v1 (b276195),
+  every number a macro generated from committed results by
+  `report/scripts/results_to_tex.py` and traced by
+  `test/Python/test_report_macros.py`; built with tectonic in
+  `.github/workflows/report.yml` and kept as an artifact.
+- **The docs set.** `docs/ARCHITECTURE.md` and an index of the docs,
+  `docs/README.md`; BUILD with the published LLVM package and the suite
+  venv; PIPELINE and MEASUREMENT with the levels; QUANTIZATION with P8's
+  mixed precision; BREAKING_CHANGES states v2 to v3 plainly.
+- **The README** written from the results: what the project owns and what
+  is Intel's, the headline results, a one model quickstart, how to
+  reproduce, the limitations, the upstream defects, the versions.
+- **The QDQ members through the D-0080 guard.** `int8_guard.py` takes the
+  quantizer pairs from the imported IR of a QDQ ONNX member; the four
+  `mb_qdq_*` microbenchmarks pass with PLUGIN on the blobs P4, P5 and P8
+  measured (`experiments/p9/mb-qdq-guard/`). PHASE_STATE's open question 9
+  is closed.
+- **D-0093 and D-0099 corrected (D-0100).** The guard's differential read
+  "no device change at the four guard inputs" as "the compiler dropped
+  the pair". The recheck (`experiments/p9/d0093-recheck/`) found every one
+  of the nine pairs in its blob. The verdict is now "inert on the device
+  at the guard's inputs", with a presence stage
+  (`int8_guard.py --stage presence`); the gate is unchanged. ADRs 0050,
+  0054, 0055 and 0057, QUANTIZATION and PASSES carry the correction.
+  DRIVER stays for `efficientnet_b0` and `mobilenet_v3_small` in 3.0.0.
+- **QA from a fresh clone** of `main` with the published LLVM package:
+  `check-npu` and the non-device pytest pass, and the quickstart runs on
+  the NPU. It found D-0101 (`npu_agreement.py` and a relative `--work`,
+  fixed with a test) and the gaps in BUILD.md fixed above.
+- **The regression check of the release candidate** at 6ed35fc, warm, 38
+  of 38; two single session host latency excursions, both cleared by the
+  confirming session (`experiments/p9/regression-rc/`).
+- **Upstream:** D-0089 reported as openvinotoolkit/openvino#41576.
+- **Version** 3.0.0 in `pyproject.toml`.
 
 ### Phase P8: -O1 and -O2, each pass by ablation
 
@@ -46,8 +115,9 @@ written.
   `scripts/cpu_partition.py`, `experiments/p8/cpu/`).
 - **A traced README section** of -O0, -O1 and -O2 device time and
   accuracy for the trained CNNs.
-- **Defects:** D-0099 (upstream, DRIVER drops a quantizer of
-  `mobilenet_v3_small` with the fold and without the policy).
+- **Defects:** D-0099 (the guard fails `mobilenet_v3_small` with the
+  fold and without the policy; logged as an upstream drop, which P9
+  withdrew: the pair is in the blob, D-0100).
 - **Predictions:** `p8-o1-hygiene`, `p8-o2-latency`, `p8-cpu-partition`
   and `p8-mixed-precision-accuracy`, each committed before its cells and
   answered in ADRs 0056 to 0061.
@@ -85,10 +155,12 @@ written.
   - A per model red proof, and the profile check.
   - Every INT8 accuracy, SQNR and latency number refuses a blob without a
     passing report. 104 reports, 96 passing.
-- **The compiler type of INT8 results** (ADR 0054). The guard found the
-  compiler dropping quantizers in `efficientnet_b0` and
-  `mobilenet_v3_small` (D-0093), so those two members use DRIVER, with
-  FP16 measured under DRIVER too.
+- **The compiler type of INT8 results** (ADR 0054). The guard failed
+  PLUGIN builds of `efficientnet_b0` and `mobilenet_v3_small` on a
+  quantizer with no device change at its inputs, logged as the compiler
+  dropping quantizers (D-0093; P9 showed the pairs are in their blobs,
+  D-0100), so those two members use DRIVER, with FP16 measured under
+  DRIVER too.
 - **Accuracy** (`npu_quant.accuracy`, `scripts/evaluate.py`).
   - Top-1 and top-5 with Wilson intervals, and paired deltas, for FP32 on
     the CPU and FP16, eight INT8 configurations and NNCF on the NPU.

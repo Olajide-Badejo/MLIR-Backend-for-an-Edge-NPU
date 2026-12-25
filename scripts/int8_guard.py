@@ -10,6 +10,13 @@
     python scripts/int8_guard.py --work DIR --members a,b --configs O2[,O2-no-P]
         --compiler-type member --out experiments/p8/guard
 
+The configuration ``imported`` (P9) guards a member that arrives
+quantized, the `mb_qdq_*` microbenchmarks: its quantizer pairs are the ones
+the QDQ ONNX model imports with, its build is the -O0 import with no
+calibration file, and its weights only model is the same module with every
+activation pair removed. Every level compiles these members to the same
+blob, so one report covers all three.
+
 A configuration that starts with ``O2`` is an -O2 build (P8, ADR 0059):
 the level or leave one out variant of ``npu_compile.levels``, at the
 member's headline configuration, mixed precision policy and hard sigmoid
@@ -29,9 +36,16 @@ blob once per fresh request; and write one report per model,
 `--stage differential` then adds checks 2 and 3 of guard schema 2 to an
 existing report: per activation quantizer, the model without it compiled
 and run on the stressed inputs, and the model with a planted quantizer on
-its output, which must look dropped. It recompiles the model and refuses
-if the blob is not the one the report names, and it sets the report's
-`passed` from the schema 2 gate.
+its output, which must fall below the threshold. It recompiles the model
+and refuses if the blob is not the one the report names, and it sets the
+report's `passed` from the schema 2 gate. A quantizer below the threshold
+is named inert on the device at the guard's inputs, not dropped (D-0100).
+
+`--stage presence` then asks, for each such quantizer of an existing
+report, whether the pair is in the blob at all: the blobs with and without
+it run on the inputs of `npu_quant.guard.presence_inputs`, and outputs that
+differ on any input show it is. It adds `presence` to the report and never
+changes `passed`: the gate stays conservative.
 
 The report names the blob by sha256: the accuracy and latency scripts run
 an INT8 blob only if a report with that sha256 passed. Blobs are kept in
@@ -90,6 +104,14 @@ SYNTHETIC = (
     "dilated_stack",
 )
 CALIBRATION = REPO / "experiments" / "p7" / "calibration"
+#: The configuration of a member that arrives quantized (QDQ ONNX).
+IMPORTED = "imported"
+QDQ_MEMBERS = (
+    "mb_qdq_conv_per_tensor_i8",
+    "mb_qdq_matmul_per_tensor_i8",
+    "mb_qdq_conv_per_channel_i8",
+    "mb_qdq_matmul_per_channel_i8",
+)
 EXIT_OK, EXIT_FAILED, EXIT_ENVIRONMENT, EXIT_TIMEOUT = 0, 1, 2, 3
 
 
@@ -116,9 +138,16 @@ def is_variant(config: str) -> bool:
     return config.startswith("O2")
 
 
+def is_imported(config: str) -> bool:
+    """Whether ``config`` guards the quantizers a QDQ model imports with."""
+    return config == IMPORTED
+
+
 def optimization_of(member: str, config: str, activations: bool = True) -> Optimization:
-    """The build a guard job checks: P7's -O0 INT8 route at ``config``, or
-    the -O2 variant ``config`` names."""
+    """The build a guard job checks: P7's -O0 INT8 route at ``config``, the
+    -O2 variant ``config`` names, or the -O0 import of a QDQ member."""
+    if is_imported(config):
+        return Optimization("O0")
     if not is_variant(config):
         return Optimization(
             "O0", Quantization(CALIBRATION / f"{member}.json", config, activations)
@@ -145,12 +174,39 @@ def compiler_of(member: str, requested: str) -> str:
 
 def build(member: str, config: str, work: Path, activations: bool = True) -> Any:
     folder = work / member / config / ("int8" if activations else "weights_only")
+    if is_imported(config):
+        return build_imported(member, work, folder, activations)
     return build_ir(
         model_of(member),
         folder,
         member,
         optimization=optimization_of(member, config, activations),
     )
+
+
+def build_imported(member: str, work: Path, folder: Path, activations: bool) -> Any:
+    """The -O0 import of a QDQ member; without ``activations``, the same
+    module with every activation pair removed, lowered and serialized."""
+    ir = build_ir(model_of(member), work / member / IMPORTED / "int8", member)
+    if activations:
+        return ir
+    text = ir.npu.read_text(encoding="utf-8")
+    function = read_function(verify(text).generic)
+    for pair in guard.activation_quantizers(function):
+        text = guard.remove_pair(text, pair.location)
+    folder.mkdir(parents=True, exist_ok=True)
+    stripped = dataclasses.replace(
+        ir,
+        npu=folder / ir.npu.name,
+        ovir=folder / ir.ovir.name,
+        xml=folder / ir.xml.name,
+        bin=folder / ir.bin.name,
+    )
+    ovir_text = lower(text, level="O0")
+    stripped.npu.write_text(text, encoding="utf-8", newline="\n")
+    stripped.ovir.write_text(ovir_text, encoding="utf-8", newline="\n")
+    serialize(ovir_text, stripped.xml, stripped.bin)
+    return stripped
 
 
 def references_job(args: tuple[str, str, str]) -> str:
@@ -246,11 +302,26 @@ def guard_model(
     )
     calibration_file = CALIBRATION / f"{member}.json"
     optimization = optimization_of(member, config)
-    assert optimization.quantization is not None
+    if is_imported(config):
+        calibration: dict[str, Any] = {
+            "file": None,
+            "sha256": None,
+            "null_reason": "the member arrives quantized: its pairs are imported",
+        }
+    else:
+        assert optimization.quantization is not None
+        calibration = {
+            "file": calibration_file.name,
+            "sha256": sha256_file(calibration_file),
+        }
     return {
         "schema": SCHEMA,
         "member": member,
-        "config": optimization.quantization.config,
+        "config": (
+            IMPORTED
+            if optimization.quantization is None
+            else optimization.quantization.config
+        ),
         "variant": config if is_variant(config) else None,
         "optimization": optimization.record(),
         "compiler_type": compiler,
@@ -260,10 +331,7 @@ def guard_model(
         "git_sha": git("rev-parse", "HEAD"),
         "git_dirty": bool(git("status", "--porcelain", "--untracked-files=no")),
         "environment": device.environment(core, compiler),
-        "calibration": {
-            "file": calibration_file.name,
-            "sha256": sha256_file(calibration_file),
-        },
+        "calibration": calibration,
         "model_sha256": suite.sha256_file(
             {m.name: m for m in suite.members(suite.load_manifest())}[member].onnx_path(
                 suite.cache_root()
@@ -432,6 +500,77 @@ def differential_stage(
     return report
 
 
+def presence_stage(
+    core: Any, member: str, config: str, compiler: str, work: Path, out: Path
+) -> dict[str, Any]:
+    """The presence check (D-0100) of every quantizer the report's
+    differential found inert on the device, added to the report in `out`."""
+    path = out / f"{member}-{config}-{compiler}.json"
+    report: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+    inert = guard.device_inert(report.get("differential") or {})
+    ir = build(member, config, work)
+    text = ir.npu.read_text(encoding="utf-8")
+    if sha256_file(ir.npu) != report["ir"]["npu_mlir_sha256"]:
+        raise guard.GuardError(f"{path.name}: the module is not the one checked")
+    blob = device.compile_ir(core, ir.xml, compiler)
+    if blob.sha256 != report["blob"]["sha256"]:
+        raise guard.GuardError(
+            f"{path.name}: the blob compiled now is not the one checked"
+        )
+    labels, inputs = guard.presence_inputs(regular_feeds(member))
+    rows = {}
+    if inert:
+        base_runner = device.Runner(core, blob.data)
+        base = [np.asarray(base_runner.run(f)[0]) for f in inputs]
+        del base_runner
+        folder = ir.npu.parent / "presence"
+        folder.mkdir(parents=True, exist_ok=True)
+        for location in inert:
+            xml = folder / (location.replace("/", "_") + ".xml")
+            serialize(
+                lower(guard.remove_pair(text, location), level=level_of(config)),
+                xml,
+                xml.with_suffix(".bin"),
+            )
+            variant = device.compile_ir(core, xml, compiler)
+            runner = device.Runner(core, variant.data)
+            without = [np.asarray(runner.run(f)[0]) for f in inputs]
+            del runner
+            check = guard.presence_check(labels, base, without)
+            check["blob_without_pair_sha256"] = variant.sha256
+            rows[location] = check
+    report["presence"] = {
+        "quantizers": rows,
+        "inputs": len(inputs),
+        "git_sha": git("rev-parse", "HEAD"),
+        "timestamp_utc": datetime.datetime.now(datetime.UTC).isoformat(
+            timespec="seconds"
+        ),
+    }
+    path.write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8", newline="\n")
+    return report
+
+
+def run_presence(core: Any, jobs: list[tuple[str, str, str]], args: Any) -> int:
+    for member, config, _ in jobs:
+        compiler = compiler_of(member, args.compiler_type)
+        try:
+            report = presence_stage(core, member, config, compiler, args.work, args.out)
+        except DeviceTimeout as exc:
+            print(
+                f"the NPU did not answer: {exc}. Stopping; nothing is done to the device.",
+                file=sys.stderr,
+            )
+            return EXIT_TIMEOUT
+        for location, check in report["presence"]["quantizers"].items():
+            print(
+                f"{member} {config} {compiler} {location}: differ on "
+                f"{check['differ_on']} of {check['inputs']}: {check['verdict']}",
+                flush=True,
+            )
+    return EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--work", type=Path, required=True)
@@ -444,7 +583,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--out", type=Path, default=REPO / "experiments" / "p7" / "guard"
     )
-    parser.add_argument("--stage", choices=("all", "differential"), default="all")
+    parser.add_argument(
+        "--stage", choices=("all", "differential", "presence"), default="all"
+    )
     args = parser.parse_args(argv)
 
     import openvino as ov
@@ -458,6 +599,8 @@ def main(argv: list[str] | None = None) -> int:
     jobs = [(m, c, str(args.work)) for m in members for c in configs]
     if args.stage == "differential":
         return run_differential(core, jobs, args)
+    if args.stage == "presence":
+        return run_presence(core, jobs, args)
     os.environ.setdefault("OMP_NUM_THREADS", "2")
     start = time.perf_counter()
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:
@@ -513,7 +656,8 @@ def run_differential(core: Any, jobs: list[tuple[str, str, str]], args: Any) -> 
         print(
             f"{member} {config} {compiler}: passed {report['passed']}; "
             f"differential ratio {d['min_ratio']:.3f} to {d['max_ratio']:.3f}, min cos "
-            f"{d['min_cos']:.3f}, dropped {d['dropped']}, inert {len(d['inert'])}; "
+            f"{d['min_cos']:.3f}, inert on the device at the guard's inputs "
+            f"{guard.device_inert(d)}, inert {len(d['inert'])}; "
             f"planted ratio {p['ratio']:.3g}; red proof {report['red_proof']} "
             f"({time.perf_counter() - start:.0f} s)",
             flush=True,

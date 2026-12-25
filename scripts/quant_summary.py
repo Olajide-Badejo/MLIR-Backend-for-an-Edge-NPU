@@ -10,8 +10,10 @@ per image files, the SQNR files, and the latency, throughput and compile
 cells of `experiments/p7/`, and writes `experiments/p7/summary.json`:
 
 * `guard`: per member, configuration and compiler type, whether the report
-  passed, the differential's ratio range, the dropped and inert quantizers,
-  the red proof and the profile's DPU layer count;
+  passed, the differential's ratio range, the quantizers inert on the
+  device at the guard's inputs (the key `dropped`, P7's name for them, which
+  D-0100 corrected) and those inert in the reference, the red proof and the
+  profile's DPU layer count;
 * `accuracy`: ImageNetV2 top-1 and top-5 of FP32, FP16, the headline INT8
   build and NNCF per trained member, with NNCF against this project's
   headline INT8 as a paired delta;
@@ -40,6 +42,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO / "python")]
 
 from npu_quant import accuracy, methods  # noqa: E402
+from npu_quant.guard import device_inert  # noqa: E402
 
 P7 = REPO / "experiments" / "p7"
 TRAINED = ("resnet18", "mobilenet_v2", "mobilenet_v3_small", "efficientnet_b0")
@@ -170,7 +173,7 @@ def guard_summary() -> dict[str, Any]:
             "quantizers": differential.get("quantizers"),
             "min_ratio": differential.get("min_ratio"),
             "max_ratio": differential.get("max_ratio"),
-            "dropped": differential.get("dropped"),
+            "dropped": device_inert(differential),
             "inert": len(differential.get("inert") or []),
             "red_proof": report.get("red_proof"),
             "profile_dpu_layers": (

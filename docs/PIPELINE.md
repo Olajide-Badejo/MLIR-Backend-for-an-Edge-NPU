@@ -4,7 +4,7 @@ SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
 SPDX-License-Identifier: MIT
 -->
 
-# The compile pipeline: npu-compile, the -O0 lowering and npu-translate
+# The compile pipeline: npu-compile, the levels, the lowering and npu-translate
 
 *Diataxis type: reference.*
 
@@ -16,7 +16,8 @@ compiler does all the optimisation a blob contains (law 4).
 |---|---|---|---|
 | Import | `npu_frontend.import_model` | `NAME.npu.mlir`, verified by `npu-opt` | [FRONTEND.md](FRONTEND.md), ADR 0028 |
 | Name | `npu_compile.name_signature` | `ovir.name` on arguments and results | the ONNX input and output names |
-| Lower (-O0) | `npu-opt --npu-o0` | `NAME.ovir.mlir` | ADR 0033 (precision policy) |
+| Optimize (-O1, -O2) | `npu-opt`: the level's passes ([PASSES.md](PASSES.md)) | `NAME.npu.mlir` after them | ADRs 0049, 0056 to 0059 |
+| Lower | `npu-opt --npu-o0`, or `--npu-o1` after the level's passes | `NAME.ovir.mlir` | ADR 0033 (precision policy) |
 | Serialize | `npu-translate --ovir-to-ir` | `NAME.xml`, `NAME.bin` | ADR 0035 |
 | Compile | OpenVINO `compile_model(..., "NPU")`, `export_model` | `NAME.blob` | ADR 0034 (pins) |
 
@@ -27,7 +28,9 @@ A manifest, `NAME.manifest.json`, records what made the blob.
 ```
 python -m npu_compile MODEL.onnx --out-dir DIR [--name NAME]
     [--mode offline|device|both] [--compiler-type PLUGIN|DRIVER]
-    [--repeats N]
+    [--repeats N] [--level O0|O1|O2]
+    [--quantize CALIBRATION.json --quantize-config CONFIG [--keep-float A,B]]
+    [--no-fold-hard-sigmoid]
 ```
 
 Run from `python/` (or with `python/` on `PYTHONPATH`); the C++ tools are
@@ -41,6 +44,11 @@ then `$NPU_TOOLS_DIR`, then `build/bin`, then `PATH`.
 | `--mode both` | Both; keeps the offline blob and records whether the device blob is byte identical (writing `NAME.device.blob` when it is not). |
 | `--compiler-type` | `PLUGIN` (the pin) or `DRIVER` (for comparison). |
 | `--repeats N` | Compiles after the first, in the same process (default 2): their times are the warm times, and their blobs must equal the first. |
+| `--level` | The optimization level (spec Section 13, [PASSES.md](PASSES.md)): `O0` lowers (the default), `O1` adds the hygiene of ADR 0056, `O2` adds the hard sigmoid fold and, with `--quantize`, INT8. |
+| `--quantize CALIBRATION.json` | Quantize to INT8 with the `npu-quantize` pass (ADR 0049) from this calibration statistics file; at `O0` it is P7's route, at `O2` the headline one. Not allowed at `O1`. A build counts as INT8 only with a passing D-0080 guard report ([QUANTIZATION.md](QUANTIZATION.md)). |
+| `--quantize-config CONFIG` | The calibration configuration, `<method>-<symmetry>`; goes with `--quantize`. |
+| `--keep-float A,B` | Ops the mixed precision policy keeps float (ADR 0057); needs `--quantize`. |
+| `--no-fold-hard-sigmoid` | At `O2`, leave hard sigmoids alone (the leave one out ablation of ADR 0060). |
 
 Exit status: 0 compiled; 1 a stage failed, and the message names the
 stage (`name`, `lower`, `serialize`, `compile`); 3 the OpenVINO install has
@@ -69,15 +77,19 @@ compiles.
 | `tools` | Name and sha256 of the `npu-opt` and `npu-translate` that ran. |
 | `pins` | Compiler type, platform, inference precision, performance hint. |
 | `environment` | OpenVINO and ONNX versions, OS, whether an NPU is present, compiler type and version, driver version, device architecture and name (or why each could not be read), and the cache settings: `CACHE_DIR` and `NPU_BYPASS_UMD_CACHING`. |
+| `optimization` | The level, the quantization (calibration file and its sha256, configuration, activations, ops kept float), and whether the hard sigmoid fold ran. |
 | `compiles` | Per mode: the configuration, blob sha256 and size, cold and warm compile times in ms, and whether the repeats gave the same blob. |
 | `offline_equals_device` | With `--mode both`. |
 | `blob` | The kept blob's file, sha256 and size. |
 
 No manifest holds an absolute path.
 
-## The -O0 lowering
+## The lowering
 
-`npu-opt --npu-o0` runs one pass, `--convert-npu-to-ovir`
+The level's own passes ([PASSES.md](PASSES.md)) run first; `NAME.npu.mlir`
+is the module after them, the one the reference interpreter checks the
+device against. Then `npu-opt --npu-o0` (for `-O1` and `-O2`, `--npu-o1`,
+which puts the hygiene in front) runs the lowering, `--convert-npu-to-ovir`
 (compute precision f16). The precision policy is ADR 0033: f32 arguments
 and results get a Convert at the function boundary, f32 weights are
 rounded once to f16 constants, integer values are untouched, quantize and

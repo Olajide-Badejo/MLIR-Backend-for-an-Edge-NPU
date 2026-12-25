@@ -26,9 +26,18 @@ schema 2; the gate is checks 1, 2, 3 and 5):
    adds its rounding and clamping to the device's computation, and removing
    it changes the device's output by about as much as it changes the
    reference's: `ratio_i = |npu_i - npu| / |q_i - q|` near 1. A quantizer
-   the compiler dropped is absent from both blobs, which then compute the
-   same thing: `ratio_i` is 0. The check passes when every `ratio_i >=
-   DIFFERENTIAL_RATIO` (0.5). The direction of the two changes (`cos_i`) is
+   the compiler dropped would be absent from both blobs, which would then
+   compute the same thing: `ratio_i` 0. The check passes when every
+   `ratio_i >= DIFFERENTIAL_RATIO` (0.5). **A ratio of 0 is not proof of a
+   drop** (D-0100): a quantizer whose effect is sparse rounding reaches
+   the outputs only where it tips a later quantizer, which may happen on
+   none of the guard's few inputs on the device and on some of them in the
+   reference. So a quantizer below the threshold is named **inert on the
+   device at the guard's inputs** (`device_inert`), and the gate stays
+   red on it: excluding such a build never produced a wrong number. Guard
+   reports written before D-0100 call the same list `dropped`;
+   `device_inert()` reads either. Whether the pair is in the blob at all
+   is a separate question, answered by `presence_check` on many inputs. The direction of the two changes (`cos_i`) is
    reported and not gated on: in a deep network the rounding of a middle
    layer is noise whose realisation differs between the device's f16
    arithmetic and the reference's float64, so the device's change has the
@@ -41,11 +50,12 @@ schema 2; the gate is checks 1, 2, 3 and 5):
    (`checked_on`); one whose removal changes nothing on any of them (a
    quantizer behind a ReLU that is 0 on every input) is **inert**: applied or not,
    the device computes the quantized model, and it is listed as such. P7
-   found a quantizer the compiler drops (`efficientnet_b0`'s
-   `node_mean_11`) that was inert on the stress inputs of one
-   configuration, and one in `mobilenet_v3_small` (`node_relu_6`) that was
-   inert on the stress inputs and seen on the regular ones, which is why the
-   second look is needed.
+   found a quantizer (`efficientnet_b0`'s `node_mean_11`) that was inert in
+   the reference on the stress inputs of one configuration, and one in
+   `mobilenet_v3_small` (`node_relu_6`) that was inert on the stress inputs
+   and seen on the regular ones, which is why the second look is needed.
+   P7 read both as dropped by the compiler (D-0093); P9 showed both are in
+   their blobs (D-0100).
 
 3. **The red proof.** A quantize and dequantize pair planted on the first
    output, feeding no int8 op, is the shape the compiler drops (D-0080,
@@ -94,6 +104,15 @@ STRESS_GAIN: Final[float] = 4.0
 ATTRIBUTION_THRESHOLD: Final[float] = 0.5
 OBSERVABLE_STD: Final[float] = 0.125
 DIFFERENTIAL_RATIO: Final[float] = 0.5
+#: The differential's verdict on one quantizer (D-0100).
+VERDICT_APPLIED: Final[str] = "applied"
+VERDICT_REFERENCE_INERT: Final[str] = "inert in the reference at the guard's inputs"
+VERDICT_DEVICE_INERT: Final[str] = "inert on the device at the guard's inputs"
+#: The presence check's verdict on a quantizer inert on the device.
+VERDICT_IN_BLOB: Final[str] = "in the blob: the outputs differ on some input"
+VERDICT_NOT_DISTINGUISHED: Final[str] = (
+    "not distinguished from the blob without it on these inputs"
+)
 #: The profile layer types an INT8 op of the pass may lower to.
 QUANTIZED_LAYER_TYPES: Final[frozenset[str]] = frozenset(
     {"Convolution", "GroupConvolution", "MatMul"}
@@ -375,11 +394,15 @@ def _locations(text: str) -> dict[str, str]:
 
 def remove_pair(text: str, location: str) -> str:
     """The printed module `text` without the activation quantizer whose
-    dequantize is named `location` (`<producer>/dequantize`): the
-    dequantize's uses read the quantize's input. The text form of `without`,
-    for compiling."""
+    dequantize is named `location`: the dequantize's uses read the
+    quantize's input. The text form of `without`, for compiling.
+
+    This project's pass names a pair `<producer>/quantize` and
+    `<producer>/dequantize`. A pair imported from a QDQ ONNX model carries
+    its two nodes' own names (`quantize_x`, `dequantize_x`), and is found
+    from the dequantize: its operand is the quantize."""
     if not location.endswith("/dequantize"):
-        raise GuardError(f"{location} is not a dequantize")
+        return _remove_imported_pair(text, location)
     aliases = _locations(text)
     base = location.removesuffix("/dequantize")
     try:
@@ -399,6 +422,30 @@ def remove_pair(text: str, location: str) -> str:
     )
     if dequantize is None:
         raise GuardError(f"{location} does not dequantize {base}/quantize")
+    return _splice(text, quantize, dequantize)
+
+
+def _remove_imported_pair(text: str, location: str) -> str:
+    """`remove_pair` for a pair named by its ONNX nodes."""
+    dloc = _locations(text).get(location)
+    if dloc is None:
+        raise GuardError(f"no location {location} in the module")
+    dequantize = re.search(
+        rf"^[ \t]*(%\w+) = npu\.dequantize (%\w+) .* loc\({dloc}\)$", text, re.M
+    )
+    if dequantize is None:
+        raise GuardError(f"{location} is not a dequantize")
+    quantize = re.search(
+        rf"^[ \t]*({re.escape(dequantize.group(2))}) = npu\.quantize (%\w+) .*$",
+        text,
+        re.M,
+    )
+    if quantize is None:
+        raise GuardError(f"{location} does not dequantize an npu.quantize")
+    return _splice(text, quantize, dequantize)
+
+
+def _splice(text: str, quantize: re.Match[str], dequantize: re.Match[str]) -> str:
     use = re.compile(re.escape(dequantize.group(1)) + r"\b")
     removed = {quantize.group(0), dequantize.group(0)}
     kept = [
@@ -469,6 +516,11 @@ def differential_check(
     ):
         row = {"quantizer": location, **_effect(reference, device)}
         row["applied"] = row["inert"] or bool(row["ratio"] >= DIFFERENTIAL_RATIO)
+        row["verdict"] = (
+            VERDICT_REFERENCE_INERT
+            if row["inert"]
+            else (VERDICT_APPLIED if row["applied"] else VERDICT_DEVICE_INERT)
+        )
         rows.append(row)
     live = [r for r in rows if not r["inert"]]
     return {
@@ -477,16 +529,84 @@ def differential_check(
         "min_ratio": min((r["ratio"] for r in live), default=None),
         "max_ratio": max((r["ratio"] for r in live), default=None),
         "min_cos": min((r["cos"] for r in live), default=None),
-        "dropped": [r["quantizer"] for r in rows if not r["applied"]],
+        "device_inert": [r["quantizer"] for r in rows if not r["applied"]],
         "rows": rows,
         "passed": bool(live) and all(r["applied"] for r in rows),
+    }
+
+
+def device_inert(differential: dict[str, Any]) -> list[str]:
+    """The quantizers a differential found inert on the device at the
+    guard's inputs. Reports written before D-0100 name the list
+    `dropped`, a name that claimed more than the check shows."""
+    found = differential.get("device_inert", differential.get("dropped"))
+    return list(found or [])
+
+
+#: The inputs `presence_check` compares two blobs on: the guard's regular
+#: inputs at these gains, then `PRESENCE_NOISE_SEEDS` seeded normal inputs
+#: of standard deviation `PRESENCE_NOISE_STD` (D-0100, the multi input
+#: recheck of `experiments/p9/d0093-recheck/`).
+PRESENCE_GAINS: Final[tuple[float, ...]] = (0.25, 0.5, 1.0, 2.0, 4.0)
+PRESENCE_NOISE_SEEDS: Final[int] = 8
+PRESENCE_NOISE_STD: Final[float] = 1.5
+
+
+def presence_inputs(
+    regular: Sequence[Sequence[np.ndarray]],
+) -> tuple[list[str], list[list[np.ndarray]]]:
+    """The labelled inputs of the presence check, for a single input model."""
+    labels, inputs = [], []
+    for gain in PRESENCE_GAINS:
+        for k, feed in enumerate(regular):
+            labels.append(f"input {k} times {gain:g}")
+            inputs.append([np.asarray(x * gain, dtype=np.float32) for x in feed])
+    shape = regular[0][0].shape
+    for seed in range(PRESENCE_NOISE_SEEDS):
+        labels.append(f"noise seed {seed}")
+        noise = np.random.default_rng(seed).normal(0.0, PRESENCE_NOISE_STD, shape)
+        inputs.append([noise.astype(np.float32)])
+    return labels, inputs
+
+
+def presence_check(
+    labels: Sequence[str],
+    with_pair: Sequence[np.ndarray],
+    without_pair: Sequence[np.ndarray],
+) -> dict[str, Any]:
+    """Is a quantizer that is inert on the device at the guard's inputs in
+    the blob at all? `with_pair[k]` and `without_pair[k]` are the device's
+    outputs, on input `k`, of the blob compiled with the pair and of the
+    blob compiled without it. A compiler that dropped the pair gives two
+    blobs that compute the same thing: equal outputs on every input (the
+    device is deterministic, ADR 0021). Outputs that differ on any input
+    show the pair is in the blob, inert only at the inputs the differential
+    used. Equal outputs on every input do not prove a drop either; they are
+    reported as not distinguished."""
+    rows = [
+        {
+            "input": label,
+            "differ": bool(not np.array_equal(a, b)),
+            "device_effect": float(
+                np.linalg.norm(np.asarray(a, np.float64) - np.asarray(b, np.float64))
+            ),
+        }
+        for label, a, b in zip(labels, with_pair, without_pair, strict=True)
+    ]
+    differ = sum(1 for r in rows if r["differ"])
+    return {
+        "inputs": len(rows),
+        "differ_on": differ,
+        "verdict": VERDICT_IN_BLOB if differ else VERDICT_NOT_DISTINGUISHED,
+        "rows": rows,
     }
 
 
 def planted_check(
     reference_change: np.ndarray, device_change: np.ndarray
 ) -> dict[str, Any]:
-    """Check 3: the planted quantizer must look dropped to check 2."""
+    """Check 3: the planted quantizer, which the compiler drops (D-0080),
+    must fall below the differential's threshold."""
     row = _effect(reference_change, device_change)
     red = not row["inert"] and row["ratio"] < DIFFERENTIAL_RATIO
     return {**row, "failed_as_required": bool(red)}

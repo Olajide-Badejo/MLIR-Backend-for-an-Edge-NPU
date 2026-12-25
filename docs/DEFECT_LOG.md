@@ -65,15 +65,17 @@ output ranges match, and PLUGIN also drops one that feeds an int8
 convolution. It is openvinotoolkit/openvino issue #40750, which predates the
 finding. No suite member is affected; the entry has the reproducer.
 
-**D-0093 is upstream and open, and is related to D-0080.** The
-P7 guard found the compiler dropping activation quantizers inside this
-project's own INT8 models: `efficientnet_b0` (PLUGIN and DRIVER) and
-`mobilenet_v3_small` (both compiler types). Whether a pair is dropped
-depends on its calibrated scale. Each configuration that drops one is
-excluded, and ADR 0054 measures those two members with DRIVER.
-**D-0088** (FakeConvert to FP8 dropped) and **D-0089** (NNCF's
-`mobilenet_v2`, `mobilenet_v3_small` and `efficientnet_b0` wrong on the
-NPU) are upstream and open too. The P7 audit located D-0089 (ADR 0055).
+**D-0093 and D-0099 are withdrawn as compiler defects (D-0100).** P7
+and P8 logged nine guard failures as the compiler dropping activation
+quantizers. The P9 recheck (`experiments/p9/d0093-recheck/`) found every
+pair in its blob, inert on the device only at the guard's inputs. The
+nine configurations stay excluded from 3.0.0, because the gate is
+conservative. Revisiting the compiler type of `efficientnet_b0` and
+`mobilenet_v3_small` is post-release work (ADR 0054).
+**D-0088** (FakeConvert to FP8 dropped) is upstream and open, with no
+issue recorded. **D-0089** (NNCF's `mobilenet_v2`, `mobilenet_v3_small`
+and `efficientnet_b0` wrong on the NPU) is upstream and open, reported
+as openvinotoolkit/openvino#41576. The P7 audit located it (ADR 0055).
 The compiler miscomputes a depthwise convolution whose weight
 FakeQuantize has one range per kernel column, which is how NNCF writes
 it. The same models are right on the CPU.
@@ -4837,6 +4839,9 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
   comparator's check, and none of their accuracy or latency is reported.
   The check's bypassed reference had its own defect, D-0096, which did
   not change any verdict.
+- **Reported:** 2026-12-25, upstream as openvinotoolkit/openvino issue
+  #41576 (https://github.com/openvinotoolkit/openvino/issues/41576). The
+  status above is otherwise unchanged: open, upstream.
 
 ### D-0090 calibration refused a tensor that is 0 on every image
 
@@ -4878,7 +4883,7 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
 - **Resolved:** 2026-12-24, cd92795: the lines sit between
   `REUSE-IgnoreStart` and `REUSE-IgnoreEnd`.
 
-### D-0093 the NPU compiler drops activation quantizers of this project's own INT8 models
+### D-0093 the NPU compiler drops activation quantizers of this project's own INT8 models (withdrawn, D-0100)
 
 - **Found:** 2026-12-24, P7, by the D-0080 guard's device differential
   (schema 2, `scripts/int8_guard.py`, ADR 0050).
@@ -4914,6 +4919,28 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
   DRIVER, which the brief prescribes. For `efficientnet_b0`, 6 of 8
   configurations pass with DRIVER against 4 with PLUGIN. For
   `mobilenet_v3_small` it is 7 of 8 with either compiler.
+- **Correction (2026-12-25, P9): not a compiler defect as far as shown;
+  superseded by D-0100.** The entry above is kept as written. Its
+  inference, "device effect exactly 0, so the compiled blob already lacked
+  that pair", does not hold. The P9 recheck
+  (`experiments/p9/d0093-recheck/`, 1550e99) rebuilt all eight
+  configurations, with modules and blobs byte identical to the committed
+  reports, and reproduced every ratio (0.000, and 0.442 at
+  `percentile-asymmetric`). It then compiled each model with and without
+  the named pair and ran both blobs on 28 inputs (the four guard images at
+  gains 0.25, 0.5, 1, 2 and 4, and 8 seeded noise inputs): the NPU outputs
+  differ on 4 to 19 of the 28 in every case (`presence.json`), so every
+  pair is in its blob. The device is deterministic (`determinism.json`: 0
+  differences over 4 runs of 28 inputs, two compiles, one blob), and
+  `NPU_QDQ_OPTIMIZATION` NO and YES leave every blob byte identical
+  (`reproduce.json`). The pair's effect at the guard's input is rounding,
+  not its clamp, in every case but `node_mean_1` at `mse-asymmetric`
+  (`clamp.json`), and rounding reaches the logits only where it tips a
+  later quantizer: on some inputs and not others, and on different inputs
+  in f16 on the device than in float64. Nothing here is an upstream bug,
+  so nothing was reported. The eight configurations stay excluded from
+  every 3.0.0 result: the gate is conservative and an excluded build never
+  produced a wrong number.
 
 ### D-0094 the calibration tensor cache was keyed by the transform's name
 
@@ -5079,7 +5106,7 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
   storage. The `efficientnet_b0` `minmax-symmetric` localization was run
   again after the fix.
 
-### D-0099 with the hard sigmoid fold and no mixed precision, DRIVER drops a quantizer of mobilenet_v3_small
+### D-0099 with the hard sigmoid fold and no mixed precision, DRIVER drops a quantizer of mobilenet_v3_small (withdrawn, D-0100)
 
 - **Found:** 2026-12-25, P8, by the D-0080 guard's device differential on
   the leave one out variant `O2-no-mixed-precision` of
@@ -5110,3 +5137,78 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
 - **Status:** open, upstream (driver 32.0.100.4841, OpenVINO 2026.5.1,
   DRIVER compiler 524290). The guard is what catches it, and it stays on
   every INT8 build.
+- **Correction (2026-12-25, P9): not a compiler defect as far as shown;
+  superseded by D-0100.** The entry above is kept as written; "so the blob
+  lacks that pair" does not hold. The P9 recheck
+  (`experiments/p9/d0093-recheck/`, case 8) reproduced the module, the
+  blob (a6c7e71e4f11) and the ratio 0.000, then ran the blobs with and
+  without `node_mean_4/dequantize` on 28 inputs: the NPU outputs differ on
+  22 of them, so the pair is in the blob, inert on the device at the
+  guard's inputs only. Its effect at the guard's input is rounding
+  (`clamp.json`). The consequence above stands as a fact about 3.0.0: no
+  number of `O2-no-mixed-precision` exists, so ADR 0057 has no mixed
+  precision comparison for `mobilenet_v3_small`; but its reason was the
+  guard's conservative verdict, not a compiler defect.
+
+### D-0100 the guard's differential read "no device change at four inputs" as "the compiler dropped the pair"
+
+- **Found:** 2026-12-25, P9, by the upstream double check before
+  reporting D-0093 and D-0099, then reproduced in the repository
+  (`experiments/p9/d0093-recheck/`).
+- **Reproduce:** at 1550e99, with `NPU_SUITE_CACHE` and `NPU_TOOLS_DIR`
+  set, run `python experiments/p9/d0093-recheck/recheck.py STAGE --work
+  <dir>` for the stages `reproduce`, `presence`, `clamp` and
+  `determinism`, in the suite venv (the guard images need Pillow). The
+  nine cases of `cases.json` are the eight P7 exclusions (D-0093) and the
+  P8 one (D-0099). `reproduce` gives the guard's verdict again on the
+  committed blobs (ratio 0.000 in eight cases, 0.442 in one). `presence`
+  compiles each model without its pair and finds the two blobs' outputs
+  different on 4 to 22 of 28 inputs in all nine cases.
+- **What was wrong:** this project's inference, in
+  `npu_quant.guard.differential_check` and its docs. The differential
+  compares the device's change with the reference's on the guard's four
+  inputs at one scale, and wrote a ratio below 0.5 as `dropped`, "the
+  compiled blob lacks the pair". That holds only if the pair's effect
+  reaches the outputs on those inputs. A pair whose effect is sparse
+  rounding reaches them only where it tips a later quantizer, which can
+  happen on none of four inputs on the device and on some of them in
+  float64. The gate itself was never wrong in the unsafe direction:
+  excluding a configuration never produced a wrong number.
+- **Resolved:** 2026-12-25, e6014d5. The verdict is now "inert on the
+  device at the guard's inputs" (`device_inert`, a `verdict` per row);
+  `device_inert()` reads the `dropped` key of the reports committed
+  before; the gate (`passed`) is unchanged. A second stage,
+  `int8_guard.py --stage presence` and `guard.presence_check`, separates a
+  pair that is in the blob (outputs differ on some of 28 inputs) from one
+  these inputs cannot distinguish, with a test each way. D-0093 and
+  D-0099 carry a correction. **Consequences**, stated in ADRs 0054 and
+  0057 and in QUANTIZATION.md: the nine configurations were excluded on a
+  basis that does not hold; ADR 0054's reason for DRIVER on
+  `efficientnet_b0` and `mobilenet_v3_small` does not hold either, and
+  DRIVER stays for 3.0.0 because switching would change blobs that were
+  measured; whether ADR 0052's rule would pick another headline with the
+  configurations readmitted cannot be said, because no committed selection
+  split run of them exists (ADR 0054). Revisiting the compiler type is
+  post-release work. No ImageNetV2 run was made.
+
+
+### D-0101 npu_agreement.py read npu-compile's outputs from the wrong directory when `--work` was relative
+
+- **Found:** 2026-12-25, P9, by the fresh clone run of the quickstart
+  (`docs/ENGINEERING_LOG.md`, P9).
+- **Reproduce:** at 827ccfd, from the repository root,
+  `python scripts/npu_agreement.py --suite --members lenet --json
+  out/lenet.json --work out/agree` fails with `FileNotFoundError` on
+  `out\agree\lenet\lenet.manifest.json`.
+- **What was wrong:** this project's harness, `scripts/npu_agreement.py`.
+  It runs npu-compile in a fresh process with its working directory set
+  to `python/`, and passed it the model and output paths as given. A
+  relative `--work` therefore made npu-compile write under
+  `python/out/agree`, and the script then read the manifest from
+  `out/agree` beside the root. Every committed run used an absolute or
+  temporary work directory, so no result was affected.
+- **Resolved:** 2026-12-25, 4c58f06. `npu_compile()` resolves both paths
+  before it starts npu-compile. `test/Python/test_npu_agreement_paths.py` fails
+  before the change and passes after it. No compiler code changed, so the
+  levels check and the guard were not rerun (the brief's rule for a QA
+  defect).

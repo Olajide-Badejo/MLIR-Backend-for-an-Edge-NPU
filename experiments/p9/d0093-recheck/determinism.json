@@ -1,0 +1,82 @@
+{
+ "schema": "npu-d0093-recheck/1",
+ "stage": "determinism",
+ "git_sha": "aab66236a378fce13075eccf6b916fb6e0299687",
+ "git_dirty": false,
+ "timestamp_utc": "2026-12-25T06:44:41+00:00",
+ "environment": {
+  "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+  "onnx_version": "1.24.0",
+  "python": "3.12.10",
+  "os": "Windows-11-10.0.26300-SP0",
+  "npu_device_present": true,
+  "compiler_type": "PLUGIN",
+  "compiler_version": 524293,
+  "driver_version": 1004841,
+  "device_architecture": "5010",
+  "full_device_name": "Intel(R) AI Boost",
+  "compile_cache": {
+   "cache_dir": "",
+   "npu_bypass_umd_caching": false
+  },
+  "compiler_versions": {
+   "PLUGIN": 524293,
+   "DRIVER": 524290
+  },
+  "pins": {
+   "compiler_type": "PLUGIN",
+   "platform": "5010",
+   "inference_precision_hint": "f16",
+   "performance_hint": "LATENCY"
+  }
+ },
+ "state": {
+  "power_source": {
+   "source": "ac",
+   "battery_percent": 80,
+   "api": "GetSystemPowerStatus"
+  },
+  "power_mode": {
+   "scheme_guid": "381b4222-f694-41f0-9685-ff5bb260df2e",
+   "scheme": "Balanced",
+   "overlay_effective_guid": "961cc777-2547-4f9d-8174-7d86181b8a7a",
+   "overlay_effective": "Best power efficiency",
+   "overlay_actual_guid": "ded574b5-45a0-4f42-8737-46345c09c238",
+   "overlay_actual": "Best performance",
+   "api": "powrprof PowerGetActiveScheme, PowerGetEffectiveOverlayScheme and PowerGetActualOverlayScheme (the overlay calls are exported but not documented by Microsoft)"
+  },
+  "vendor_profile": {
+   "vendor": "ASUS Armoury Crate",
+   "registry_key": "HKLM\\SOFTWARE\\ASUS\\Armoury Crate Service\\ThrottlePlugin\\ROG ATKStatus",
+   "raw": {
+    "ThrottleModeOnAC": 2,
+    "ThrottleModeOnDC": 1,
+    "OPData.Mode": 2
+   },
+   "meaning": "undocumented by ASUS; recorded raw. The values are compared between results, not interpreted"
+  },
+  "cpu_load": {
+   "busy_fraction": 0.0796,
+   "interval_s": 0.2,
+   "api": "GetSystemTimes"
+  },
+  "thermal": {
+   "zones_celsius": {
+    "\\_TZ.THRM": 43.05
+   },
+   "source": "performance counter \\Thermal Zone Information(*)\\High Precision Temperature (tenths of a kelvin)",
+   "what": "ACPI thermal zones: the firmware's view, not a die sensor"
+  }
+ },
+ "rows": [
+  {
+   "case": 0,
+   "what": "efficientnet_b0 minmax-symmetric PLUGIN node_mean_11/dequantize",
+   "two_compiles_same_blob": true,
+   "blob_sha256": "45dcadb605101f28da9fa1a4a3df03a1bb7d6d67fa1c44004a9ff4b01877ce4a",
+   "runs": 4,
+   "inputs": 28,
+   "outputs_differing_from_the_first_run": 0
+  }
+ ]
+}

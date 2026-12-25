@@ -27,9 +27,10 @@ quantizer, at its defaults as a comparator.
 **The rule** (`scripts/headline.py`, `experiments/p7/headline.json`, which
 CI recomputes):
 
-1. The member's compiler type: PLUGIN, unless the D-0080 guard showed that
-   PLUGIN dropped a quantizer of the member in some configuration, and then
-   DRIVER for all eight (ADR 0054).
+1. The member's compiler type: PLUGIN, unless the D-0080 guard failed a
+   PLUGIN configuration of the member on a quantizer (P7's words: "PLUGIN
+   dropped a quantizer"; D-0100 showed those quantizers are in their
+   blobs, ADR 0054's correction), and then DRIVER for all eight.
 2. Eligible: the configurations whose guard report with that compiler type
    passed.
 3. A trained member: the most top-1 correct on the Imagenette selection

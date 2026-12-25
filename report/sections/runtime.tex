@@ -1,0 +1,29 @@
+% SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+%
+% SPDX-License-Identifier: MIT
+
+\section{The runtime and the oracle}
+\label{sec:runtime}
+
+\texttt{npu-run} executes a blob through Level Zero \cite{levelzero}. It
+loads the loader from the system directory only, finds the NPU driver and
+device, creates the graph from the blob through the graph extension, binds
+one aligned host buffer per argument, and runs a command list of a global
+timestamp, the graph execution, a second timestamp and a signal. Every
+wait has a timeout; a timeout stops the run and nothing is done to the
+device (ADR 0019). \texttt{npu-objdump} lists a blob's ELF sections,
+symbols and metadata (ADR 0020).
+
+\paragraph{The oracle.} OpenVINO's own runtime, on the same blob, is the
+oracle: \texttt{npu-run}'s outputs must equal OpenVINO's bit for bit (ADR
+0021). That holds for every blob of the suite, and the agreement run
+(\texttt{scripts/npu\_agreement.py}) checks it for each member. Because the
+device is deterministic, a bitwise oracle is possible at all, and the
+same property makes the quantizer differential of
+Section~\ref{sec:quant} and the presence check of
+Section~\ref{sec:upstream} meaningful.
+
+\paragraph{Profiles.} With profiling compiled in, \texttt{npu-run} reads
+each layer's times through the profiling query, with a fresh query per run
+(D-0087) and the layers lined up by name across runs, since the driver's
+order moves between runs of a branched model (D-0086).

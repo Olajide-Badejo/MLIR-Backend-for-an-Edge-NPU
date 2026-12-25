@@ -1,0 +1,748 @@
+{
+ "schema": "npu-d0093-recheck/1",
+ "stage": "reproduce",
+ "git_sha": "aab66236a378fce13075eccf6b916fb6e0299687",
+ "git_dirty": false,
+ "timestamp_utc": "2026-12-25T06:46:42+00:00",
+ "environment": {
+  "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+  "onnx_version": "1.24.0",
+  "python": "3.12.10",
+  "os": "Windows-11-10.0.26300-SP0",
+  "npu_device_present": true,
+  "compiler_type": "PLUGIN",
+  "compiler_version": 524293,
+  "driver_version": 1004841,
+  "device_architecture": "5010",
+  "full_device_name": "Intel(R) AI Boost",
+  "compile_cache": {
+   "cache_dir": "",
+   "npu_bypass_umd_caching": false
+  },
+  "compiler_versions": {
+   "PLUGIN": 524293,
+   "DRIVER": 524290
+  },
+  "pins": {
+   "compiler_type": "PLUGIN",
+   "platform": "5010",
+   "inference_precision_hint": "f16",
+   "performance_hint": "LATENCY"
+  }
+ },
+ "state": {
+  "power_source": {
+   "source": "ac",
+   "battery_percent": 80,
+   "api": "GetSystemPowerStatus"
+  },
+  "power_mode": {
+   "scheme_guid": "381b4222-f694-41f0-9685-ff5bb260df2e",
+   "scheme": "Balanced",
+   "overlay_effective_guid": "961cc777-2547-4f9d-8174-7d86181b8a7a",
+   "overlay_effective": "Best power efficiency",
+   "overlay_actual_guid": "ded574b5-45a0-4f42-8737-46345c09c238",
+   "overlay_actual": "Best performance",
+   "api": "powrprof PowerGetActiveScheme, PowerGetEffectiveOverlayScheme and PowerGetActualOverlayScheme (the overlay calls are exported but not documented by Microsoft)"
+  },
+  "vendor_profile": {
+   "vendor": "ASUS Armoury Crate",
+   "registry_key": "HKLM\\SOFTWARE\\ASUS\\Armoury Crate Service\\ThrottlePlugin\\ROG ATKStatus",
+   "raw": {
+    "ThrottleModeOnAC": 2,
+    "ThrottleModeOnDC": 1,
+    "OPData.Mode": 2
+   },
+   "meaning": "undocumented by ASUS; recorded raw. The values are compared between results, not interpreted"
+  },
+  "cpu_load": {
+   "busy_fraction": 0.5374,
+   "interval_s": 0.2,
+   "api": "GetSystemTimes"
+  },
+  "thermal": {
+   "zones_celsius": {
+    "\\_TZ.THRM": 50.05
+   },
+   "source": "performance counter \\Thermal Zone Information(*)\\High Precision Temperature (tenths of a kelvin)",
+   "what": "ACPI thermal zones: the firmware's view, not a die sensor"
+  }
+ },
+ "rows": [
+  {
+   "case": 0,
+   "what": "efficientnet_b0 minmax-symmetric PLUGIN node_mean_11/dequantize",
+   "setting": "unset",
+   "blob_sha256": "45dcadb605101f28da9fa1a4a3df03a1bb7d6d67fa1c44004a9ff4b01877ce4a",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_11/dequantize",
+    "gain": 4.0,
+    "ratio": 0.0,
+    "reference_effect": 10.8681,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_10/dequantize",
+    "gain": 4.0,
+    "ratio": 1.1534,
+    "reference_effect": 10.3858,
+    "device_effect": 11.978907,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 0,
+   "what": "efficientnet_b0 minmax-symmetric PLUGIN node_mean_11/dequantize",
+   "setting": "NO",
+   "blob_sha256": "45dcadb605101f28da9fa1a4a3df03a1bb7d6d67fa1c44004a9ff4b01877ce4a",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_11/dequantize",
+    "gain": 4.0,
+    "ratio": 0.0,
+    "reference_effect": 10.8681,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_10/dequantize",
+    "gain": 4.0,
+    "ratio": 1.1534,
+    "reference_effect": 10.3858,
+    "device_effect": 11.978907,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 0,
+   "what": "efficientnet_b0 minmax-symmetric PLUGIN node_mean_11/dequantize",
+   "setting": "YES",
+   "blob_sha256": "45dcadb605101f28da9fa1a4a3df03a1bb7d6d67fa1c44004a9ff4b01877ce4a",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_11/dequantize",
+    "gain": 4.0,
+    "ratio": 0.0,
+    "reference_effect": 10.8681,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_10/dequantize",
+    "gain": 4.0,
+    "ratio": 1.1534,
+    "reference_effect": 10.3858,
+    "device_effect": 11.978907,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 1,
+   "what": "efficientnet_b0 minmax-asymmetric PLUGIN node_mean_11/dequantize",
+   "setting": "unset",
+   "blob_sha256": "3d16cabf8cd008b65161eefd7933f948aa4b7da706ed702a399da748d83e3263",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_11/dequantize",
+    "gain": 4.0,
+    "ratio": 0.0,
+    "reference_effect": 4.5072,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_10/dequantize",
+    "gain": 4.0,
+    "ratio": 1.0658,
+    "reference_effect": 8.2598,
+    "device_effect": 8.803262,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 1,
+   "what": "efficientnet_b0 minmax-asymmetric PLUGIN node_mean_11/dequantize",
+   "setting": "NO",
+   "blob_sha256": "3d16cabf8cd008b65161eefd7933f948aa4b7da706ed702a399da748d83e3263",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_11/dequantize",
+    "gain": 4.0,
+    "ratio": 0.0,
+    "reference_effect": 4.5072,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_10/dequantize",
+    "gain": 4.0,
+    "ratio": 1.0658,
+    "reference_effect": 8.2598,
+    "device_effect": 8.803262,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 1,
+   "what": "efficientnet_b0 minmax-asymmetric PLUGIN node_mean_11/dequantize",
+   "setting": "YES",
+   "blob_sha256": "3d16cabf8cd008b65161eefd7933f948aa4b7da706ed702a399da748d83e3263",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_11/dequantize",
+    "gain": 4.0,
+    "ratio": 0.0,
+    "reference_effect": 4.5072,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_10/dequantize",
+    "gain": 4.0,
+    "ratio": 1.0658,
+    "reference_effect": 8.2598,
+    "device_effect": 8.803262,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 2,
+   "what": "efficientnet_b0 percentile-symmetric PLUGIN node_mean_11/dequantize",
+   "setting": "unset",
+   "blob_sha256": "19c1de7304ae91c157e18cc6c16d4e0181d1ad8199317a16f67227fd83dd340b",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_11/dequantize",
+    "gain": 1.0,
+    "ratio": 0.0,
+    "reference_effect": 2.278,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_10/dequantize",
+    "gain": 4.0,
+    "ratio": 0.9827,
+    "reference_effect": 6.3836,
+    "device_effect": 6.273268,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 2,
+   "what": "efficientnet_b0 percentile-symmetric PLUGIN node_mean_11/dequantize",
+   "setting": "NO",
+   "blob_sha256": "19c1de7304ae91c157e18cc6c16d4e0181d1ad8199317a16f67227fd83dd340b",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_11/dequantize",
+    "gain": 1.0,
+    "ratio": 0.0,
+    "reference_effect": 2.278,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_10/dequantize",
+    "gain": 4.0,
+    "ratio": 0.9827,
+    "reference_effect": 6.3836,
+    "device_effect": 6.273268,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 2,
+   "what": "efficientnet_b0 percentile-symmetric PLUGIN node_mean_11/dequantize",
+   "setting": "YES",
+   "blob_sha256": "19c1de7304ae91c157e18cc6c16d4e0181d1ad8199317a16f67227fd83dd340b",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_11/dequantize",
+    "gain": 1.0,
+    "ratio": 0.0,
+    "reference_effect": 2.278,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_10/dequantize",
+    "gain": 4.0,
+    "ratio": 0.9827,
+    "reference_effect": 6.3836,
+    "device_effect": 6.273268,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 3,
+   "what": "efficientnet_b0 percentile-asymmetric PLUGIN node_mean_11/dequantize",
+   "setting": "unset",
+   "blob_sha256": "c3eae3decf4022b1a72a1a17aadd96ebb054571f888f574ba3b73309720f403d",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_11/dequantize",
+    "gain": 0.5,
+    "ratio": 0.4422,
+    "reference_effect": 2.1672,
+    "device_effect": 0.958411,
+    "bit_identical": false,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_10/dequantize",
+    "gain": 4.0,
+    "ratio": 0.9895,
+    "reference_effect": 3.4154,
+    "device_effect": 3.379454,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 3,
+   "what": "efficientnet_b0 percentile-asymmetric PLUGIN node_mean_11/dequantize",
+   "setting": "NO",
+   "blob_sha256": "c3eae3decf4022b1a72a1a17aadd96ebb054571f888f574ba3b73309720f403d",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_11/dequantize",
+    "gain": 0.5,
+    "ratio": 0.4422,
+    "reference_effect": 2.1672,
+    "device_effect": 0.958411,
+    "bit_identical": false,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_10/dequantize",
+    "gain": 4.0,
+    "ratio": 0.9895,
+    "reference_effect": 3.4154,
+    "device_effect": 3.379454,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 3,
+   "what": "efficientnet_b0 percentile-asymmetric PLUGIN node_mean_11/dequantize",
+   "setting": "YES",
+   "blob_sha256": "c3eae3decf4022b1a72a1a17aadd96ebb054571f888f574ba3b73309720f403d",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_11/dequantize",
+    "gain": 0.5,
+    "ratio": 0.4422,
+    "reference_effect": 2.1672,
+    "device_effect": 0.958411,
+    "bit_identical": false,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_10/dequantize",
+    "gain": 4.0,
+    "ratio": 0.9895,
+    "reference_effect": 3.4154,
+    "device_effect": 3.379454,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 4,
+   "what": "efficientnet_b0 entropy-asymmetric DRIVER node_mean_11/dequantize",
+   "setting": "unset",
+   "blob_sha256": "d29b1dc06e95ae08bda5d9c4824fa12179ee405060429efa1de3fd4586fbb5aa",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_11/dequantize",
+    "gain": 1.0,
+    "ratio": 0.0,
+    "reference_effect": 1.3307,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_10/dequantize",
+    "gain": 4.0,
+    "ratio": 0.8136,
+    "reference_effect": 3.6606,
+    "device_effect": 2.978182,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 4,
+   "what": "efficientnet_b0 entropy-asymmetric DRIVER node_mean_11/dequantize",
+   "setting": "NO",
+   "blob_sha256": "d29b1dc06e95ae08bda5d9c4824fa12179ee405060429efa1de3fd4586fbb5aa",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_11/dequantize",
+    "gain": 1.0,
+    "ratio": 0.0,
+    "reference_effect": 1.3307,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_10/dequantize",
+    "gain": 4.0,
+    "ratio": 0.8136,
+    "reference_effect": 3.6606,
+    "device_effect": 2.978182,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 4,
+   "what": "efficientnet_b0 entropy-asymmetric DRIVER node_mean_11/dequantize",
+   "setting": "YES",
+   "blob_sha256": "d29b1dc06e95ae08bda5d9c4824fa12179ee405060429efa1de3fd4586fbb5aa",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_11/dequantize",
+    "gain": 1.0,
+    "ratio": 0.0,
+    "reference_effect": 1.3307,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_10/dequantize",
+    "gain": 4.0,
+    "ratio": 0.8136,
+    "reference_effect": 3.6606,
+    "device_effect": 2.978182,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 5,
+   "what": "efficientnet_b0 mse-asymmetric DRIVER node_mean_1/dequantize",
+   "setting": "unset",
+   "blob_sha256": "7c2b29ddbc7828abfe9db3575b91e7acfdadd18e197fb83e1fb2cbb1db35375d",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_1/dequantize",
+    "gain": 4.0,
+    "ratio": 0.0,
+    "reference_effect": 4.4007,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_10/dequantize",
+    "gain": 4.0,
+    "ratio": 0.9571,
+    "reference_effect": 5.1363,
+    "device_effect": 4.916075,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 5,
+   "what": "efficientnet_b0 mse-asymmetric DRIVER node_mean_1/dequantize",
+   "setting": "NO",
+   "blob_sha256": "7c2b29ddbc7828abfe9db3575b91e7acfdadd18e197fb83e1fb2cbb1db35375d",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_1/dequantize",
+    "gain": 4.0,
+    "ratio": 0.0,
+    "reference_effect": 4.4007,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_10/dequantize",
+    "gain": 4.0,
+    "ratio": 0.9571,
+    "reference_effect": 5.1363,
+    "device_effect": 4.916075,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 5,
+   "what": "efficientnet_b0 mse-asymmetric DRIVER node_mean_1/dequantize",
+   "setting": "YES",
+   "blob_sha256": "7c2b29ddbc7828abfe9db3575b91e7acfdadd18e197fb83e1fb2cbb1db35375d",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_1/dequantize",
+    "gain": 4.0,
+    "ratio": 0.0,
+    "reference_effect": 4.4007,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_10/dequantize",
+    "gain": 4.0,
+    "ratio": 0.9571,
+    "reference_effect": 5.1363,
+    "device_effect": 4.916075,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 6,
+   "what": "mobilenet_v3_small minmax-symmetric PLUGIN node_relu_6/dequantize",
+   "setting": "unset",
+   "blob_sha256": "2dd2c6a29a2a65d8f9fcc41d51d3deaa7ad76c5a70ad2fcc633b75ebc89a0629",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_relu_6/dequantize",
+    "gain": 1.0,
+    "ratio": 0.0,
+    "reference_effect": 10.3043,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_1/dequantize",
+    "gain": 1.0,
+    "ratio": 0.7437,
+    "reference_effect": 16.1276,
+    "device_effect": 11.994875,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 6,
+   "what": "mobilenet_v3_small minmax-symmetric PLUGIN node_relu_6/dequantize",
+   "setting": "NO",
+   "blob_sha256": "2dd2c6a29a2a65d8f9fcc41d51d3deaa7ad76c5a70ad2fcc633b75ebc89a0629",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_relu_6/dequantize",
+    "gain": 1.0,
+    "ratio": 0.0,
+    "reference_effect": 10.3043,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_1/dequantize",
+    "gain": 1.0,
+    "ratio": 0.7437,
+    "reference_effect": 16.1276,
+    "device_effect": 11.994875,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 6,
+   "what": "mobilenet_v3_small minmax-symmetric PLUGIN node_relu_6/dequantize",
+   "setting": "YES",
+   "blob_sha256": "2dd2c6a29a2a65d8f9fcc41d51d3deaa7ad76c5a70ad2fcc633b75ebc89a0629",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_relu_6/dequantize",
+    "gain": 1.0,
+    "ratio": 0.0,
+    "reference_effect": 10.3043,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_1/dequantize",
+    "gain": 1.0,
+    "ratio": 0.7437,
+    "reference_effect": 16.1276,
+    "device_effect": 11.994875,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 7,
+   "what": "mobilenet_v3_small minmax-symmetric DRIVER node_relu_6/dequantize",
+   "setting": "unset",
+   "blob_sha256": "8936d597d62e28c0fabf9a700ad6eb223f763d5dd5cc2ff610fb61f50607c83e",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_relu_6/dequantize",
+    "gain": 1.0,
+    "ratio": 0.0,
+    "reference_effect": 10.3043,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_1/dequantize",
+    "gain": 1.0,
+    "ratio": 0.9021,
+    "reference_effect": 16.1276,
+    "device_effect": 14.548866,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 7,
+   "what": "mobilenet_v3_small minmax-symmetric DRIVER node_relu_6/dequantize",
+   "setting": "NO",
+   "blob_sha256": "8936d597d62e28c0fabf9a700ad6eb223f763d5dd5cc2ff610fb61f50607c83e",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_relu_6/dequantize",
+    "gain": 1.0,
+    "ratio": 0.0,
+    "reference_effect": 10.3043,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_1/dequantize",
+    "gain": 1.0,
+    "ratio": 0.9021,
+    "reference_effect": 16.1276,
+    "device_effect": 14.548866,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 7,
+   "what": "mobilenet_v3_small minmax-symmetric DRIVER node_relu_6/dequantize",
+   "setting": "YES",
+   "blob_sha256": "8936d597d62e28c0fabf9a700ad6eb223f763d5dd5cc2ff610fb61f50607c83e",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_relu_6/dequantize",
+    "gain": 1.0,
+    "ratio": 0.0,
+    "reference_effect": 10.3043,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_1/dequantize",
+    "gain": 1.0,
+    "ratio": 0.9021,
+    "reference_effect": 16.1276,
+    "device_effect": 14.548866,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 8,
+   "what": "mobilenet_v3_small O2-no-mixed-precision DRIVER node_mean_4/dequantize",
+   "setting": "unset",
+   "blob_sha256": "a6c7e71e4f11c07ce2172c0e0787b26a9df1cf8217793320e87ced7937b11668",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_4/dequantize",
+    "gain": 4.0,
+    "ratio": 0.0,
+    "reference_effect": 5.5681,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_1/dequantize",
+    "gain": 0.5,
+    "ratio": 0.5768,
+    "reference_effect": 7.802,
+    "device_effect": 4.500178,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 8,
+   "what": "mobilenet_v3_small O2-no-mixed-precision DRIVER node_mean_4/dequantize",
+   "setting": "NO",
+   "blob_sha256": "a6c7e71e4f11c07ce2172c0e0787b26a9df1cf8217793320e87ced7937b11668",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_4/dequantize",
+    "gain": 4.0,
+    "ratio": 0.0,
+    "reference_effect": 5.5681,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_1/dequantize",
+    "gain": 0.5,
+    "ratio": 0.5768,
+    "reference_effect": 7.802,
+    "device_effect": 4.500178,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  },
+  {
+   "case": 8,
+   "what": "mobilenet_v3_small O2-no-mixed-precision DRIVER node_mean_4/dequantize",
+   "setting": "YES",
+   "blob_sha256": "a6c7e71e4f11c07ce2172c0e0787b26a9df1cf8217793320e87ced7937b11668",
+   "blob_is_the_reports": true,
+   "pair": {
+    "quantizer": "node_mean_4/dequantize",
+    "gain": 4.0,
+    "ratio": 0.0,
+    "reference_effect": 5.5681,
+    "device_effect": 0.0,
+    "bit_identical": true,
+    "verdict": "inert on the device at the guard's inputs"
+   },
+   "control": {
+    "quantizer": "node_mean_1/dequantize",
+    "gain": 0.5,
+    "ratio": 0.5768,
+    "reference_effect": 7.802,
+    "device_effect": 4.500178,
+    "bit_identical": false,
+    "verdict": "applied"
+   }
+  }
+ ]
+}

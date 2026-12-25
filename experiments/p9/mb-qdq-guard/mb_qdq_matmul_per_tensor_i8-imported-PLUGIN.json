@@ -1,0 +1,217 @@
+{
+ "schema": "npu-int8-guard/2",
+ "member": "mb_qdq_matmul_per_tensor_i8",
+ "config": "imported",
+ "variant": null,
+ "optimization": {
+  "level": "O0",
+  "quantization": null,
+  "fold_hard_sigmoid": false
+ },
+ "compiler_type": "PLUGIN",
+ "timestamp_utc": "2026-12-25T06:54:29+00:00",
+ "git_sha": "e5ff8f69dcc1ca247bd1b8225847436d5d121c87",
+ "git_dirty": false,
+ "environment": {
+  "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+  "onnx_version": "1.24.0",
+  "python": "3.12.10",
+  "os": "Windows-11-10.0.26300-SP0",
+  "npu_device_present": true,
+  "compiler_type": "PLUGIN",
+  "compiler_version": 524293,
+  "driver_version": 1004841,
+  "device_architecture": "5010",
+  "full_device_name": "Intel(R) AI Boost",
+  "compile_cache": {
+   "cache_dir": "",
+   "npu_bypass_umd_caching": false
+  },
+  "compiler_versions": {
+   "PLUGIN": 524293,
+   "DRIVER": 524290
+  },
+  "pins": {
+   "compiler_type": "PLUGIN",
+   "platform": "5010",
+   "inference_precision_hint": "f16",
+   "performance_hint": "LATENCY"
+  }
+ },
+ "calibration": {
+  "file": null,
+  "sha256": null,
+  "null_reason": "the member arrives quantized: its pairs are imported"
+ },
+ "model_sha256": "12161703940bbcde2f0f2c880433bc97368a39a58c16d133fa1cb666c8d5de6a",
+ "ir": {
+  "npu_mlir_sha256": "a189e1d35f5bc72726b1548b3ae912da571a1310327214f4c0663a9638789bc9",
+  "xml_sha256": "906f2e80d2f10c7e1fa50e56fb337a067c3660091bec031e70a94a25463b53d4",
+  "bin_sha256": "f33c2f975a7194e82dc40727fa9312fcc9d2b2cb6c498184e59ff771a5160651"
+ },
+ "blob": {
+  "sha256": "8ef221c7a63446fa216559d1adac6bb5f4081682caf9b657402149df6a5ee5ec",
+  "bytes": 204929,
+  "config": {
+   "NPU_COMPILER_TYPE": "PLUGIN",
+   "INFERENCE_PRECISION_HINT": "f16",
+   "PERFORMANCE_HINT": "LATENCY",
+   "NPU_PLATFORM": "5010"
+  }
+ },
+ "profiling_blob": {
+  "sha256": "b00ed47a010345911c19bad9500bc932b4f7a9575f00085dd888c455ddd1bcaf",
+  "bytes": 213121
+ },
+ "doctored_blob": {
+  "sha256": "db0ec026964974ebd45a6ad6d069f65952e1d8dd9f76e8ed5fba2690a2dceeb5",
+  "bytes": 200833
+ },
+ "inputs": {
+  "regular": "seeded_inputs seeds [1, 2, 3, 4]",
+  "stress_gain": 4.0
+ },
+ "thresholds": {
+  "attribution": 0.5,
+  "observable_std": 0.125
+ },
+ "bound": {
+  "max_ratio_per_input": [
+   0.3131182997884261,
+   0.32377715749554664,
+   0.32619089792842154,
+   0.2953639636509763
+  ],
+  "median_tolerance_over_max_output": 0.010536115203557885,
+  "passed": true
+ },
+ "attribution": {
+  "quantizers": 1,
+  "rank": 1,
+  "residual_sigma": 0.0025920462954550634,
+  "max_abs_c": 0.00016352009507567182,
+  "min_c": -0.00016352009507567182,
+  "max_std": 2.173937829801122e-06,
+  "unobservable": [],
+  "dropped": [],
+  "distance_to_quantized": 2.025847615853789,
+  "distance_to_all_removed": 1192.5243756827338,
+  "effect_of_removing_all": 1192.3277013364227,
+  "rows": [
+   {
+    "quantizer": "dequantize_x",
+    "c": -0.000164,
+    "std": 2e-06,
+    "effect_norm": 1192.327701
+   }
+  ],
+  "passed": true
+ },
+ "doctored": {
+  "quantizers": 1,
+  "rank": 1,
+  "residual_sigma": 0.000869567500472883,
+  "max_abs_c": 0.9997491388307393,
+  "min_c": 0.9997491388307393,
+  "max_std": 7.293024388330713e-07,
+  "unobservable": [],
+  "dropped": [
+   "dequantize_x"
+  ],
+  "distance_to_quantized": 1192.028784560051,
+  "distance_to_all_removed": 0.7396443220125721,
+  "effect_of_removing_all": 1192.3277013364227,
+  "rows": [
+   {
+    "quantizer": "dequantize_x",
+    "c": 0.999749,
+    "std": 1e-06,
+    "effect_norm": 1192.327701
+   }
+  ],
+  "passed": false,
+  "failed_as_required": true
+ },
+ "profile": {
+  "quantized_ops": 1,
+  "present_on_dpu": 1,
+  "missing": [],
+  "not_a_dpu_contraction": [],
+  "fake_quantize_layers": [
+   {
+    "name": "dequantize_x",
+    "exec_type": "DPU"
+   }
+  ],
+  "rows": [
+   {
+    "op": "npu.matmul",
+    "name": "matmul",
+    "layer": "matmul",
+    "matched_by": "name",
+    "layer_type": "MatMul",
+    "exec_type": "DPU",
+    "precision": null,
+    "precision_null_reason": "the NPU profile has no precision field: name, type, unit, status and times only"
+   }
+  ],
+  "passed": true
+ },
+ "profile_layers": [
+  {
+   "name": "dequantize_x",
+   "layer_type": "FakeQuantize",
+   "exec_type": "DPU",
+   "real_time_us_median": 8.0
+  },
+  {
+   "name": "matmul",
+   "layer_type": "MatMul",
+   "exec_type": "DPU",
+   "real_time_us_median": 38.0
+  }
+ ],
+ "attribution_and_doctored_passed": true,
+ "gate": "bound, differential, a red proof, profile (schema 2)",
+ "passed": true,
+ "differential": {
+  "quantizers": 1,
+  "inert": [],
+  "min_ratio": 0.9999141691650856,
+  "max_ratio": 0.9999141691650856,
+  "min_cos": 0.9999984896311017,
+  "device_inert": [],
+  "rows": [
+   {
+    "quantizer": "dequantize_x",
+    "reference_effect": 1192.327701,
+    "device_effect": 1192.225363,
+    "ratio": 0.999914,
+    "cos": 0.999998,
+    "inert": false,
+    "applied": true,
+    "verdict": "applied",
+    "checked_on": "stress"
+   }
+  ],
+  "passed": true
+ },
+ "planted": {
+  "reference_effect": 50.07537624328414,
+  "device_effect": 0.0,
+  "ratio": 0.0,
+  "cos": 0.0,
+  "inert": false,
+  "failed_as_required": true,
+  "scale": 0.22316657911999377
+ },
+ "differential_at": {
+  "git_sha": "e5ff8f69dcc1ca247bd1b8225847436d5d121c87",
+  "git_dirty": false,
+  "timestamp_utc": "2026-12-25T06:54:48+00:00",
+  "thresholds": {
+   "ratio": 0.5
+  }
+ },
+ "red_proof": "planted"
+}

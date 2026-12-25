@@ -33,7 +33,9 @@
 #                   CPU runs of the IR, and offline compiles for NPU 5010,
 #                   the serializer fuzz test (spec Section 7), and the
 #                   accumulation and tolerance constant checks against the
-#                   committed P4 measurements
+#                   committed P4 measurements, and the red proofs of
+#                   check-npu and of the reference staleness step
+#                   (docs/GATES.md)
 #   suite           the model suite (docs/adr/0030): install the export
 #                   stack from requirements-suite.txt, fetch and export every
 #                   member into a cache keyed on models/suite.json, fail on
@@ -361,7 +363,9 @@ jobs:
           python -m pytest test/Python/test_npu_objdump.py test/Python/test_npu_run.py `
             test/Python/test_frontend_mapping.py test/Python/test_reference_interpreter.py `
             test/Python/test_npu_compile.py test/Python/test_ovir_fuzz.py `
-            test/Python/test_accumulation.py test/Python/test_tolerance_constants.py
+            test/Python/test_accumulation.py test/Python/test_tolerance_constants.py `
+            test/Python/test_gates_red.py::test_check_npu_goes_red_on_a_changed_check_line `
+            test/Python/test_gates_red.py::test_a_stale_dialect_reference_is_caught
           if ($LASTEXITCODE -ne 0) { exit 1 }
 
       # The suite job runs the suite tests against this npu-opt, and

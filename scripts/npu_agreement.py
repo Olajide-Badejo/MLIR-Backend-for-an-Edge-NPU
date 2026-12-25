@@ -140,7 +140,11 @@ def load_member(
 
 
 def npu_compile(path: Path, out: Path, name: str) -> dict[str, Any]:
-    """npu-compile in a fresh process, so its first compile is cold."""
+    """npu-compile in a fresh process, so its first compile is cold.
+
+    It runs in `python/`, so both paths go to it absolute (D-0101).
+    """
+    path, out = path.resolve(), out.resolve()
     completed = subprocess.run(
         [
             sys.executable,
