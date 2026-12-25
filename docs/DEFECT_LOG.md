@@ -5186,3 +5186,24 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
   split run of them exists (ADR 0054). Revisiting the compiler type is
   post-release work. No ImageNetV2 run was made.
 
+
+### D-0101 npu_agreement.py read npu-compile's outputs from the wrong directory when `--work` was relative
+
+- **Found:** 2026-12-25, P9, by the fresh clone run of the quickstart
+  (`docs/ENGINEERING_LOG.md`, P9).
+- **Reproduce:** at 827ccfd, from the repository root,
+  `python scripts/npu_agreement.py --suite --members lenet --json
+  out/lenet.json --work out/agree` fails with `FileNotFoundError` on
+  `out\agree\lenet\lenet.manifest.json`.
+- **What was wrong:** this project's harness, `scripts/npu_agreement.py`.
+  It runs npu-compile in a fresh process with its working directory set
+  to `python/`, and passed it the model and output paths as given. A
+  relative `--work` therefore made npu-compile write under
+  `python/out/agree`, and the script then read the manifest from
+  `out/agree` beside the root. Every committed run used an absolute or
+  temporary work directory, so no result was affected.
+- **Resolved:** 2026-12-25. `npu_compile()` resolves both paths before it
+  starts npu-compile. `test/Python/test_npu_agreement_paths.py` fails
+  before the change and passes after it. No compiler code changed, so the
+  levels check and the guard were not rerun (the brief's rule for a QA
+  defect).
