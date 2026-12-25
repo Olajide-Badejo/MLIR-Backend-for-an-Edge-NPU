@@ -1,0 +1,37 @@
+% SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+%
+% SPDX-License-Identifier: MIT
+
+\section{Architecture}
+\label{sec:architecture}
+
+A model passes through six layers on its way to the device. The first four
+are this project's; the fifth is Intel's; the sixth is the device.
+
+\begin{enumerate}
+\item \textbf{Import.} The ONNX importer maps each node to operations of
+  the \texttt{npu} dialect and emits textual MLIR that \texttt{npu-opt}
+  verifies (Section~\ref{sec:frontend}).
+\item \textbf{Optimization.} At \texttt{-O1} and \texttt{-O2}, this
+  project's passes rewrite the \texttt{npu} module
+  (Section~\ref{sec:optimization}).
+\item \textbf{Lowering.} \texttt{convert-npu-to-ovir} lowers it to the
+  \texttt{ovir} dialect under a fixed precision policy
+  (Section~\ref{sec:dialects}).
+\item \textbf{Serialization.} \texttt{npu-translate} prints the
+  \texttt{ovir} module as OpenVINO IR (Section~\ref{sec:codegen}).
+\item \textbf{Code generation.} OpenVINO's NPU plugin compiles the IR with
+  Intel's compiler into a blob in the driver's native format.
+\item \textbf{Execution.} \texttt{npu-run} runs the blob through Level
+  Zero, or OpenVINO does (Section~\ref{sec:runtime}).
+\end{enumerate}
+
+\texttt{npu-compile} drives the chain and writes a manifest of everything
+that made a blob: the git commit, the sha256 of every intermediate file
+and of each tool, the versions of OpenVINO, the compiler and the driver,
+and the compile settings. Below the IR, Intel's compiler does the tiling,
+scheduling, layout, fusion, engine placement and the DMA and barrier
+program. This is the line law 4 draws: a difference between two builds is
+credited to this project only when this project's IR is the only thing
+that changed. \texttt{docs/ARCHITECTURE.md} explains the same structure
+with links to the reference of each part.

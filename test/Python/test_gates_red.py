@@ -63,11 +63,13 @@ def test_reuse_goes_red_on_a_file_without_spdx(tmp_path: Path) -> None:
     (root / "LICENSES").mkdir(parents=True)
     shutil.copy(REPO / "LICENSES" / "MIT.txt", root / "LICENSES" / "MIT.txt")
     good = root / "good.py"
+    # REUSE-IgnoreStart
     good.write_text(
         "# SPDX-FileCopyrightText: 2026 Olajide Badejo\n"
         "#\n# SPDX-License-Identifier: MIT\nX = 1\n",
         encoding="utf-8",
     )
+    # REUSE-IgnoreEnd
     assert _run([reuse, "--root", str(root), "lint"], root).returncode == 0
     (root / "bad.py").write_text("X = 1\n", encoding="utf-8")
     assert _run([reuse, "--root", str(root), "lint"], root).returncode != 0

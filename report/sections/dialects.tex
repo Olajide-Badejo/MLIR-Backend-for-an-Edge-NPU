@@ -1,0 +1,38 @@
+% SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+%
+% SPDX-License-Identifier: MIT
+
+\section{The \texttt{npu} and \texttt{ovir} dialects}
+\label{sec:dialects}
+
+\paragraph{\texttt{npu}.} The tensor level dialect holds the operations
+the suite needs, chosen from a census of the suite's ONNX graphs (ADR
+0022): convolutions, matrix products, pooling, elementwise and reduction
+operations, normalization, attention, and the structural operations around
+them. Quantization is represented as explicit \texttt{npu.quantize} and
+\texttt{npu.dequantize} operations with per tensor or per channel scales
+and zero points (ADR 0024), rather than as quantized element types, so
+that a quantizer is an operation a pass can insert, a test can remove, and
+the reference interpreter can execute. Every operation has a verifier and
+a lit test for each rule it enforces; the dialect reference is generated
+from the ODS source and checked current in CI.
+
+\paragraph{\texttt{ovir}.} The second dialect mirrors the OpenVINO opset
+operations the lowering emits, one operation per OpenVINO operation, with
+the opset pinned (ADR 0032). It exists so that every decision is made in
+the lowering, where it can be tested, and the serializer is a printer.
+
+\paragraph{The lowering.} \texttt{convert-npu-to-ovir} applies the
+precision policy of ADR 0033: float arguments and results get a conversion
+at the function boundary, float weights are rounded once to f16, a
+quantize and dequantize pair becomes a FakeQuantize, a quantized weight
+becomes a conversion, a subtraction and a multiplication, and an integer
+bias folds into one float constant. What it cannot lower it refuses by
+name. Contractions in f16 accumulate in f32 on the device, which was
+measured (ADR 0036), and the FP16 tolerance model rests on it.
+
+\paragraph{Reachability.} Law 2 is checked in CI: every operation that
+represents imported computation has evidence, written by the phase that
+built each layer, that it is importable, lowerable, serializable, accepted
+by Intel's compiler for the NPU 5010, executed on the device and used by a
+suite member.

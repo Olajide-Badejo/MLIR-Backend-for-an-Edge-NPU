@@ -1,0 +1,73 @@
+% SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+%
+% SPDX-License-Identifier: MIT
+
+\section{Quantization and accuracy}
+\label{sec:quant}
+
+\paragraph{Calibration and the pass.} Activation statistics are collected
+with the reference interpreter on Imagenette calibration images, keyed to
+the values the pass sees, and four methods turn them into ranges: min-max,
+percentile, MSE and entropy, each symmetric or asymmetric (ADR 0048).
+\texttt{npu-quantize} rewrites every convolution and constant matrix
+product to INT8 with per channel symmetric weights, int32 biases and per
+tensor activation quantizers (ADR 0049), following the standard integer
+arithmetic scheme \cite{jacob2018}. The lowering turns each quantizer into
+an OpenVINO FakeQuantize that Intel's compiler fuses into its INT8 layers.
+
+\paragraph{The D-0080 guard.} Intel's compiler drops a standalone per
+tensor FakeQuantize that no quantized operation follows (D-0080), and the
+device's profile has no precision field, so nothing short of a device
+experiment shows that a build is INT8. Every INT8 build passes the guard
+before any number of it is reported (ADR 0050). Its deciding check is a
+device differential: for each activation quantizer, the model without that
+quantizer is compiled and run, and removing it must change the device's
+output by at least half as much as it changes the reference's. A
+quantizer planted on the output, the shape the compiler drops, must fall
+below that threshold on the same model: the proof, per model, that the
+check can fail. Since this release, the QDQ microbenchmarks pass the
+guard too, built from the quantizers they import with (Table~\ref{tab:qdq};
+their blobs are the ones measured at every level).
+
+\begin{table}[ht]
+\centering
+\caption{The D-0080 guard on the QDQ microbenchmarks, with PLUGIN.}
+\label{tab:qdq}
+\input{generated/tab_qdq_guard}
+\end{table}
+
+\paragraph{The headline configuration.} For each trained CNN the
+configuration with the most top-1 correct on the Imagenette selection
+split is the headline, among those whose guard passed, with ties broken by
+computed SQNR (ADR 0052). It was fixed and named in a committed prediction
+before any INT8 ImageNetV2 run. NNCF \cite{nncf} at its defaults, on the
+same calibration images, is reported beside it.
+
+\paragraph{Accuracy.} Table~\ref{tab:int8} gives ImageNetV2 top-1 with
+Wilson intervals \cite{wilson1927} and paired deltas against FP32 on the
+same images. INT8 costs \texttt{resnet18} and \texttt{mobilenet\_v2} a
+fraction of a point. \texttt{mobilenet\_v3\_small} collapses at the P7
+headline and \texttt{efficientnet\_b0} loses about two points; the audit
+of P7 traced both to the quantization policy and the calibration method,
+and \texttt{mobilenet\_v3\_small}'s collapse to channel range imbalance
+before a depthwise convolution (ADR 0055). NNCF's
+\texttt{mobilenet\_v2}, \texttt{mobilenet\_v3\_small} and
+\texttt{efficientnet\_b0} fail their check, because Intel's compiler
+miscomputes NNCF's depthwise weight quantizers (D-0089).
+
+\begin{table}[ht]
+\centering
+\caption{INT8 post-training quantization on ImageNetV2 matched frequency
+(top-1 in percent with its interval; deltas in points, paired), and device
+time per session in microseconds.}
+\label{tab:int8}
+\input{generated/tab_int8}
+\end{table}
+
+\paragraph{Mixed precision.} P8 kept in f16 the contractions whose
+quantization costs most, chosen from per quantizer sensitivity on the
+calibration and selection splits under a fixed budget (ADR 0057), never on
+ImageNetV2. It takes \texttt{mobilenet\_v3\_small} to
+\MvThreeOTwoTopOne{} percent top-1 against \MvThreeFpThirtyTwo{} percent
+at FP32, \MvThreeOTwoVsPSeven{} points above the P7 headline, and
+\texttt{efficientnet\_b0} \EffOTwoVsPSeven{} points above its P7 headline.

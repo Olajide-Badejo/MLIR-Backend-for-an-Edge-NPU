@@ -1,0 +1,54 @@
+% SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+%
+% SPDX-License-Identifier: MIT
+
+\section{Limitations and threats to validity}
+\label{sec:limits}
+
+\paragraph{Imagenette is mostly ImageNet training images.} By file name,
+most of the calibration and selection images are images of the ImageNet
+training set that torchvision's weights were trained on (ADR 0048). So
+selection split top-1 ranks configurations against each other and is not
+an accuracy estimate. ImageNetV2 is the estimate, and it never chose
+anything. ImageNetV2 is itself harder than ImageNet's validation set
+\cite{imagenetv2}, so its top-1 is not comparable with published ImageNet
+numbers; the real ImageNet validation set is post-release work.
+
+\paragraph{The bands' scope.} The regression bands come from the variance
+study of one UTC day, with floors (ADR 0044); several host latency bands
+are open below, so they catch slowdowns only. They were checked on two
+further days, with single session excursions and no confirmed failure. A
+band is a regression detector for this laptop, not a confidence interval
+for another machine.
+
+\paragraph{The clock.} The NPU's device time halves over the first few
+hundred milliseconds of sustained work. The protocol measures the steady
+state after a warmup, so the numbers describe a busy NPU. What drives the
+clock is not known: the driver exposes no control, and the power mode was
+recorded, never changed.
+
+\paragraph{The NPU\_5\_0 assumption.} The cost model's cross check against
+Intel's VPUNN assumes the NPU 5010 is VPUNN's \texttt{NPU\_5\_0}
+generation. That is not verified (ADR 0047).
+
+\paragraph{One machine, one driver.} Every number is from one laptop, one
+NPU driver, one OpenVINO and two compiler versions, all recorded. A driver
+update can move every number at once and asks for a re-baseline.
+
+\paragraph{The guard's verdict is conservative.} The D-0080 guard
+excludes a build when a quantizer shows no device change at its inputs.
+Section~\ref{sec:upstream} shows that this happens to quantizers that are
+in the blob, so the guard excluded configurations that may have been
+valid. That cannot make a reported number wrong, but it narrowed the
+choices of ADR 0052 and left \texttt{mobilenet\_v3\_small} without a mixed
+precision comparison.
+
+\paragraph{The microbenchmarks and the verdict rule.} The ablation rule is
+liberal on very short runs: its null control called a change in
+\NullFalseChanges{} of \NullComparisons{} same blob comparisons, all on
+microbenchmarks. No verdict of this report rests on a microbenchmark.
+
+\paragraph{What is not measured.} Energy needs elevated counters and was
+not measured (ADR 0042). C++ line coverage has no floor (ADR 0043). The
+licence of the torchvision weights is recorded per model and not settled
+(ADR 0030).

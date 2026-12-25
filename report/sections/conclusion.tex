@@ -1,0 +1,30 @@
+% SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+%
+% SPDX-License-Identifier: MIT
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Release 3.0.0 takes ONNX models to the Intel NPU 5010 through this
+project's frontend, dialects and passes, with Intel's compiler generating
+the native code. All \SuiteMembers{} suite members run on the device at
+three levels and pass two references at each. The project's own runtime
+agrees bit for bit with OpenVINO's. Every timing is a distribution with a
+full manifest, and every gain is credited only by a leave one out
+ablation with Intel's compiler held fixed.
+
+What this project adds over the vendor default is small and specific. The
+hygiene of \texttt{-O1} adds nothing measurable, as predicted, because
+Intel's compiler does the same. INT8 quantization owned by this project
+is the main gain of \texttt{-O2}, with its accuracy measured on a dataset
+that never chose anything; mixed precision recovers most of the accuracy
+the plain INT8 policy lost on two networks; and one SHAVE to DPU rewrite
+gains on the one network that has the pattern. The cost model's error is
+reported as measured, and it is not good enough inside networks to
+support any decision.
+
+The last phase also withdrew two of this project's own upstream findings.
+That is the measurement discipline working as intended: a claim about
+someone else's compiler was rechecked before it was reported, the
+inference behind it was found unsound, and the record was corrected
+without rewriting it.

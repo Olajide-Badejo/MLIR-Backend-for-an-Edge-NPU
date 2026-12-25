@@ -1,0 +1,66 @@
+% SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+%
+% SPDX-License-Identifier: MIT
+
+\section{Upstream findings}
+\label{sec:upstream}
+
+\paragraph{D-0080: a standalone FakeQuantize is dropped.} Intel's compiler
+silently drops a per tensor FakeQuantize whose input and output ranges are
+equal when no quantized operation follows it. Reported as
+openvinotoolkit/openvino\#40750. It is why the D-0080 guard exists, and
+the planted quantizer of every guard report reproduces it on that report's
+model.
+
+\paragraph{D-0089: NNCF's depthwise weights are miscomputed.} NNCF's
+\texttt{mobilenet\_v2}, \texttt{mobilenet\_v3\_small} and
+\texttt{efficientnet\_b0} compute wrong outputs on the NPU, while
+OpenVINO's CPU plugin computes the same IR as written. The cause is a depthwise weight FakeQuantize with
+limits per kernel column, which is legal and which the compiler lowers
+wrongly. Reported as openvinotoolkit/openvino\#41576.
+
+\paragraph{D-0093 and D-0099: withdrawn.} P7 and P8 logged nine guard
+failures as the compiler dropping activation quantizers: eight
+configurations of \texttt{efficientnet\_b0} and
+\texttt{mobilenet\_v3\_small} (D-0093) and one \texttt{-O2} leave one out
+build of \texttt{mobilenet\_v3\_small} (D-0099). In each, removing one
+pair changed the reference's output and left the device's exactly
+unchanged on the guard's inputs. A recheck before reporting them found
+otherwise (D-0100, Table~\ref{tab:recheck}). The modules, the blobs and
+the guard's verdicts reproduce. But each model compiled with and without
+its pair gives two blobs whose outputs differ on some of
+\RecheckInputs{} inputs (the guard's images at five scales and seeded
+noise), in all \RecheckCases{} cases, and the device is deterministic:
+\RecheckDeterminismDiffer{} differences over \RecheckDeterminismRuns{}
+runs of the same inputs. A blob that lacked the pair would match the blob
+without it on every input. The pair is in the blob; it was only inert on
+the device at the guard's inputs. Its effect there is rounding rather than
+clamping in every case but one, and rounding reaches the logits only when
+it tips a later quantizer, which happens on some inputs and not others,
+and on different inputs in f16 than in float64. No smaller reproduction
+exists, and OpenVINO's QDQ optimization setting leaves every blob byte
+identical. Nothing was reported upstream.
+
+\begin{table}[ht]
+\centering
+\caption{The recheck of D-0093 and D-0099
+(\texttt{experiments/p9/d0093-recheck/}). The effect columns are the
+reference's output change at the guard's chosen input from removing only
+the pair's clamp, and from its rounding.}
+\label{tab:recheck}
+\input{generated/tab_recheck}
+\end{table}
+
+\paragraph{What follows from it.} The guard's inference was this
+project's error, not the compiler's. Its gate stays: excluding a build
+never produced a wrong number. Its verdict is renamed ``inert on the
+device at the guard's inputs'', and a second stage now separates a pair
+that is in the blob from one the inputs cannot distinguish. The nine
+configurations were excluded on a basis that does not hold. ADR 0054's
+reason for compiling \texttt{efficientnet\_b0} and
+\texttt{mobilenet\_v3\_small} with DRIVER does not hold either; DRIVER
+stays for this release, because switching would change blobs that were
+measured. Whether ADR 0052's rule would have picked another headline with
+the nine readmitted cannot be said: no selection split run of them was
+committed. And \texttt{mobilenet\_v3\_small} has no mixed precision
+comparison in this release.

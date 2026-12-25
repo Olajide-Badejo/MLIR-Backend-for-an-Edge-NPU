@@ -1,0 +1,36 @@
+% SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+%
+% SPDX-License-Identifier: MIT
+
+\section{The frontend and the suite}
+\label{sec:frontend}
+
+The importer, its mapping table, the seeded model generator and the numpy
+reference interpreter are ported from v2 (ADRs 0027 and 0029) and adapted
+to the ONNX opset this release pins (ADR 0026). The importer refuses every
+attribute or form it does not implement, by name, so a model is imported
+faithfully or not at all.
+
+The reference interpreter executes an \texttt{npu} module in float64 and
+attaches to each output a tolerance for the arithmetic of the device: a
+Monte Carlo estimate of f16 rounding through the graph, scaled by a
+confidence factor, plus the deterministic bound of every INT8 quantizer
+(ADRs 0029 and 0037). The FP16 constants of that model were measured on
+the NPU (ADR 0037).
+
+The suite has \SuiteMembers{} members (ADR 0030): four trained CNNs from
+torchvision (\texttt{resnet18}, \texttt{mobilenet\_v2},
+\texttt{mobilenet\_v3\_small}, \texttt{efficientnet\_b0}) \cite{resnet2016,
+mobilenetv2, mobilenetv3, efficientnet}, a ViT-Tiny from timm
+\cite{vit2021}, seven seeded synthetic graphs, float microbenchmarks
+sweeping convolution, depthwise convolution, matrix product, elementwise
+and pooling shapes taken from the trained models, and four microbenchmarks
+that arrive already quantized in the standard QDQ form. A manifest pins
+every weight and every exported model by sha256, and CI refetches and
+re-exports the suite and fails on any hash that differs.
+
+The evaluation dataset is ImageNetV2 matched frequency \cite{imagenetv2};
+INT8 calibration uses Imagenette's training split \cite{imagenette}, and
+configuration choices use a disjoint selection split from its validation
+folder (ADR 0031, ADR 0048). Section~\ref{sec:limits} explains why the
+selection split ranks configurations and is not an accuracy estimate.

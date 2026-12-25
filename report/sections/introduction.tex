@@ -1,0 +1,47 @@
+% SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+%
+% SPDX-License-Identifier: MIT
+
+\section{Introduction and aim}
+\label{sec:intro}
+
+The aim of release 3.0.0 is an MLIR based compiler \cite{mlir2021} that
+takes trained ONNX models \cite{onnx} and runs them on the Intel NPU 5010
+of a Panther Lake laptop, faster or more efficiently than the vendor
+default where this project makes a decision the vendor compiler does not,
+and proves every claim by measurement on the real device. The two earlier
+releases of this repository, \texttt{v1.0.0} and \texttt{v2.0.0}, targeted
+a simulated edge NPU whose instruction set, binary format and simulator
+the project defined itself. Release 3.0.0 starts again for a machine that
+exists.
+
+The owner chose the first of three routes (spec Section 0.1). Under it,
+this project owns the frontend, the dialects, the passes, the runtime and
+the measurement, and Intel's NPU compiler generates the native code from
+OpenVINO IR \cite{openvino}, its public input contract. Native code
+generation for a subset of operations is the second route, left for after
+this release. Reverse engineering the device's kernels is ruled out.
+
+Four laws govern the work and shape this report:
+\begin{enumerate}
+\item \textbf{No silent wrong answers.} Every device output of a suite
+  member is checked against an exact reference and against onnxruntime,
+  under a tolerance derived for its precision.
+\item \textbf{Reachability.} No operation exists in the dialect unless a
+  suite member exercises it all the way to the device.
+\item \textbf{Traceability.} No number appears in the README or in this
+  report unless a committed result file with a full version manifest
+  reproduces it. Every number below is a macro generated from such files.
+\item \textbf{Honest measurement.} Timings are distributions; predictions
+  are committed before the measurements that answer them; and work done by
+  Intel's compiler is never credited to this project.
+\end{enumerate}
+
+The objectives of the release (spec Section 1) were: every suite model end
+to end at three optimization levels; correct within a precision aware
+tolerance at FP16 and INT8; a runtime that agrees bitwise with OpenVINO's;
+a per layer cost model with its error reported; INT8 post-training
+quantization owned by this project with measured accuracy; and results
+that reproduce. Sections~\ref{sec:target} to~\ref{sec:correctness} report
+how far each was met, and Section~\ref{sec:limits} what limits the
+findings.

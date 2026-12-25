@@ -1,0 +1,33 @@
+% SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+%
+% SPDX-License-Identifier: MIT
+
+\section{The target}
+\label{sec:target}
+
+The NPU 5010 is the neural processing unit of Intel's Panther Lake
+processors. What this project knows of it comes from three sources: what
+OpenVINO and the driver report, what the device's per layer profile shows,
+and what the public Apache licensed sources of Intel's NPU compiler
+describe. What OpenVINO reports is recorded in every result file: the
+device architecture, three tiles, the driver version \DriverVersion{} as
+OpenVINO reports it, and OpenVINO \OpenVinoVersion{}.
+
+The per layer profile names, for each layer of a compiled blob, its type,
+the engine it ran on (DPU, SHAVE or DMA) and its times. It has no
+precision field, so whether a layer multiplied in int8 cannot be read from
+it (Section~\ref{sec:quant}). The device's timestamps give the device time
+of one execution; the host adds submission and the waits.
+
+Three facts were found by measurement and drive the methodology. The NPU's
+clock ramps from idle: device time falls to about half over the first few
+hundred milliseconds of sustained work and then holds
+(Section~\ref{sec:measurement}). The device is deterministic: one blob run
+twice on one input gives the same bits, which the bitwise oracle and the
+quantizer differential both rely on. And the compiler is deterministic:
+one IR compiled twice gives the same blob.
+
+Assumed and not verified: that the NPU 5010 is the \texttt{NPU\_5\_0}
+generation of Intel's open cost model VPUNN, which the cost model's cross
+check relies on (ADR 0047). The driver exposes no clock control, so what
+drives the clock is not known (Section~\ref{sec:limits}).

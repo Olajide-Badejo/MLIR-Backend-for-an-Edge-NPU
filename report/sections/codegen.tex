@@ -1,0 +1,33 @@
+% SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+%
+% SPDX-License-Identifier: MIT
+
+\section{Code generation through Intel's compiler}
+\label{sec:codegen}
+
+\texttt{npu-translate} writes OpenVINO IR version eleven, deterministic
+byte for byte (ADR 0035). OpenVINO's NPU plugin compiles it with pinned
+properties (ADR 0034): the PLUGIN compiler type, platform 5010 when
+compiling offline, an f16 inference precision hint and the latency
+performance hint. No model cache is set, so every compile compiles.
+Offline compilation needs no NPU, which is how CI compiles every suite
+member for the NPU 5010 on a hosted runner (ADR 0016).
+
+The INT8 builds of \texttt{mobilenet\_v3\_small} and
+\texttt{efficientnet\_b0} use the DRIVER compiler type, the one in the
+driver (ADR 0054). Section~\ref{sec:upstream} explains why the reason
+recorded for that choice no longer holds and why it stays for this
+release.
+
+Table~\ref{tab:fp16} is the suite at \texttt{-O0}: Intel's compiler's
+output from this project's IR, with no optimization by this project.
+It is the README's measured table, generated from the same results.
+
+\begin{table}[ht]
+\centering
+\caption{The suite at \texttt{-O0}: device time, host latency (median over
+six sessions, with the lowest and highest session median in brackets),
+throughput with four requests in flight, and warm compile time.}
+\label{tab:fp16}
+\input{generated/tab_fp16}
+\end{table}

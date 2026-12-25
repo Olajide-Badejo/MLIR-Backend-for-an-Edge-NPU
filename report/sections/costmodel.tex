@@ -1,0 +1,39 @@
+% SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+%
+% SPDX-License-Identifier: MIT
+
+\section{The cost model and its error}
+\label{sec:costmodel}
+
+\texttt{npu\_cost} predicts each layer's busy time on its engine, and a
+model's device time, from the IR alone (ADR 0045). It is a model of
+Intel's compiler's output at \texttt{-O0}, not of this project's compiler.
+Its constants are labelled assumptions fitted on single operation sweep
+models only, and it was validated on the suite members, which no fit read,
+with its prediction committed first (ADR 0046).
+
+Over \CostLayers{} layers the median absolute error of a layer's busy time
+is \CostLayerMedian{} percent, with a ninetieth percentile of
+\CostLayerPninety{} percent; the median error of a member's device time is
+\CostDeviceMedian{} percent. The median is flattered by the single
+operation members, which resemble the sweep. Inside networks the model
+misses badly: the median error is \CostConvMedian{} percent for
+convolutions against \CostMatMulMedian{} percent for matrix products, and
+\texttt{efficientnet\_b0}'s device time is off by
+\CostEfficientNetError{} percent. The reason is structural: every sweep
+layer touches a graph boundary, and the wall model adds up layers that the
+device overlaps. Table~\ref{tab:cost} gives the error per layer type.
+
+The model meets the definition of done's requirement that its error be
+reported. It is not fit to predict a network's device time, and no
+decision or gain in this release rests on it. A second round, with chained
+sweeps and validation on new networks, is post-release work
+(Section~\ref{sec:post}).
+
+\begin{table}[ht]
+\centering
+\caption{Cost model error per layer type, against the measured per layer
+profiles of the suite.}
+\label{tab:cost}
+\input{generated/tab_cost}
+\end{table}

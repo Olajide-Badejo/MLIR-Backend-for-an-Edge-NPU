@@ -1,0 +1,26 @@
+% SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+%
+% SPDX-License-Identifier: MIT
+
+\section{Correctness at all levels}
+\label{sec:correctness}
+
+Law 1 asks every device output to pass two references. At each of the
+three levels, every one of the \SuiteMembers{} members was compiled, run on
+the NPU through \texttt{npu-run}, compared bitwise with OpenVINO's runtime
+on the same blob, and checked against the reference interpreter and
+onnxruntime within its precision's tolerance, INT8 aware where quantized:
+\LevelCellsPassed{} of \LevelCells{} cells pass
+(\texttt{experiments/p8/levels/}). Every INT8 build among them passed the
+D-0080 guard on its own blob.
+
+The release candidate was checked once more against the regression
+baseline, all members in one condition, with the P5 procedure: a session
+outside a band is confirmed or cleared by a second session, and a
+confirmed failure would have stopped the release
+(\texttt{experiments/p9/regression-rc/}, Section~\ref{sec:limits} on the
+bands' scope).
+
+The gates themselves are shown able to fail. \texttt{docs/GATES.md} lists
+every gate in CI and in the local verification with its red proof: a self
+test, a test that feeds it a failing input, or a recorded red run.
