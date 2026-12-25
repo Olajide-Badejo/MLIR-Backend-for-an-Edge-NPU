@@ -29,7 +29,11 @@ The rule, fixed before any ImageNetV2 run of a changed model (ADR 0057):
 3. **Acceptance** (`policy`). A trained member keeps its candidates only if
    its guarded -O2 build with them gets more of the 500 selection images
    right (top-1, on the NPU) than its guarded build without them
-   (``experiments/p8/accuracy/selection/``); a synthetic member, which has
+   (``experiments/p8/accuracy/selection/``). Where the -O2 build without
+   them fails its guard, so that no number of it exists, the guarded build
+   without them is P7's headline build (byte identical to -O2 without the
+   fold and the policy, D-0099); this case was added after the rule,
+   when it happened, and ADR 0057 says so. A synthetic member, which has
    no labels, keeps them only if the computed output SQNR rises. Otherwise
    its policy is empty. Rewrites ``policy.json``, final.
 
@@ -66,6 +70,8 @@ from npu_quant import accuracy, audit  # noqa: E402
 OUT: Final[Path] = REPO / "experiments" / "p8" / "mixed_precision"
 POLICY: Final[Path] = OUT / "policy.json"
 SELECTION: Final[Path] = REPO / "experiments" / "p8" / "accuracy" / "selection"
+GUARD: Final[Path] = REPO / "experiments" / "p8" / "guard"
+P7_SELECTION: Final[Path] = REPO / "experiments" / "p7" / "accuracy" / "selection"
 SENSITIVITY_SCHEMA: Final[str] = "npu-mixed-precision-sensitivity/1"
 POLICY_SCHEMA: Final[str] = "npu-mixed-precision-policy/1"
 #: A quantizer whose output SQNR alone is below this is a candidate (ADR 0055).
@@ -280,6 +286,27 @@ def selection_correct(member: str, variant: str) -> int | None:
     return int(accuracy.accuracy(ranks, 1)["correct"])
 
 
+def guard_passed(member: str, variant: str) -> bool | None:
+    """Whether the member's guard report of ``variant`` passed; None if
+    there is none."""
+    path = GUARD / f"{member}-{variant}-{levels.compiler_type(member)}.json"
+    if not path.is_file():
+        return None
+    return bool(read(path)["passed"])
+
+
+def p7_headline_correct(member: str) -> int | None:
+    """Top-1 correct of the member's P7 headline INT8 build (guarded, ADR
+    0052) on the selection split."""
+    compiler = levels.compiler_type(member)
+    name = f"int8-{levels.headline()[member]}"
+    name = name if compiler == "PLUGIN" else f"{name}-{compiler}"
+    path = P7_SELECTION / f"{member}-{name}.json"
+    if not path.is_file():
+        return None
+    return int(accuracy.accuracy(read(path)["ranks"], 1)["correct"])
+
+
 def policy_document(candidates: dict[str, Any]) -> dict[str, Any]:
     """Step 3 of the rule: the final policy from the candidates."""
     members = {}
@@ -289,7 +316,19 @@ def policy_document(candidates: dict[str, Any]) -> dict[str, Any]:
             final.update(status="empty: no candidate", keep_float=[])
         elif member in TRAINED:
             with_policy = selection_correct(member, "O2")
-            without = selection_correct(member, "O2-no-mixed-precision")
+            if guard_passed(member, "O2-no-mixed-precision") is False:
+                # The build without the policy is not INT8 on the device
+                # (its guard failed, D-0099), so no number of it exists. The
+                # comparison falls back to the guarded build without the
+                # policy that does exist: the P7 headline build, whose blob
+                # is byte identical to -O2 without the fold and the policy.
+                without = p7_headline_correct(member)
+                final["without_is"] = (
+                    "the P7 headline build: the -O2 build without the policy "
+                    "failed its guard"
+                )
+            else:
+                without = selection_correct(member, "O2-no-mixed-precision")
             final["selection_correct"] = {"with": with_policy, "without": without}
             if with_policy is None or without is None:
                 raise SystemExit(

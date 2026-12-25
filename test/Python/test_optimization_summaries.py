@@ -187,3 +187,26 @@ def test_the_levels_summary_recomputes() -> None:
 def test_the_cpu_summary_recomputes() -> None:
     cpu = _load("cpu_partition")
     _recompute(cpu, cpu.OUT / "summary.json", "summary_document")
+
+
+def test_a_failed_guard_without_the_policy_falls_back_to_the_p7_headline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """D-0099: the -O2 build without the policy may fail its guard; the
+    acceptance step then compares against the P7 headline build."""
+    monkeypatch.setattr(mixed, "selection_correct", lambda m, v: 366)
+    monkeypatch.setattr(mixed, "guard_passed", lambda m, v: False)
+    monkeypatch.setattr(mixed, "p7_headline_correct", lambda m: 93)
+    final = mixed.policy_document(
+        {"members": {"mobilenet_v3_small": {"keep_float": ["y"]}}}
+    )
+    entry = final["members"]["mobilenet_v3_small"]
+    assert entry["selection_correct"] == {"with": 366, "without": 93}
+    assert entry["status"].startswith("accepted")
+    assert "P7 headline" in entry["without_is"]
+    monkeypatch.setattr(mixed, "guard_passed", lambda m, v: True)
+    monkeypatch.setattr(mixed, "selection_correct", lambda m, v: 366)
+    final = mixed.policy_document(
+        {"members": {"mobilenet_v3_small": {"keep_float": ["y"]}}}
+    )
+    assert final["members"]["mobilenet_v3_small"]["status"].startswith("rejected")
