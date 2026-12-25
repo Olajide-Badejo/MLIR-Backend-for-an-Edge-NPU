@@ -107,10 +107,14 @@ compiler's 524290 is 8.2.
   `BUILD_COMPILER_FOR_DRIVER=OFF`, which is the CiP (compiler in plugin)
   build, and `ENABLE_INTEL_NPU_COMPILER=OFF` so that OpenVINO does not
   download the prebuilt compiler. Release, Ninja, static CRT (`/MT`,
-  OpenVINO's `mt.runtime.win32.toolchain.cmake`), `ENABLE_QSPECTRE=ON` and
+  OpenVINO's `mt.runtime.win32.toolchain.cmake`), `/Qspectre` and
   `ENABLE_PDB_IN_RELEASE=ON`, because Intel's command lines carry
-  `-MT -Qspectre -Zi`. The LLVM targets build first, then OpenVINO and the
-  compiler.
+  `-MT -Qspectre -Zi`. `ENABLE_QSPECTRE=ON` alone adds nothing: OpenVINO's
+  condition for it, `CMAKE_CXX_COMPILER_ID STREQUAL MSVC`, compares with
+  the variable `MSVC`, whose value is `1`, and is false. The first LLVM
+  build ran without the flag and was stopped and redone with `/Qspectre`
+  in `CMAKE_C_FLAGS` and `CMAKE_CXX_FLAGS`. The LLVM targets build first,
+  then OpenVINO and the compiler.
 - **Products:** `openvino_intel_npu_compiler.dll` (the PLUGIN compiler),
   `openvino_intel_npu_compiler_loader.dll`,
   `openvino_intel_npu_vm_runtime.dll`, and the command line tools
@@ -139,6 +143,20 @@ The runtime, the NPU plugin and the loader are then the installed files
 byte for byte, so the compilation differs from the installed one only in
 the compiler library. A control run of the same copy with the installed
 DLL must reproduce the installed blob.
+
+With the NPU present, the plugin hands every compiled blob to the driver
+(`zeGraphCreate` in `PluginCompilerAdapter::compile`) and initializes the
+graph on the device (`CompiledModel`, while `NPU_CREATE_EXECUTOR` is 1),
+even for an offline compile. A self-built blob that is not byte identical
+must not reach the device, so the copies run with the NPU hidden from the
+process: `ZE_ENABLE_ALT_DRIVERS`, the Level Zero loader's development
+switch (honoured by `ze_loader.dll` 1.29.0 in System32), names a driver
+path that does not exist, the loader finds no driver, and the plugin
+compiles with no device ("Only exports are available"). Each process
+records the modules it loaded; `npu_level_zero_umd.dll` is loaded in the
+normal process and absent from every hidden one. A fourth run, the
+installed package with the NPU hidden, shows that hiding it does not
+change the blob.
 
 Every blob carries the compiler's git commit in its `CompilerHash`
 section, so a blob from 2504676 cannot be byte identical to one from
