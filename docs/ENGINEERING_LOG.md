@@ -7798,7 +7798,9 @@ whole small graphs, by the cost of one NPU request (about 70 us). No
 machinery was built.
 
 **Correctness.** 114 of 114 cells pass against both references, 23 of
-them INT8, every INT8 build guarded first.
+them INT8. The 11 INT8 builds of this project's quantization were each
+guarded first; the 12 cells of the four `mb_qdq_*` microbenchmarks, which
+arrive quantized, were not, as in every phase before.
 
 **Device time used.** About 2 hours 10 minutes: bands 13 minutes, guards
 about 45, prepare about 12, the two latency sessions 40, the levels check

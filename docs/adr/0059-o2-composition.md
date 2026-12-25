@@ -66,8 +66,12 @@ and `efficientnet_b0` (a policy of 8). The other 27 members compile at
 -O2 to the same blob as at -O1.
 
 **Correctness.** 114 of 114 cells pass against both references
-(`experiments/p8/levels/`), 91 at fp16 and 23 at INT8; every INT8 cell
-was through the D-0080 guard first. The worst error ratio at -O2 is
+(`experiments/p8/levels/`), 91 at fp16 and 23 at INT8. The 11 INT8
+builds this project's quantization makes were through the D-0080 guard
+first. The other 12 INT8 cells are the four `mb_qdq_*` microbenchmarks
+at each level, which arrive quantized and compile to the same blob at
+every level; like every phase before, P8 did not guard them, since the
+guard's differential needs the calibration file they do not have. The worst error ratio at -O2 is
 0.704 of the tolerance (`inception_block`, INT8).
 
 **Device time, O2 against O0** (ADR 0060 for the rule and every row):
