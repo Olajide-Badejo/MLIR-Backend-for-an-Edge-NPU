@@ -7901,3 +7901,15 @@ against the band [29.04, 36.74], after 24 minutes of device tests. The
 blob was unchanged (32ea2db6eebe), and the test passed when run alone
 straight after. Lints and every `--check` tool were clean. No defect is
 logged; it is post-release item 13 in `docs/PHASE_STATE.md`.
+
+**The bibliography's en dash.** The orchestrator found one en dash in the
+CI-built PDF, in reference [14] (Wilson, 1927): "209-212" printed with an
+en dash, because BibTeX's plain style rewrites every hyphen in a `pages`
+field as `--`. The dash lint did not reach that route. It now flags a
+hyphen in a `.bib` `pages` field (rule `bib-pages-dash`) and `--` or
+`---` in `.bib` field text, with two new fixtures (10 in all). Its red
+run at e06ba8c named six `pages` lines of `report/references.bib` (69,
+78, 157, 167, 177 and 237; the last, Wilson's, had a single hyphen and
+was the one in the PDF). The six `pages` fields are removed. Rebuilt with
+tectonic 0.17.0, the PDF went from 1 en dash to 0, at 13 pages before
+and after, with every citation resolved.

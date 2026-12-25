@@ -29,7 +29,7 @@ cannot do (spec Section 17).
 
 | Gate | Command | Red proof |
 |---|---|---|
-| dash lint | `bash scripts/dash-lint.sh` | Self test: `bash scripts/dash-lint.sh --self-test`, which CI runs as its own step, checks 8 fixtures in `scripts/testdata/dash-lint-fixture`, each dash kind reported and each clean file left alone. |
+| dash lint | `bash scripts/dash-lint.sh` | Self test: `bash scripts/dash-lint.sh --self-test`, which CI runs as its own step, checks 10 fixtures in `scripts/testdata/dash-lint-fixture`, each dash kind reported and each clean file left alone. The lint also covers `.bib` files: a hyphen in a `pages` field, which BibTeX's plain style prints as an en dash, and `--` or `---` in field text. |
 | reuse | `reuse lint` | `test_gates_red.py::test_reuse_goes_red_on_a_file_without_spdx` |
 | ruff | `ruff check .` | `test_gates_red.py::test_ruff_goes_red_on_an_unused_import` |
 | black | `black --check --diff .` | `test_gates_red.py::test_black_goes_red_on_unformatted_code` |
