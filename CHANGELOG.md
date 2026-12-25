@@ -12,6 +12,46 @@ place of the simulated edge NPU. The repository is renamed
 v2 line's entries, which shipped as `v2.0.0` (tag at e1a94d3); they are left as
 written.
 
+### Phase P8: -O1 and -O2, each pass by ablation
+
+- **The bands on another day.** The regression check cold and warm on
+  2026-12-25 UTC, 38 of 38 each; one single session excursion in each,
+  cleared by its confirming session (`experiments/p8/band-other-day/`).
+- **Optimization levels** (`npu-compile --level O0|O1|O2`,
+  `npu-opt --npu-o0|--npu-o1|--npu-o2`, `docs/PASSES.md`).
+- **-O1, hygiene** (ADR 0056). Canonicalization with eight named npu
+  patterns (`lib/Dialect/NPU/IR/NPUCanonicalization.cpp`), among them the
+  batch normalization fold, then CSE. Every pattern's lit test runs again
+  with the pattern disabled and must fail.
+- **-O2** (ADR 0059).
+  - `npu-fold-hard-sigmoid` (ADR 0058): a hard sigmoid read from a
+    convolution folds into it as a clamp, which moves
+    `mobilenet_v3_small`'s nine `HSigmoid` layers off SHAVE.
+  - `npu-quantize` at the P7 headline, with the `keep-float` option.
+  - Mixed precision by layer sensitivity (ADR 0057,
+    `scripts/mixed_precision.py`, `experiments/p8/mixed_precision/`):
+    `efficientnet_b0` keeps 8 contractions in f16 and
+    `mobilenet_v3_small` 5; `mobilenet_v2`'s candidates were rejected.
+  - A member without a calibration file is not quantized.
+- **Correctness at every level** (`scripts/levels_agreement.py`,
+  `experiments/p8/levels/`): 38 members by 3 levels against both
+  references, 114 of 114 cells.
+- **The ablation** (`scripts/ablation.py`, ADR 0060,
+  `experiments/p8/ablation/`): leave one out per -O2 pass and -O0
+  against -O1 against -O2, two sessions, a fixed verdict rule and its
+  null control.
+- **Accuracy** (`experiments/p8/accuracy/`): ImageNetV2 top-1 of the -O2
+  builds against FP32 and P7's headline, paired.
+- **CPU partitioning, measured and not built** (ADR 0061,
+  `scripts/cpu_partition.py`, `experiments/p8/cpu/`).
+- **A traced README section** of -O0, -O1 and -O2 device time and
+  accuracy for the trained CNNs.
+- **Defects:** D-0099 (upstream, DRIVER drops a quantizer of
+  `mobilenet_v3_small` with the fold and without the policy).
+- **Predictions:** `p8-o1-hygiene`, `p8-o2-latency`, `p8-cpu-partition`
+  and `p8-mixed-precision-accuracy`, each committed before its cells and
+  answered in ADRs 0056 to 0061.
+
 ### Phase P7: INT8 post-training quantization
 
 - **The evaluation and calibration datasets** (`npu_suite.dataset`,
