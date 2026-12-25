@@ -255,7 +255,7 @@ def check(args: argparse.Namespace) -> int:
     nncf_record = json.loads(
         (args.xml.parent / "nncf.json").read_text(encoding="utf-8")
     )
-    # The tensors' cache names no model (D-0093): the member's own transform,
+    # The tensors' cache names no model (D-0094): the member's own transform,
     # which must have the parameters the tensors were made with.
     transform = dataset.PREPROCESSING[member]
     expected = {
