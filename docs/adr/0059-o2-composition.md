@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 
 # 59. What -O2 is, and what it does to a member without calibration data
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-25
 - **Phase:** P8, release 3.0.0
 - **Diataxis type:** explanation
@@ -58,4 +58,26 @@ differ between variants.
 
 ## Results
 
-To be filled.
+**The blobs.** For 9 of the 11 members -O2 quantizes, the -O2 blob is
+byte identical to the P7 headline INT8 blob: -O2 is the P7 headline
+configuration with the hygiene after it. The two that differ are
+`mobilenet_v3_small` (the fold and a policy of 5 contractions kept float)
+and `efficientnet_b0` (a policy of 8). The other 27 members compile at
+-O2 to the same blob as at -O1.
+
+**Correctness.** 114 of 114 cells pass against both references
+(`experiments/p8/levels/`), 91 at fp16 and 23 at INT8; every INT8 cell
+was through the D-0080 guard first. The worst error ratio at -O2 is
+0.704 of the tolerance (`inception_block`, INT8).
+
+**Device time, O2 against O0** (ADR 0060 for the rule and every row):
+gains for `resnet18` 0.596, `mobilenet_v2` 0.727, `mobilenet_v3_small`
+0.832, `efficientnet_b0` 0.876 and `depthwise_separable` 0.960; no change
+beyond the overlap for `lenet`, `lenet_batched`, `resnet_block`,
+`conv_bn_relu_stack` and `dilated_stack`; a loss for `inception_block`
+1.159. The prediction `p8-o2-latency` was met for 10 of 11 members
+(`lenet_batched` missed).
+
+**Accuracy** (ImageNetV2 top-1, ADR 0057 for the table and intervals):
+`resnet18` 56.91, `mobilenet_v2` 59.63, `mobilenet_v3_small` 53.77,
+`efficientnet_b0` 65.73.

@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 
 # 56. -O1 is hygiene: canonicalization and CSE, with no gain expected on the device
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-25
 - **Phase:** P8, release 3.0.0
 - **Diataxis type:** explanation
@@ -45,7 +45,29 @@ before any -O1 cell) is near zero gain. It is answered in Results.
 
 ## Results
 
-To be filled.
+**What -O1 changes in the blob.** For 37 of the 38 members the -O1 blob
+is byte identical to the -O0 blob: Intel's compiler already does what the
+hygiene does, so whatever -O1 removes from the IR it would have removed.
+The one exception is `conv_bn_relu_stack`, the only member with a batch
+normalization, whose blob changes through the fold
+(`experiments/p8/ablation/summary.json`).
+
+**Device time, `conv_bn_relu_stack`, O1 against O0.** Median ratio 1.114
+(session 1 1.210, session 2 1.018), envelopes overlapping: no change
+beyond the overlap. Host latency 1.182 (1.247, 1.121), envelopes apart:
+a loss of the host metric, which does not decide.
+
+**Correctness.** Every member at -O1 passes against both the reference
+interpreter and onnxruntime (`experiments/p8/levels/`, 38 of 38); the
+worst error ratio at -O1 is 0.615 of the tolerance
+(`mb_conv_c64_h56_k3_f32`), the same as at -O0.
+
+**The prediction** (`p8-o1-hygiene`): the same blob for 37 members, met;
+no change beyond the overlap for `conv_bn_relu_stack`, met; its ratio
+inside 0.98 to 1.02, missed (1.114, carried by session 1); its host
+verdict "no change", missed (a loss). The hygiene stays by the rule of
+ADR 0060; its device effect on the one member it changes is no gain,
+and the host loss is reported as a finding against it.
 
 ## Consequences
 

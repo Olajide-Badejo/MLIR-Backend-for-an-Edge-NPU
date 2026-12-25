@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 
 # 58. SHAVE to DPU at -O2: the hard sigmoid folds into its convolution; attention and normalization have no DPU route
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-25
 - **Phase:** P8, release 3.0.0
 - **Diataxis type:** explanation
@@ -58,4 +58,31 @@ alone.
 
 ## Results
 
-To be filled.
+**Device time, `mobilenet_v3_small`, O2 against O2-no-fold-hard-sigmoid**
+(both DRIVER): median ratio 0.938 (session 1 0.943, session 2 0.932),
+envelopes apart: a gain of 6 percent, about 9.6 us of 153.7. Host latency
+1.069, no change beyond the overlap.
+
+**Profile.** `HSigmoid` layers on SHAVE go from 9 (42.1 us of SHAVE busy
+time) to 0. Both conditions of ADR 0060 hold, so the fold stays in -O2.
+
+**What else the fold touches.** No other member has a hard sigmoid read
+by a convolution, so the fold changes no other module (the leave one out
+variant exists only for `mobilenet_v3_small`).
+
+**A defect it exposes.** With the fold and without the mixed precision
+policy, DRIVER drops the quantizer `node_mean_4/dequantize` of
+`mobilenet_v3_small` (D-0099, upstream, the D-0093 family); the D-0080
+guard catches it. The shipped -O2 build (fold and policy) and the build
+without the fold both pass their guards.
+
+**The prediction** (`p8-o2-latency`, fold part): ratio, verdict and
+profile all met.
+
+**Not attempted, and why.** Decomposing attention, as above. Decomposing
+MVN (layer normalization) into reductions and elementwise ops would not
+move work to the DPU either, for the reason in the table above: the
+square root and the division stay on SHAVE in any form, and OpenVINO's
+MVNFusion turns the decomposed form back into MVN. Neither is built;
+the CPU measurement of one attention layer (ADR 0061) is the evidence on
+where attention could run instead.

@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 
 # 57. Mixed precision at -O2: the layers whose quantizer alone breaks the output stay float
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-25
 - **Phase:** P8, release 3.0.0
 - **Diataxis type:** explanation
