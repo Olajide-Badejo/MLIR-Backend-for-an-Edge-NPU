@@ -7,10 +7,13 @@
    ``npu-opt`` has verified.
 2. **Name**: the ONNX input and output names become ``ovir.name`` on the
    function's arguments and results, so the IR's tensors carry them.
-3. **Lower**: ``npu-opt --npu-o0``, the -O0 pipeline, where this project
-   makes its precision decisions (ADR 0033) and nothing else. With a
-   ``Quantization`` (``npu-compile --quantize``), ``--npu-quantize`` runs
-   first: the INT8 pass of ADR 0049, applying a calibration file.
+3. **Optimize and lower** (spec Section 13): ``npu-opt --npu-o0``, the -O0
+   pipeline, where this project makes its precision decisions (ADR 0033)
+   and nothing else; ``--npu-o1`` adds the hygiene of ADR 0056 in front of
+   it. At -O2 (ADR 0059) the hard sigmoid fold (ADR 0058) and the INT8 pass
+   (ADR 0049) with the mixed precision policy (ADR 0057) run first, then
+   -O1's pipeline. A ``Quantization`` at -O0 (``npu-compile --quantize``)
+   is P7's route: ``--npu-quantize`` then ``--npu-o0``.
 4. **Serialize**: ``npu-translate --ovir-to-ir``, an OpenVINO IR ``.xml`` and
    ``.bin`` (ADR 0035).
 5. **Compile**: OpenVINO's NPU plugin, with the pinned compiler, platform and
@@ -163,12 +166,14 @@ def run_tool(name: str, args: Sequence[str], data: bytes, stage: str) -> bytes:
 @dataclass(frozen=True)
 class Quantization:
     """What ``--npu-quantize`` applies (ADR 0049): a calibration statistics
-    file, one of its configurations, and whether activations are quantized
-    (``False`` only for the D-0080 guard's weights only model)."""
+    file, one of its configurations, whether activations are quantized
+    (``False`` only for the D-0080 guard's weights only model), and the ops
+    the mixed precision policy keeps float (ADR 0057), by ONNX name."""
 
     calibration: Path
     config: str
     activations: bool = True
+    keep_float: tuple[str, ...] = ()
 
     def option(self) -> str:
         path = self.calibration.resolve().as_posix()
@@ -177,10 +182,16 @@ class Quantization:
                 f"quantize: the calibration path {path!r} holds a character "
                 "MLIR pass options cannot carry"
             )
+        for name in self.keep_float:
+            if not name or any(c in name for c in " ,{}'\"="):
+                raise CompileError(
+                    f"quantize: the op name {name!r} cannot be passed in keep-float"
+                )
         flag = "true" if self.activations else "false"
+        keep = f" keep-float={','.join(self.keep_float)}" if self.keep_float else ""
         return (
             f"--npu-quantize=calibration={path} config={self.config} "
-            f"activations={flag}"
+            f"activations={flag}{keep}"
         )
 
     def record(self) -> dict[str, Any]:
@@ -189,7 +200,63 @@ class Quantization:
             "calibration_sha256": sha256_file(self.calibration),
             "config": self.config,
             "activations": self.activations,
+            "keep_float": list(self.keep_float),
         }
+
+
+#: The optimization levels of spec Section 13.
+LEVELS: Final[tuple[str, ...]] = ("O0", "O1", "O2")
+
+
+@dataclass(frozen=True)
+class Optimization:
+    """What a level runs (spec Section 13).
+
+    - ``O0``: the lowering (ADR 0033); with ``quantization``, P7's INT8
+      route (the pass, then the lowering).
+    - ``O1``: the hygiene of ADR 0056, then the lowering.
+    - ``O2`` (ADR 0059): the hard sigmoid fold (ADR 0058) if
+      ``fold_hard_sigmoid``, the INT8 pass with the mixed precision policy
+      if ``quantization`` (ADR 0057), then -O1. A leave one out variant is
+      an ``O2`` with one piece off.
+    """
+
+    level: str = "O0"
+    quantization: Quantization | None = None
+    fold_hard_sigmoid: bool = False
+
+    def __post_init__(self) -> None:
+        if self.level not in LEVELS:
+            raise CompileError(f"the level must be one of {LEVELS}, not {self.level!r}")
+        if self.level == "O1" and (self.quantization or self.fold_hard_sigmoid):
+            raise CompileError("-O1 is hygiene only: no quantization and no fold")
+        if self.level == "O0" and self.fold_hard_sigmoid:
+            raise CompileError("-O0 runs no rewrite")
+
+    @property
+    def lowering(self) -> str:
+        """The npu-opt pipeline that ends the level."""
+        return "--npu-o0" if self.level == "O0" else "--npu-o1"
+
+    def record(self) -> dict[str, Any]:
+        return {
+            "level": self.level,
+            "quantization": (
+                None if self.quantization is None else self.quantization.record()
+            ),
+            "fold_hard_sigmoid": self.fold_hard_sigmoid,
+        }
+
+
+def fold_hard_sigmoid(npu_text: str) -> str:
+    """``npu-opt --npu-fold-hard-sigmoid`` (ADR 0058), with debug information."""
+    out = run_tool(
+        "npu-opt",
+        ["-", "--npu-fold-hard-sigmoid", "--mlir-print-debuginfo"],
+        npu_text.encode("utf-8"),
+        "rewrite",
+    )
+    return out.decode("utf-8").replace("\r\n", "\n")
 
 
 def quantize(npu_text: str, quantization: Quantization) -> str:
@@ -204,10 +271,12 @@ def quantize(npu_text: str, quantization: Quantization) -> str:
     return out.decode("utf-8").replace("\r\n", "\n")
 
 
-def lower(npu_text: str, *, compute_precision: str = "f16") -> str:
-    """The -O0 pipeline on a verified npu module; the ovir module."""
+def lower(npu_text: str, *, compute_precision: str = "f16", level: str = "O0") -> str:
+    """The pipeline that ends ``level`` on a verified npu module (``--npu-o0``,
+    or ``--npu-o1`` for -O1 and -O2, whose own passes run before it); the ovir
+    module."""
     if compute_precision == "f16":
-        pipeline = ["--npu-o0"]
+        pipeline = [Optimization(level).lowering]
     else:
         pipeline = [f"--convert-npu-to-ovir=compute-precision={compute_precision}"]
     out = run_tool(
@@ -242,6 +311,16 @@ class IR:
     result_names: tuple[str, ...]
 
 
+def optimize(npu_text: str, optimization: Optimization) -> str:
+    """The passes of ``optimization`` that run before its lowering: the npu
+    module the reference interpreter checks the device against."""
+    if optimization.fold_hard_sigmoid:
+        npu_text = fold_hard_sigmoid(npu_text)
+    if optimization.quantization is not None:
+        npu_text = quantize(npu_text, optimization.quantization)
+    return npu_text
+
+
 def build_ir(
     model: ModelProto,
     out_dir: Path,
@@ -249,20 +328,29 @@ def build_ir(
     *,
     compute_precision: str = "f16",
     quantization: Quantization | None = None,
+    optimization: Optimization | None = None,
 ) -> IR:
-    """Import, name, (quantize,) lower and serialize ``model`` into ``out_dir``.
+    """Import, name, optimize, lower and serialize ``model`` into ``out_dir``.
 
-    With ``quantization`` the ``.npu.mlir`` written is the quantized module,
-    the one the reference interpreter checks the device against.
+    ``optimization`` is the level (-O0 by default); ``quantization`` alone is
+    P7's -O0 INT8 route and cannot be given with it. The ``.npu.mlir``
+    written is the module after the level's own passes and before its
+    lowering (the quantized module, with INT8), the one the reference
+    interpreter checks the device against.
     """
+    if optimization is None:
+        optimization = Optimization("O0", quantization)
+    elif quantization is not None:
+        raise CompileError("give the quantization inside the optimization")
     out_dir.mkdir(parents=True, exist_ok=True)
     imported = import_model(model)
     npu_text = name_signature(
         imported.text, imported.argument_names, imported.result_names
     )
-    if quantization is not None:
-        npu_text = quantize(npu_text, quantization)
-    ovir_text = lower(npu_text, compute_precision=compute_precision)
+    npu_text = optimize(npu_text, optimization)
+    ovir_text = lower(
+        npu_text, compute_precision=compute_precision, level=optimization.level
+    )
     ir = IR(
         npu=out_dir / f"{name}.npu.mlir",
         ovir=out_dir / f"{name}.ovir.mlir",
@@ -412,6 +500,7 @@ def compile_onnx(
     compiler_type: str = pins.COMPILER_TYPE,
     repeats: int = DEFAULT_REPEATS,
     quantization: Quantization | None = None,
+    optimization: Optimization | None = None,
 ) -> dict[str, Any]:
     """The whole pipeline on one ONNX file; writes the files and the manifest.
 
@@ -427,7 +516,11 @@ def compile_onnx(
     name = name or model_path.stem
     model_bytes = model_path.read_bytes()
     model = onnx.load_from_string(model_bytes)
-    ir = build_ir(model, out_dir, name, quantization=quantization)
+    if optimization is None:
+        optimization = Optimization("O0", quantization)
+    elif quantization is not None:
+        raise CompileError("give the quantization inside the optimization")
+    ir = build_ir(model, out_dir, name, optimization=optimization)
     core = ov.Core()
     env = environment(core, compiler_type)
     if mode != "offline" and not env["npu_device_present"]:
@@ -474,8 +567,13 @@ def compile_onnx(
         ),
         "git_sha": git_sha,
         "git_dirty": None if dirty is None else bool(dirty),
-        "pipeline": "-O0",
-        "quantization": None if quantization is None else quantization.record(),
+        "pipeline": f"-{optimization.level}",
+        "quantization": (
+            None
+            if optimization.quantization is None
+            else optimization.quantization.record()
+        ),
+        "optimization": optimization.record(),
         "model": {"file": model_path.name, "sha256": sha256_bytes(model_bytes)},
         "interface": {
             "inputs": list(ir.argument_names),

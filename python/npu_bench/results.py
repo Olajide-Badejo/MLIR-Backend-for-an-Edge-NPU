@@ -365,6 +365,7 @@ def manifest(
     run_order_position: int | None = None,
     cooldown_s: float | None = None,
     condition: dict[str, str] | None = None,
+    optimization: dict[str, Any] | None = None,
     root: Path = REPO,
 ) -> dict[str, Any]:
     """A manifest from the OpenVINO environment ``npu`` (`npu_environment`),
@@ -422,6 +423,8 @@ def manifest(
         record["cooldown_s"] = cooldown_s
     if condition is not None:
         record["condition"] = condition
+    if optimization is not None:
+        record["optimization"] = optimization
     return record
 
 
@@ -465,6 +468,27 @@ def _check_condition(manifest: dict[str, Any]) -> None:
         raise ResultSchemaError(
             f"manifest.condition {condition!r} is not a label of {CONDITIONS} "
             "with a detail"
+        )
+
+
+def _check_optimization(result: dict[str, Any]) -> None:
+    """The cell's level, and the optional ``optimization`` field (P8): the
+    variant that built the blob, whose level is the cell's."""
+    level = result["cell"]["opt_level"]
+    if level not in OPT_LEVELS:
+        raise ResultSchemaError(f"cell.opt_level {level!r} is not one of {OPT_LEVELS}")
+    record = result["manifest"].get("optimization")
+    if record is None:
+        if level != "O0":
+            raise ResultSchemaError(
+                f"a cell at {level} has no manifest.optimization naming its variant"
+            )
+        return
+    _require(record, ("variant", "level"), "manifest.optimization")
+    if record["level"] != level or not str(record["variant"]).startswith(level):
+        raise ResultSchemaError(
+            f"manifest.optimization {record['variant']!r} is not a variant of "
+            f"the cell's level {level}"
         )
 
 
@@ -537,6 +561,7 @@ def validate_result(result: dict[str, Any]) -> None:
     _require(result["manifest"], MANIFEST_KEYS, "manifest")
     _check_nulls(result["manifest"], "manifest")
     _check_condition(result["manifest"])
+    _check_optimization(result)
     _check_sweep_model(result)
     _require(result["energy"], ENERGY_KEYS, "energy")
     _check_nulls(result["energy"], "energy")
@@ -642,14 +667,23 @@ def cell_name(member: str, opt_level: str, precision: str, mode: str) -> str:
     return f"{member}-{opt_level}-{precision}-{mode}"
 
 
-def cell(member: str, group: str, precision: str, mode: str) -> dict[str, Any]:
+#: The optimization levels of spec Section 13; ``O0`` was the only one
+#: before P8.
+OPT_LEVELS: Final[tuple[str, ...]] = ("O0", "O1", "O2")
+
+
+def cell(
+    member: str, group: str, precision: str, mode: str, opt_level: str = "O0"
+) -> dict[str, Any]:
+    if opt_level not in OPT_LEVELS:
+        raise ResultSchemaError(f"opt_level {opt_level!r} is not one of {OPT_LEVELS}")
     return {
         "member": member,
         "group": group,
-        "opt_level": "O0",
+        "opt_level": opt_level,
         "precision": precision,
         "mode": mode,
-        "name": cell_name(member, "O0", precision, mode),
+        "name": cell_name(member, opt_level, precision, mode),
     }
 
 
