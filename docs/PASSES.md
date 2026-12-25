@@ -73,4 +73,19 @@ arrive quantized (ADR 0059).
 
 ## Results
 
-To be filled from `experiments/p8/ablation/summary.json`.
+Device time ratios from `experiments/p8/ablation/summary.json` (two
+sessions; the verdict rule and every row are in ADR 0060). Each pass is
+shown against the build without it, with everything else fixed.
+
+| Pass | Members it changes | Device time | Kept |
+| --- | --- | --- | --- |
+| -O1 hygiene | `conv_bn_relu_stack` only (the 37 others: the same blob) | 1.114, no change beyond the overlap | yes, for the module (ADR 0056) |
+| `npu-quantize` | the 11 CNNs | gain on 6 (`resnet18` 0.575 to `depthwise_separable` 0.954), no change on 2, loss on 3 (`lenet_batched` 1.362, `resnet_block` 1.095, `inception_block` 1.166) | yes, it is what -O2 is |
+| `npu-fold-hard-sigmoid` | `mobilenet_v3_small` | 0.938, gain; 9 `HSigmoid` layers leave SHAVE | yes (ADR 0058) |
+| `keep-float` policy | `efficientnet_b0` (8 kept float), `mobilenet_v3_small` (5) | `efficientnet_b0` 1.010, no change; `mobilenet_v3_small` not measurable (D-0099) | yes, for accuracy (ADR 0057) |
+
+Every member passes against both references at every level
+(`experiments/p8/levels/`, 114 of 114 cells). The gains are of the
+whole pipeline including Intel's NPU compiler, which does its own
+folding and fusion; the table credits a pass only with the difference
+between the build with it and the build without it.
