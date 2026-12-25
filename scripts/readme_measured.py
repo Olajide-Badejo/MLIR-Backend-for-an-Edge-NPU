@@ -279,7 +279,7 @@ def levels_section() -> str:
     accuracy = json.loads(P8_ACCURACY.read_text(encoding="utf-8"))
     env = ablation["environment"]
     versions = (
-        f"OpenVINO {', '.join(env['openvino_version'])}, NPU driver "
+        f"OpenVINO {', '.join(v.split('-')[0] for v in env['openvino_version'])}, NPU driver "
         f"`{', '.join(env['driver_version'])}`, compiler "
         f"`{', '.join(env['compiler_version'])}` as OpenVINO reports them"
     )
