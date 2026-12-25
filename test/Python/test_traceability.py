@@ -36,6 +36,17 @@ VALIDATION: Final[Path] = REPO / "experiments" / "p6" / "validation_error.json"
 INT8_BEGIN: Final[str] = "<!-- int8:begin -->"
 INT8_END: Final[str] = "<!-- int8:end -->"
 P7_SUMMARY: Final[Path] = REPO / "experiments" / "p7" / "summary.json"
+LEVELS_BEGIN: Final[str] = "<!-- levels:begin -->"
+LEVELS_END: Final[str] = "<!-- levels:end -->"
+ABLATION: Final[Path] = REPO / "experiments" / "p8" / "ablation" / "summary.json"
+P8_ACCURACY: Final[Path] = REPO / "experiments" / "p8" / "accuracy" / "summary.json"
+
+#: Numbers the levels section may print that are not measurements: the
+#: confidence level, the optimization levels, the protocol's phase and the
+#: session numbers.
+LEVELS_NOT_MEASUREMENTS: Final[frozenset[str]] = frozenset(
+    {"95", "0", "1", "2", "5", "7"}
+)
 
 #: A number with its sign, a plus included: the INT8 section prints deltas.
 _DELTA = re.compile(r"(?<![\w.])([+-]?\d+(?:\.\d+)?)(?![\w.])")
@@ -138,6 +149,8 @@ def untraced(text: str, by_member: dict[str, set[float]]) -> list[str]:
     outside = outside.replace(cost, "") if cost else outside
     int8 = section(outside, INT8_BEGIN, INT8_END)
     outside = outside.replace(int8, "") if int8 else outside
+    levels = section(outside, LEVELS_BEGIN, LEVELS_END)
+    outside = outside.replace(levels, "") if levels else outside
     for match in _MEASUREMENT.finditer(re.sub(r"`[^`]*`", "", outside)):
         problems.append(f"{match.group(0)!r} outside the measured section")
     return problems
@@ -216,6 +229,94 @@ def int8_untraced(text: str, summary: dict[str, Any]) -> list[str]:
         ):
             problems.append(f"{number} in the INT8 section's prose")
     return problems
+
+
+def levels_untraced(
+    text: str, ablation: dict[str, Any], accuracy: dict[str, Any]
+) -> list[str]:
+    """Every number of the levels section that is not a rounding of P8's
+    ablation summary or accuracy summary (both recomputed in CI): a row's
+    numbers from that member's entries in either, the prose from both
+    whole."""
+    problems: list[str] = []
+    block = section(text, LEVELS_BEGIN, LEVELS_END)
+    everything = numeric_leaves(ablation) | numeric_leaves(accuracy)
+    for row in table_rows(block):
+        member = row[0].strip("` ")
+        if member not in ablation.get("members", {}):
+            problems.append(f"the row {row[0]!r} names no member of the ablation")
+            continue
+        recorded = numeric_leaves(ablation["members"][member]) | numeric_leaves(
+            accuracy.get("datasets", {}).get("imagenetv2", {}).get(member, {})
+        )
+        for cell in row[1:]:
+            for match in _DELTA.finditer(re.sub(r"`[^`]*`", "", cell)):
+                if not is_a_faithful_rounding(match.group(1), recorded):
+                    problems.append(f"{match.group(1)} in the levels row of {member}")
+    prose = "\n".join(
+        line for line in block.splitlines() if not line.strip().startswith("|")
+    )
+    for match in _NUMBER.finditer(re.sub(r"`[^`]*`|\[[^\]]*\]\([^)]*\)", "", prose)):
+        number = match.group(1)
+        if number not in LEVELS_NOT_MEASUREMENTS and not is_a_faithful_rounding(
+            number, everything
+        ):
+            problems.append(f"{number} in the levels section's prose")
+    return problems
+
+
+def test_a_typed_levels_number_is_caught() -> None:
+    ablation = {
+        "members": {
+            "m": {
+                "variants": {
+                    "O2": {"device_us": {"sessions": {"s1": {"median": 240.3}}}}
+                }
+            }
+        }
+    }
+    accuracy = {
+        "datasets": {
+            "imagenetv2": {
+                "m": {
+                    "runs": {
+                        "O2": {
+                            "percent": {
+                                "top1": 56.91,
+                                "delta_vs_fp32": {"top1": {"delta": -0.36}},
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    sample = (
+        f"{LEVELS_BEGIN}\nTwo sessions, 95 percent intervals.\n\n"
+        "| Model | O2 | Top-1 | Delta |\n|---|---|---|---|\n"
+        f"| `m` | 240 | 56.9 | -0.36 |\n{LEVELS_END}\n"
+    )
+    assert levels_untraced(sample, ablation, accuracy) == []
+    assert levels_untraced(
+        sample.replace("| 240 |", "| 241 |"), ablation, accuracy
+    ) == ["241 in the levels row of m"]
+    assert levels_untraced(sample.replace("-0.36", "+0.36"), ablation, accuracy) == [
+        "+0.36 in the levels row of m"
+    ]
+    assert levels_untraced(sample.replace("Two", "Two 3.5"), ablation, accuracy) == [
+        "3.5 in the levels section's prose"
+    ]
+
+
+def test_every_levels_number_traces_to_the_p8_summaries() -> None:
+    text = README.read_text(encoding="utf-8")
+    if LEVELS_BEGIN not in text:
+        pytest.skip("the README has no levels section yet")
+    assert table_rows(section(text, LEVELS_BEGIN, LEVELS_END)), "no levels table"
+    ablation = json.loads(ABLATION.read_text(encoding="utf-8"))
+    accuracy = json.loads(P8_ACCURACY.read_text(encoding="utf-8"))
+    problems = levels_untraced(text, ablation, accuracy)
+    assert not problems, "untraced levels numbers:\n" + "\n".join(problems)
 
 
 # =============================================================================

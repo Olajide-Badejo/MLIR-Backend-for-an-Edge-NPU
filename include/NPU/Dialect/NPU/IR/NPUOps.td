@@ -113,6 +113,7 @@ def NPU_AddOp : NPU_BroadcastBinaryOp<"add"> {
     The verifier requires one float element type, shapes that broadcast, and
     a result shape equal to the broadcast shape.
   }];
+  let hasCanonicalizer = 1;
 }
 
 def NPU_MulOp : NPU_BroadcastBinaryOp<"mul"> {
@@ -130,9 +131,12 @@ def NPU_MulOp : NPU_BroadcastBinaryOp<"mul"> {
     and the squeeze and excitation scale), `mobilenet_v3_small` (9, the
     squeeze and excitation scale, broadcast operand on the left),
     `resnet_block` (a per channel scale) and the elementwise
-    microbenchmark. SiLU stays `npu.sigmoid` then `npu.mul`: fusing it is a
-    P8 decision. Same rules as `npu.add`.
+    microbenchmark. SiLU stays `npu.sigmoid` then `npu.mul` at every level:
+    Intel's compiler fuses the pair itself (ADR 0058). Same rules as
+    `npu.add`. Canonicalization removes a multiplication by a splat one
+    whose other operand already has the result type (ADR 0056).
   }];
+  let hasCanonicalizer = 1;
 }
 
 def NPU_ReluOp : NPU_UnaryOp<"relu"> {
@@ -411,7 +415,9 @@ def NPU_BatchNormOp : NPU_Op<"batch_norm", [Pure]> {
     of an NCHW input. The census finds it in one model only: v2's
     `conv_bn_relu_stack`, built by hand so that it survives. Every trained
     CNN's export folds BatchNorm into the preceding convolution, so folding
-    it is not this op's concern; P8 may fold this one. The four parameters
+    it is not this op's concern. Canonicalization folds it into a preceding
+    convolution with constant f32 parameters and no other reader, which
+    rounds the weights once in f32 (ADR 0056). The four parameters
     are rank 1, one element per channel, and `epsilon` is finite and not
     negative. The result type is the input type.
   }];
@@ -429,6 +435,7 @@ def NPU_BatchNormOp : NPU_Op<"batch_norm", [Pure]> {
         functional-type(operands, results)
   }];
   let hasVerifier = 1;
+  let hasCanonicalizer = 1;
 }
 
 def NPU_LayerNormOp : NPU_Op<"layer_norm", [Pure]> {
@@ -534,6 +541,7 @@ def NPU_ReshapeOp : NPU_Op<"reshape", [Pure]> {
   let assemblyFormat = "$input attr-dict `:` type($input) `to` type($result)";
   let hasVerifier = 1;
   let hasFolder = 1;
+  let hasCanonicalizer = 1;
 }
 
 def NPU_TransposeOp : NPU_Op<"transpose", [Pure]> {
@@ -560,6 +568,7 @@ def NPU_TransposeOp : NPU_Op<"transpose", [Pure]> {
   }];
   let hasVerifier = 1;
   let hasFolder = 1;
+  let hasCanonicalizer = 1;
 }
 
 def NPU_ConcatOp : NPU_Op<"concat", [Pure]> {
@@ -586,6 +595,7 @@ def NPU_ConcatOp : NPU_Op<"concat", [Pure]> {
     $inputs attr-dict `:` functional-type($inputs, results)
   }];
   let hasVerifier = 1;
+  let hasCanonicalizer = 1;
 }
 
 def NPU_SliceOp : NPU_Op<"slice", [Pure]> {
@@ -618,6 +628,7 @@ def NPU_SliceOp : NPU_Op<"slice", [Pure]> {
     $input attr-dict `:` functional-type(operands, results)
   }];
   let hasVerifier = 1;
+  let hasCanonicalizer = 1;
 }
 
 //===----------------------------------------------------------------------===//

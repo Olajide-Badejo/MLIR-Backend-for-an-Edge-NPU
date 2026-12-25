@@ -5078,3 +5078,35 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
   same grid. `per_channel` refuses a zero point outside the pair's
   storage. The `efficientnet_b0` `minmax-symmetric` localization was run
   again after the fix.
+
+### D-0099 with the hard sigmoid fold and no mixed precision, DRIVER drops a quantizer of mobilenet_v3_small
+
+- **Found:** 2026-12-25, P8, by the D-0080 guard's device differential on
+  the leave one out variant `O2-no-mixed-precision` of
+  `mobilenet_v3_small` (`experiments/p8/guard/`).
+- **Reproduce:** at f585604, run `python scripts/int8_guard.py --work
+  <dir> --members mobilenet_v3_small --configs
+  O2-no-mixed-precision,O2-no-fold-hard-sigmoid-no-mixed-precision
+  --compiler-type member --out <dir>`. The first report fails: removing
+  the pair `node_mean_4/dequantize` (the input of a squeeze and excitation
+  block's first 1x1 convolution) changes the reference's output and leaves
+  the device's unchanged (ratio 0.000), so the blob lacks that pair. The
+  second report, the same build without the fold, passes, and its blob is
+  byte identical to the P7 headline build's (d0fc1e1193f6). A second run
+  of the first gave the same result.
+- **What is wrong:** upstream, not this project's code: the same family
+  as D-0093, a FakeQuantize at a squeeze and excitation input that Intel's
+  compiler removes. The fold changes only the constants of the gate's
+  convolution and turns the hard sigmoid into a clamp; the quantizer that
+  is dropped sits in another block, before its first convolution. The IR
+  asks for it, and the reference interpreter and onnxruntime compute with
+  it.
+- **Consequence:** `O2-no-mixed-precision` of `mobilenet_v3_small` is not
+  INT8 as asked, so no accuracy or latency number of it exists. The -O2
+  build itself (with the policy) and `O2-no-fold-hard-sigmoid` pass their
+  guards. The acceptance step of ADR 0057 compares against the P7 headline
+  build instead (byte identical to -O2 without the fold and the policy),
+  and the ablation has no mixed precision comparison for this member.
+- **Status:** open, upstream (driver 32.0.100.4841, OpenVINO 2026.5.1,
+  DRIVER compiler 524290). The guard is what catches it, and it stays on
+  every INT8 build.

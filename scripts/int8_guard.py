@@ -7,6 +7,16 @@
     python scripts/int8_guard.py --work DIR [--members a,b] [--configs c,d]
         [--compiler-type PLUGIN|DRIVER] [--jobs N] [--out experiments/p7/guard]
         [--stage all|differential]
+    python scripts/int8_guard.py --work DIR --members a,b --configs O2[,O2-no-P]
+        --compiler-type member --out experiments/p8/guard
+
+A configuration that starts with ``O2`` is an -O2 build (P8, ADR 0059):
+the level or leave one out variant of ``npu_compile.levels``, at the
+member's headline configuration, mixed precision policy and hard sigmoid
+fold; its weights only model is the same build with ``activations=false``,
+and every model the differential compiles is lowered by -O2's own pipeline.
+``--compiler-type member`` takes each member's own (ADR 0054). The report is
+``<member>-<variant>-<compiler>.json``.
 
 For each member and calibration configuration: build the quantized model
 with npu-compile's pipeline and the committed statistics file, compute the
@@ -33,6 +43,7 @@ not answer.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import datetime
 import json
 import os
@@ -48,8 +59,10 @@ import numpy as np
 REPO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO / "python")]
 
+from npu_compile import levels  # noqa: E402
 from npu_compile.device import DeviceTimeout  # noqa: E402
 from npu_compile.pipeline import (  # noqa: E402
+    Optimization,
     Quantization,
     build_ir,
     lower,
@@ -98,13 +111,45 @@ def regular_feeds(member: str) -> list[list[np.ndarray]]:
     )
 
 
+def is_variant(config: str) -> bool:
+    """Whether ``config`` names an -O2 build rather than a P7 configuration."""
+    return config.startswith("O2")
+
+
+def optimization_of(member: str, config: str, activations: bool = True) -> Optimization:
+    """The build a guard job checks: P7's -O0 INT8 route at ``config``, or
+    the -O2 variant ``config`` names."""
+    if not is_variant(config):
+        return Optimization(
+            "O0", Quantization(CALIBRATION / f"{member}.json", config, activations)
+        )
+    level, without = levels.parse_variant(config)
+    optimization = levels.optimization(member, level, without)
+    if optimization.quantization is None:
+        raise guard.GuardError(f"{member} at {config} quantizes nothing to guard")
+    return dataclasses.replace(
+        optimization,
+        quantization=dataclasses.replace(
+            optimization.quantization, activations=activations
+        ),
+    )
+
+
+def level_of(config: str) -> str:
+    return "O2" if is_variant(config) else "O0"
+
+
+def compiler_of(member: str, requested: str) -> str:
+    return levels.compiler_type(member) if requested == "member" else requested
+
+
 def build(member: str, config: str, work: Path, activations: bool = True) -> Any:
     folder = work / member / config / ("int8" if activations else "weights_only")
     return build_ir(
         model_of(member),
         folder,
         member,
-        quantization=Quantization(CALIBRATION / f"{member}.json", config, activations),
+        optimization=optimization_of(member, config, activations),
     )
 
 
@@ -200,10 +245,14 @@ def guard_model(
         and profile["passed"]
     )
     calibration_file = CALIBRATION / f"{member}.json"
+    optimization = optimization_of(member, config)
+    assert optimization.quantization is not None
     return {
         "schema": SCHEMA,
         "member": member,
-        "config": config,
+        "config": optimization.quantization.config,
+        "variant": config if is_variant(config) else None,
+        "optimization": optimization.record(),
         "compiler_type": compiler,
         "timestamp_utc": datetime.datetime.now(datetime.UTC).isoformat(
             timespec="seconds"
@@ -292,7 +341,7 @@ def differential_stage(
     def lowered(item: tuple[int, tuple[str, str]]) -> Path:
         index, (_, npu_text) = item
         xml = folder / f"v{index}.xml"
-        serialize(lower(npu_text), xml, xml.with_suffix(".bin"))
+        serialize(lower(npu_text, level=level_of(config)), xml, xml.with_suffix(".bin"))
         return xml
 
     with ThreadPoolExecutor(max_workers=6) as pool:
@@ -389,7 +438,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--members", default=",".join(TRAINED + SYNTHETIC))
     parser.add_argument("--configs", default=",".join(methods.CONFIGS))
     parser.add_argument(
-        "--compiler-type", choices=device.COMPILER_TYPES, default="PLUGIN"
+        "--compiler-type", choices=(*device.COMPILER_TYPES, "member"), default="PLUGIN"
     )
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument(
@@ -419,21 +468,22 @@ def main(argv: list[str] | None = None) -> int:
             )
     args.out.mkdir(parents=True, exist_ok=True)
     for member, config, _ in jobs:
+        compiler = compiler_of(member, args.compiler_type)
         try:
-            report = guard_model(core, member, config, args.compiler_type, args.work)
+            report = guard_model(core, member, config, compiler, args.work)
         except DeviceTimeout as exc:
             print(
                 f"the NPU did not answer: {exc}. Stopping; nothing is done to the device.",
                 file=sys.stderr,
             )
             return EXIT_TIMEOUT
-        path = args.out / f"{member}-{config}-{args.compiler_type}.json"
+        path = args.out / f"{member}-{config}-{compiler}.json"
         path.write_text(
             json.dumps(report, indent=1) + "\n", encoding="utf-8", newline="\n"
         )
         a, d = report["attribution"], report["doctored"]
         print(
-            f"{member} {config} {args.compiler_type}: attribution gate "
+            f"{member} {config} {compiler}: attribution gate "
             f"{report['attribution_and_doctored_passed']}; bound "
             f"{max(report['bound']['max_ratio_per_input']):.3g}; attribution max |c| "
             f"{a['max_abs_c']:.3f} max std {a['max_std']:.3f} ({a['quantizers']}); "
@@ -448,9 +498,10 @@ def run_differential(core: Any, jobs: list[tuple[str, str, str]], args: Any) -> 
     status = EXIT_OK
     for member, config, _ in jobs:
         start = time.perf_counter()
+        compiler = compiler_of(member, args.compiler_type)
         try:
             report = differential_stage(
-                core, member, config, args.compiler_type, args.work, args.out
+                core, member, config, compiler, args.work, args.out
             )
         except DeviceTimeout as exc:
             print(
@@ -460,7 +511,7 @@ def run_differential(core: Any, jobs: list[tuple[str, str, str]], args: Any) -> 
             return EXIT_TIMEOUT
         d, p = report["differential"], report["planted"]
         print(
-            f"{member} {config} {args.compiler_type}: passed {report['passed']}; "
+            f"{member} {config} {compiler}: passed {report['passed']}; "
             f"differential ratio {d['min_ratio']:.3f} to {d['max_ratio']:.3f}, min cos "
             f"{d['min_cos']:.3f}, dropped {d['dropped']}, inert {len(d['inert'])}; "
             f"planted ratio {p['ratio']:.3g}; red proof {report['red_proof']} "

@@ -5,12 +5,19 @@
 
     python -m npu_compile MODEL.onnx --out-dir DIR [--name NAME]
         [--mode offline|device|both] [--compiler-type PLUGIN|DRIVER]
-        [--repeats N] [--quantize CALIBRATION.json --quantize-config CONFIG]
+        [--repeats N] [--level O0|O1|O2]
+        [--quantize CALIBRATION.json --quantize-config CONFIG [--keep-float A,B]]
+        [--no-fold-hard-sigmoid]
 
 Writes NAME.npu.mlir, NAME.ovir.mlir, NAME.xml, NAME.bin, NAME.blob and
-NAME.manifest.json into DIR and prints the manifest's summary. With
-``--quantize`` the INT8 pass (ADR 0049) applies the calibration file's
-configuration before the -O0 lowering.
+NAME.manifest.json into DIR and prints the manifest's summary.
+
+``--level`` is the optimization level of spec Section 13: ``O0`` (the
+default) lowers; ``O1`` adds the hygiene of ADR 0056; ``O2`` (ADR 0059)
+adds the hard sigmoid fold (ADR 0058; ``--no-fold-hard-sigmoid`` turns it
+off) and, with ``--quantize``, the INT8 pass (ADR 0049) with the ops named
+by ``--keep-float`` kept float (ADR 0057). ``--quantize`` at ``O0`` is P7's
+route: the INT8 pass, then the -O0 lowering.
 
 Exit status: 0 compiled; 1 a stage failed (the message names it); 3 the
 OpenVINO install has no NPU compiler that loads here (D-0075).
@@ -24,8 +31,10 @@ from pathlib import Path
 
 from . import pins
 from .pipeline import (
+    LEVELS,
     CompileError,
     CompilerUnavailableError,
+    Optimization,
     Quantization,
     compile_onnx,
 )
@@ -61,13 +70,37 @@ def main(argv: list[str] | None = None) -> int:
         metavar="CONFIG",
         help="the configuration to apply, <method>-<symmetry> (with --quantize)",
     )
+    parser.add_argument("--level", choices=LEVELS, default="O0")
+    parser.add_argument(
+        "--keep-float",
+        default="",
+        metavar="A,B",
+        help="ops kept float by the mixed precision policy (with --quantize)",
+    )
+    parser.add_argument(
+        "--no-fold-hard-sigmoid",
+        action="store_true",
+        help="at O2, leave hard sigmoids alone (a leave one out ablation)",
+    )
     args = parser.parse_args(argv)
     if (args.quantize is None) != (args.quantize_config is None):
         parser.error("--quantize and --quantize-config go together")
+    keep = tuple(n for n in args.keep_float.split(",") if n)
+    if keep and args.quantize is None:
+        parser.error("--keep-float needs --quantize")
+    if args.level == "O1" and args.quantize:
+        parser.error("-O1 is hygiene only: --quantize needs O0 or O2")
     quantization = (
-        Quantization(args.quantize, args.quantize_config) if args.quantize else None
+        Quantization(args.quantize, args.quantize_config, keep_float=keep)
+        if args.quantize
+        else None
     )
     try:
+        optimization = Optimization(
+            args.level,
+            quantization,
+            fold_hard_sigmoid=args.level == "O2" and not args.no_fold_hard_sigmoid,
+        )
         manifest = compile_onnx(
             args.model,
             args.out_dir,
@@ -75,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
             mode=args.mode,
             compiler_type=args.compiler_type,
             repeats=args.repeats,
-            quantization=quantization,
+            optimization=optimization,
         )
     except CompilerUnavailableError as exc:
         print(f"npu-compile: {exc}", file=sys.stderr)

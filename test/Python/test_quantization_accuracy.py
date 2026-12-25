@@ -118,9 +118,22 @@ def test_the_committed_summary_is_recomputed_from_the_per_image_files() -> None:
     assert target.read_text(encoding="utf-8") == computed + "\n"
 
 
+def test_the_committed_p8_summary_is_recomputed_from_the_per_image_files() -> None:
+    evaluate = evaluate_script()
+    target = evaluate.OUT_P8 / "summary.json"
+    if not target.is_file():
+        pytest.skip("no P8 accuracy summary is committed yet")
+    computed = json.dumps(evaluate.p8_summary_document(), indent=1, sort_keys=True)
+    assert target.read_text(encoding="utf-8") == computed + "\n"
+
+
 def test_every_committed_accuracy_file_agrees_with_its_ranks() -> None:
     checked = 0
-    for path in sorted((REPO / "experiments" / "p7" / "accuracy").glob("*/*-*.json")):
+    paths = [
+        *(REPO / "experiments" / "p7" / "accuracy").glob("*/*-*.json"),
+        *(REPO / "experiments" / "p8" / "accuracy").glob("*/*-*.json"),
+    ]
+    for path in sorted(paths):
         document = json.loads(path.read_text(encoding="utf-8"))
         assert document["listing"]["images"] == len(document["ranks"]), path.name
         assert document["top1"] == accuracy.accuracy(document["ranks"], 1), path.name
@@ -137,7 +150,16 @@ def test_every_committed_int8_accuracy_names_a_passing_guard_of_its_blob() -> No
     or NNCF report of the very blob it ran."""
     checked = 0
     root = REPO / "experiments" / "p7" / "accuracy"
-    for path in sorted([*root.glob("*/*-int8-*.json"), *root.glob("*/*-nncf.json")]):
+    quantized_o2 = [
+        path
+        for path in (REPO / "experiments" / "p8" / "accuracy").glob("*/*-O2*.json")
+        if json.loads(path.read_text(encoding="utf-8"))["manifest"]["optimization"][
+            "quantization"
+        ]
+    ]
+    for path in sorted(
+        [*root.glob("*/*-int8-*.json"), *root.glob("*/*-nncf.json"), *quantized_o2]
+    ):
         document = json.loads(path.read_text(encoding="utf-8"))
         guard = document["manifest"]["guard"]
         report = json.loads((REPO / guard["report"]).read_text(encoding="utf-8"))

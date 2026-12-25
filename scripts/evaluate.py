@@ -17,13 +17,21 @@ Variants:
   no INT8 number exists for a model whose quantizers were not shown applied;
 * `nncf`: an NNCF quantized OpenVINO IR (`--xml`), refused unless its
   report under `experiments/p7/nncf/` passed (profile and agreement) for the same
-  blob.
+  blob;
+* `O2` and its leave one out variants (`O2-no-mixed-precision`, ...): the
+  member's -O2 build (P8, ADR 0059, `npu_compile.levels`), with the
+  member's compiler type; a quantized one is refused unless its guard report
+  under `experiments/p8/guard/` passed for the same module and blob. These
+  write under `experiments/p8/accuracy/`.
 
 Each run writes `experiments/p7/accuracy/<dataset>/<member>-<variant>.json`
 with its manifest, the rank of the true label per image and the top-1 class
 per image (`npu_quant.accuracy`). `summary` writes
-`experiments/p7/accuracy/summary.json` from those files alone; `--check`
-recomputes it and compares (CI does the same, `test_quantization_accuracy.py`).
+`experiments/p7/accuracy/summary.json` from those files alone, and
+`experiments/p8/accuracy/summary.json` (each -O2 variant against FP32, the
+P7 headline build and -O2 without mixed precision, paired on the same
+images); `--check` recomputes both and compares (CI does the same,
+`test_quantization_accuracy.py`).
 
 A run that names a prediction (`--prediction`) records the commit that
 added it; the INT8 ImageNetV2 runs name `p7-int8-accuracy`, which must
@@ -50,6 +58,7 @@ sys.path[:0] = [str(REPO / "python")]
 
 from npu_bench import predictions as prediction_log  # noqa: E402
 from npu_bench.results import git_state  # noqa: E402
+from npu_compile import levels  # noqa: E402
 from npu_compile.device import DeviceTimeout  # noqa: E402
 from npu_compile.pipeline import Quantization, build_ir, sha256_file  # noqa: E402
 from npu_quant import accuracy, device, feeds, methods  # noqa: E402
@@ -67,11 +76,20 @@ LISTINGS = {
     "selection": dataset.SELECTION.listing,
 }
 OUT = REPO / "experiments" / "p7" / "accuracy"
+OUT_P8 = REPO / "experiments" / "p8" / "accuracy"
 GUARD = REPO / "experiments" / "p7" / "guard"
+GUARD_P8 = REPO / "experiments" / "p8" / "guard"
 NNCF = REPO / "experiments" / "p7" / "nncf"
 CALIBRATION = REPO / "experiments" / "p7" / "calibration"
 EXIT_OK, EXIT_REFUSED, EXIT_ENVIRONMENT, EXIT_TIMEOUT = 0, 1, 2, 3
-VARIANTS = ("fp32", "fp16", *(f"int8-{c}" for c in methods.CONFIGS), "nncf")
+O2_VARIANTS = ("O2", *(levels.variant("O2", [p]) for p in levels.O2_PIECES))
+VARIANTS = (
+    "fp32",
+    "fp16",
+    *(f"int8-{c}" for c in methods.CONFIGS),
+    "nncf",
+    *O2_VARIANTS,
+)
 
 
 class Refused(RuntimeError):
@@ -93,7 +111,8 @@ def run_name(variant: str, compiler: str) -> str:
 
 
 def result_path(data: str, member: str, variant: str, compiler: str = "PLUGIN") -> Path:
-    return OUT / data / f"{member}-{run_name(variant, compiler)}.json"
+    root = OUT_P8 if variant.startswith("O2") else OUT
+    return root / data / f"{member}-{run_name(variant, compiler)}.json"
 
 
 # =============================================================================
@@ -169,6 +188,30 @@ def run_npu(
             "report": f"experiments/p7/guard/{member}-{config}-{compiler}.json",
             "blob_sha256": report["blob"]["sha256"],
         }
+    elif variant.startswith("O2"):
+        level, without = levels.parse_variant(variant)
+        optimization = levels.optimization(member, level, without)
+        if compiler != levels.compiler_type(member):
+            raise Refused(
+                f"{member}'s -O2 builds use {levels.compiler_type(member)} (ADR 0054)"
+            )
+        ir = build_ir(model, work / member / variant, member, optimization=optimization)
+        ir_xml = ir.xml
+        record["precision"] = f"this project, {variant}"
+        record["optimization"] = optimization.record()
+        if optimization.quantization is not None:
+            path = GUARD_P8 / f"{member}-{variant}-{compiler}.json"
+            if not path.is_file():
+                raise Refused(f"no D-0080 guard report {path.name}")
+            report = json.loads(path.read_text(encoding="utf-8"))
+            if not report["passed"]:
+                raise Refused(f"{path.name} did not pass")
+            if sha256_file(ir.npu) != report["ir"]["npu_mlir_sha256"]:
+                raise Refused("the module differs from the one the guard checked")
+            record["guard"] = {
+                "report": f"experiments/p8/guard/{path.name}",
+                "blob_sha256": report["blob"]["sha256"],
+            }
     elif variant == "nncf":
         if xml is None:
             raise Refused("the nncf variant needs --xml")
@@ -290,7 +333,7 @@ def run(args: argparse.Namespace) -> int:
                 "file": f"experiments/p7/calibration/{member}.json",
                 "sha256": sha256_file(CALIBRATION / f"{member}.json"),
             }
-            if variant.startswith("int8-")
+            if variant.startswith(("int8-", "O2"))
             else None
         ),
         "prediction_id": prediction["id"] if prediction else None,
@@ -376,16 +419,90 @@ def label_mapping() -> dict[str, Any]:
     return out
 
 
-def summary(args: argparse.Namespace) -> int:
-    target = OUT / "summary.json"
-    text = json.dumps(summary_document(), indent=1, sort_keys=True) + "\n"
-    if args.check:
+def headline_run(member: str) -> str:
+    """The run name of the member's P7 headline INT8 build (ADR 0052)."""
+    return run_name(f"int8-{levels.headline()[member]}", levels.compiler_type(member))
+
+
+def percent_of(row: dict[str, Any]) -> dict[str, Any]:
+    """A summary row's top-1 figures in percent, rounded to three places,
+    as the README quotes them."""
+    out: dict[str, Any] = {
+        "top1": round(100 * row["top1"]["value"], 3),
+        "top1_ci95": [round(100 * v, 3) for v in row["top1"]["ci95"]],
+    }
+    for key, value in row.items():
+        if key.startswith("delta_vs_"):
+            d = value["top1"]
+            out[key] = {
+                "top1": {
+                    "delta": round(100 * d["delta"], 3),
+                    "ci95": [round(100 * v, 3) for v in d["ci95"]],
+                }
+            }
+    return out
+
+
+def p8_summary_document() -> dict[str, Any]:
+    """P8's accuracy files beside P7's FP32 and headline runs on the same
+    images: top-1, top-5 and the paired deltas of every -O2 variant against
+    FP32, against the P7 headline INT8 build and against -O2 without the
+    mixed precision policy."""
+    out: dict[str, Any] = {"schema": "npu-accuracy-p8-summary/1", "datasets": {}}
+    if not OUT_P8.is_dir():
+        return out
+    for folder in sorted(p for p in OUT_P8.iterdir() if p.is_dir()):
+        members: dict[str, Any] = {}
+        for member in TRAINED:
+            runs = {}
+            for path in sorted(folder.glob(f"{member}-*.json")):
+                document = json.loads(path.read_text(encoding="utf-8"))
+                compiler = document["manifest"].get("compiler_type", "PLUGIN")
+                runs[run_name(document["variant"], compiler)] = document["ranks"]
+            if not runs:
+                continue
+            headline = headline_run(member)
+            for name in ("fp32", headline):
+                path = OUT / folder.name / f"{member}-{name}.json"
+                if path.is_file():
+                    runs[name] = json.loads(path.read_text(encoding="utf-8"))["ranks"]
+            compiler = levels.compiler_type(member)
+            references = {
+                "fp32": "fp32",
+                "p7_headline": headline,
+                "no_mixed_precision": run_name("O2-no-mixed-precision", compiler),
+            }
+            members[member] = {
+                "headline_run": headline,
+                "runs": {
+                    name: {**row, "percent": percent_of(row)}
+                    for name, row in accuracy.summary(runs, references).items()
+                },
+            }
+        out["datasets"][folder.name] = members
+    return out
+
+
+def emit(target: Path, document: dict[str, Any], check: bool) -> bool:
+    """Write ``document`` to ``target``, or with ``check`` compare; whether
+    the file is (now) identical."""
+    text = json.dumps(document, indent=1, sort_keys=True) + "\n"
+    name = target.relative_to(REPO).as_posix()
+    if check:
         same = target.is_file() and target.read_text(encoding="utf-8") == text
-        print("summary: identical" if same else "summary: DIFFERS")
-        return EXIT_OK if same else EXIT_REFUSED
+        print(f"{name}: identical" if same else f"{name}: DIFFERS")
+        return same
+    target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8", newline="\n")
-    print(f"wrote {target.relative_to(REPO).as_posix()}")
-    return EXIT_OK
+    print(f"wrote {name}")
+    return True
+
+
+def summary(args: argparse.Namespace) -> int:
+    same = emit(OUT / "summary.json", summary_document(), args.check)
+    if OUT_P8.is_dir():
+        same = emit(OUT_P8 / "summary.json", p8_summary_document(), args.check) and same
+    return EXIT_OK if same else EXIT_REFUSED
 
 
 def main(argv: list[str] | None = None) -> int:

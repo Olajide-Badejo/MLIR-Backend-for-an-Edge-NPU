@@ -61,8 +61,42 @@ def NPUQuantize : Pass<"npu-quantize", "ModuleOp"> {
            "percentile, mse or entropy; symmetry symmetric or asymmetric">,
     Option<"activations", "activations", "bool", /*default=*/"true",
            "Quantize activations; false gives the weights only model of the "
-           "D-0080 guard">
+           "D-0080 guard">,
+    ListOption<"keepFloat", "keep-float", "std::string",
+               "The ops the INT8 policy would quantize that stay float: their "
+               "ONNX names, from a mixed precision policy (ADR 0057)">
   ];
+}
+
+def NPUFoldHardSigmoid : Pass<"npu-fold-hard-sigmoid", "ModuleOp"> {
+  let summary = "Fold a hard sigmoid into the convolution before it.";
+  let description = [{
+    A SHAVE to DPU rewrite of the `-O2` level (ADR 0058), chosen from the
+    measured profiles: Intel's compiler runs every `HSigmoid` of
+    `mobilenet_v3_small` (the gate of its squeeze and excitation blocks) as
+    a SHAVE layer of its own, while it fuses a clamp into the DPU
+    convolution before it.
+
+    `hard_sigmoid(y) = max(0, min(1, alpha * y + beta))`, and when `y` is
+    `conv2d(x, W, b)` read by nothing else, with `W` and `b` constants read
+    by nothing else, `alpha * y + beta` is `conv2d(x, alpha * W,
+    alpha * b + beta)`: the pass scales the filter and the bias in place
+    (computed in double, stored as f32: one rounding per element) and
+    replaces the hard sigmoid with `npu.clamp {min = 0, max = 1}`. A
+    convolution without a bias is left alone, because creating one would
+    add an op.
+
+    **The rewrite moves no op.** The constants change in place and the
+    clamp takes the hard sigmoid's place, so the module has the same ops
+    in the same order and every calibration key (`op:<I>`) still names the
+    value it was computed for. The convolution's output is never
+    quantized, since a hard sigmoid reads it, and the clamp computes what
+    the hard sigmoid computed. Were a contraction to read the clamp, the
+    calibration file's producer check would refuse the module rather than
+    quantize it. The pass therefore runs before `npu-quantize`, and the
+    member's committed calibration file applies unchanged.
+  }];
+  let dependentDialects = ["::mlir::npu::NPUDialect"];
 }
 
 #endif // NPU_TRANSFORMS_PASSES

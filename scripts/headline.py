@@ -14,9 +14,13 @@ Only a configuration whose D-0080 guard report passed with that compiler
 type can be the headline. Among those:
 
 * a trained member: the most top-1 correct on the Imagenette selection
-  split (500 validation images, `experiments/p7/accuracy/selection/`), then
-  the higher computed output SQNR (`experiments/p7/sqnr/`), then the order
-  of `npu_quant.methods.CONFIGS`;
+  split (500 images from Imagenette's `val` folder, seed 20261225, disjoint
+  from the 300 calibration images; by file name 482 of the 500 are ImageNet
+  training images and 18 ImageNet val images, so selection top-1 ranks
+  configurations and is not an accuracy estimate;
+  `experiments/p7/accuracy/selection/`), then the higher computed output
+  SQNR (`experiments/p7/sqnr/`), then the order of
+  `npu_quant.methods.CONFIGS`;
 * a synthetic member, which has no labels: the higher computed output SQNR,
   then the order of `CONFIGS`.
 

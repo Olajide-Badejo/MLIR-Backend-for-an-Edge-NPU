@@ -1,0 +1,1377 @@
+{
+ "cells": 114,
+ "cells_passed": 114,
+ "file_sha256": {
+  "conv_bn_relu_stack.json": "6c8fd02f5d8529e8e5d186f6a17e9331d6f5dde18ed8c6e98f3addfe1965cdd2",
+  "depthwise_separable.json": "e1298eae0ce3e42d75d33532d79336db29bc89ccec1603f09c910262a644ed3b",
+  "dilated_stack.json": "30c02d77209390201c84d99caa08658f982ede873bf82ce9966e3af57b6e4afe",
+  "efficientnet_b0.json": "c7dd8d39d7fab7adc86335dbae0f6b44442b7e5343b0f224958c5020f7f052f6",
+  "inception_block.json": "905be821f38dd174a8aa94c1435a9b5b53d0833c6ea72b4debebeec9d97812b2",
+  "lenet.json": "10399f8665bfc7b0a640a4fb412acfb81218d91daf9bb7d2aec78c355128f79b",
+  "lenet_batched.json": "912b7d355d37f0698fb02bef0733c55e5a11fd6f7e9eef76040642d659ca3ee0",
+  "mb_conv_c24_h56_k1_f16.json": "9fafb5849a03885561eeb87780acff6fe2afd30c8623b8b5f119230fc82a6f1c",
+  "mb_conv_c24_h56_k1_f32.json": "aba718f4c4aadb0d69d215b94255af9cb3452cb2112a330a80ffcd942f48b51c",
+  "mb_conv_c256_h14_k3_f16.json": "f7b50ae6691815386724c9ef22da4ff30bc7b4c7a1d103849a5c79d9ee6d07d9",
+  "mb_conv_c256_h14_k3_f32.json": "2cc3a37ef49fda5547db4cab7a071e6309d1e8aa7c75b99b90f36d132f3bf1c4",
+  "mb_conv_c64_h56_k3_f16.json": "a8a4fbcbafb0d24aaa822ae1915fd87a6993a4e493e77ddaed47e78719b64aed",
+  "mb_conv_c64_h56_k3_f32.json": "5c44818a7a75d66db96c08206c124970eb62098a9e8c17d10dce125093975832",
+  "mb_depthwise_c144_h56_s1_f16.json": "41124ef48d49c9783094bc730dc9dde317a5d1a9c19a7059ff6984d280c51612",
+  "mb_depthwise_c144_h56_s1_f32.json": "12e997812b6569f96533f4df2d382bcfde63518c32133ce9d28233764d031e9c",
+  "mb_depthwise_c144_h56_s2_f16.json": "e16f3343b16858a2f4fbbceb52d78cf9c9096c47ff9c2d67d28be70cd55dafb8",
+  "mb_depthwise_c144_h56_s2_f32.json": "de81e1c6240cbb715e7469133f02320cc1f2e315ccb6222c070d66cfbc0412c3",
+  "mb_elementwise_add_c64_h56_f16.json": "6360e3ecef2690bbcc8e0850cf9759af723d130e10d0888810ac9c779dce3044",
+  "mb_elementwise_add_c64_h56_f32.json": "62f992f7688c35d5b5097fc07712a5f07e5dbf0ff7ea496a5aacf107f7d15a5b",
+  "mb_elementwise_mul_c112_h14_channel_f16.json": "31e14ac3a1642fdd01b531b15878ce5410094e7b4a39d63f3fbc46bb9357f7af",
+  "mb_elementwise_mul_c112_h14_channel_f32.json": "39f98a3c9fb4da4f01c622cd66ddd1ca0fbbccdb0a76f9e417fcae079cd01602",
+  "mb_matmul_m197_k192_n576_f16.json": "5a2f3640079a6e7270742a2c4b34c53cdf3de4f24d07c04e83742156b2b908ae",
+  "mb_matmul_m197_k192_n576_f32.json": "e51a17d6113a46236b7abe9d55630798c582f8663b4dcd5f6a118fcad29e1c85",
+  "mb_matmul_m197_k768_n192_f16.json": "fb8b55b34a2453ad9eeafd9256aa5d49c117e57b7e98bd86171843fbb52033af",
+  "mb_matmul_m197_k768_n192_f32.json": "61a0a712ffb5bc322a46d46d9d6e3bacaeb5f000efc8cc1ec85df9b6fc71ff74",
+  "mb_pooling_avg_c64_h56_k2s2_f16.json": "c0fee6ec89d63b58bf7225c157a9ef7974a84cdde20cb253c5b3decc53803b48",
+  "mb_pooling_avg_c64_h56_k2s2_f32.json": "b9d23883681687abdb3b8542e8bc832e1de83148edec103aadd087fbb7245fb2",
+  "mb_pooling_max_c64_h112_k3s2_f16.json": "e6a9444dd29590c7f35368d514da2654d7a07e9342f977ce6aab0aac3159cd55",
+  "mb_pooling_max_c64_h112_k3s2_f32.json": "77e347e628b0a0ed298726438428a8608cb6cadc417731f53cfa160cee3ac02c",
+  "mb_qdq_conv_per_channel_i8.json": "594fa64943527b3a1a122e3b0bff7d35a37c5ca4b51e753124c93e5a46235c77",
+  "mb_qdq_conv_per_tensor_i8.json": "175782b7021e7af08e65b91f978e9d392272dd06a521ce6ccc1ce53f68c29f92",
+  "mb_qdq_matmul_per_channel_i8.json": "1fec81d425943e8e2bd4a30a0f8eec04b36ed9b9ca5822f12bcabe529d32166d",
+  "mb_qdq_matmul_per_tensor_i8.json": "1c28a5abda8d097c8fa23d8d9674fa4c5ab28c552bed24c962311b151b617cc5",
+  "mobilenet_v2.json": "4bc434b41fa1e0ffbad7a2f0b8d34dd15b006810f2a0adcc3e284663e3bb3881",
+  "mobilenet_v3_small.json": "fc7eaa2e9c904dbf1b8676cb29164810c465f0aff78ee9346f351eb8535d5206",
+  "resnet18.json": "5114a713b242b786a8df6d4c96510a83a7531958d19f4fdca247dd227fdd85f5",
+  "resnet_block.json": "079e502211fb7af7737a178c3eb70bb21309573bdfeb5e19aa078c1787aebe47",
+  "vit_tiny_patch16_224.json": "046ed482bb89b4a634a13ebf67187ba47334953922eff9385b26558377f29066"
+ },
+ "members": {
+  "conv_bn_relu_stack": {
+   "group": "synthetic",
+   "levels": {
+    "O0": {
+     "blob_sha256": "2a1cdd6240c8ee80af4f9e82f8937e4bf15b27d6c5c26f39761358d5e46ad007",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 22,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0353,
+     "worst_ratio_vs_reference": 0.0353
+    },
+    "O1": {
+     "blob_sha256": "5b472d6876e103944b5b140f3bcf3f5ea8cc9b0ebc707edbadf41ac399549382",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 22,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0159,
+     "worst_ratio_vs_reference": 0.0159
+    },
+    "O2": {
+     "blob_sha256": "1c3a8150f7889bbdc1707e2db23dac8fd89dc2c2bc4a5bc5e65f8c7d8eef15fb",
+     "compiler_type": "PLUGIN",
+     "guarded": true,
+     "npu_op_count": 33,
+     "passed": true,
+     "precision": "int8-percentile-symmetric",
+     "worst_ratio_vs_onnxruntime": 0.0001,
+     "worst_ratio_vs_reference": 0.0001
+    }
+   }
+  },
+  "depthwise_separable": {
+   "group": "synthetic",
+   "levels": {
+    "O0": {
+     "blob_sha256": "9a39ab0f01f5d59f942ea59e618cb6d246afdde36edf2697187e49019ea67f2b",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 9,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0782,
+     "worst_ratio_vs_reference": 0.0782
+    },
+    "O1": {
+     "blob_sha256": "9a39ab0f01f5d59f942ea59e618cb6d246afdde36edf2697187e49019ea67f2b",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 9,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0782,
+     "worst_ratio_vs_reference": 0.0782
+    },
+    "O2": {
+     "blob_sha256": "8ed11574b5e11685e7c9397b41665858734d893585826218feb18476f6c501ef",
+     "compiler_type": "PLUGIN",
+     "guarded": true,
+     "npu_op_count": 17,
+     "passed": true,
+     "precision": "int8-minmax-asymmetric",
+     "worst_ratio_vs_onnxruntime": 0.0119,
+     "worst_ratio_vs_reference": 0.0119
+    }
+   }
+  },
+  "dilated_stack": {
+   "group": "synthetic",
+   "levels": {
+    "O0": {
+     "blob_sha256": "17560e112e894752a40647f51f40ceafedd6c095926b8690fcb8809b1d6785f4",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 10,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.1688,
+     "worst_ratio_vs_reference": 0.1688
+    },
+    "O1": {
+     "blob_sha256": "17560e112e894752a40647f51f40ceafedd6c095926b8690fcb8809b1d6785f4",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 10,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.1688,
+     "worst_ratio_vs_reference": 0.1688
+    },
+    "O2": {
+     "blob_sha256": "ef98da1c7f5487859fc2c8860756ee6010c2ee57c5b5a1f79e68bd2f43f82d46",
+     "compiler_type": "PLUGIN",
+     "guarded": true,
+     "npu_op_count": 17,
+     "passed": true,
+     "precision": "int8-minmax-symmetric",
+     "worst_ratio_vs_onnxruntime": 0.0642,
+     "worst_ratio_vs_reference": 0.0642
+    }
+   }
+  },
+  "efficientnet_b0": {
+   "group": "trained",
+   "levels": {
+    "O0": {
+     "blob_sha256": "4ffe81f894456c367a82a0f6b6c14a180ff779ceebeabd9b85a507e1721f7b60",
+     "compiler_type": "DRIVER",
+     "guarded": false,
+     "npu_op_count": 404,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0157,
+     "worst_ratio_vs_reference": 0.0157
+    },
+    "O1": {
+     "blob_sha256": "4ffe81f894456c367a82a0f6b6c14a180ff779ceebeabd9b85a507e1721f7b60",
+     "compiler_type": "DRIVER",
+     "guarded": false,
+     "npu_op_count": 404,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0157,
+     "worst_ratio_vs_reference": 0.0157
+    },
+    "O2": {
+     "blob_sha256": "383ed4d4a9750d421f723b85f6a4a2d9b829ee58bed3ea4191daa42891904dd9",
+     "compiler_type": "DRIVER",
+     "guarded": true,
+     "npu_op_count": 699,
+     "passed": true,
+     "precision": "int8-percentile-asymmetric-mp",
+     "worst_ratio_vs_onnxruntime": 0.0004,
+     "worst_ratio_vs_reference": 0.0003
+    }
+   }
+  },
+  "inception_block": {
+   "group": "synthetic",
+   "levels": {
+    "O0": {
+     "blob_sha256": "f8b5af92583bf7eec18876389abddbbfdb1530f6863ebacf7fa1a730f23c70fe",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 11,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3219,
+     "worst_ratio_vs_reference": 0.322
+    },
+    "O1": {
+     "blob_sha256": "f8b5af92583bf7eec18876389abddbbfdb1530f6863ebacf7fa1a730f23c70fe",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 11,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3219,
+     "worst_ratio_vs_reference": 0.322
+    },
+    "O2": {
+     "blob_sha256": "b7ea094e624d4450b93f5e42026b746b0478620a22a9a44bd5851e83655b9f70",
+     "compiler_type": "PLUGIN",
+     "guarded": true,
+     "npu_op_count": 19,
+     "passed": true,
+     "precision": "int8-percentile-asymmetric",
+     "worst_ratio_vs_onnxruntime": 0.7035,
+     "worst_ratio_vs_reference": 0.7035
+    }
+   }
+  },
+  "lenet": {
+   "group": "synthetic",
+   "levels": {
+    "O0": {
+     "blob_sha256": "32ea2db6eebe71c699ad07cc3cc417f60002315c24b2deda69e353f10270ed9c",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 25,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.1929,
+     "worst_ratio_vs_reference": 0.193
+    },
+    "O1": {
+     "blob_sha256": "32ea2db6eebe71c699ad07cc3cc417f60002315c24b2deda69e353f10270ed9c",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 25,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.1929,
+     "worst_ratio_vs_reference": 0.193
+    },
+    "O2": {
+     "blob_sha256": "2c99b628378bc6bdb36db13bb547fa324fbea07ad83659dfc814e09816de21cf",
+     "compiler_type": "PLUGIN",
+     "guarded": true,
+     "npu_op_count": 42,
+     "passed": true,
+     "precision": "int8-percentile-symmetric",
+     "worst_ratio_vs_onnxruntime": 0.0005,
+     "worst_ratio_vs_reference": 0.0005
+    }
+   }
+  },
+  "lenet_batched": {
+   "group": "synthetic",
+   "levels": {
+    "O0": {
+     "blob_sha256": "d66a65397c0e8fecff6aebcabf5ebf7f8e52bde33cdc5289765ea5708ab43328",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 25,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.224,
+     "worst_ratio_vs_reference": 0.2241
+    },
+    "O1": {
+     "blob_sha256": "d66a65397c0e8fecff6aebcabf5ebf7f8e52bde33cdc5289765ea5708ab43328",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 25,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.224,
+     "worst_ratio_vs_reference": 0.2241
+    },
+    "O2": {
+     "blob_sha256": "97400a1cc70491c3fd5dea7ad1093a4d53fb3250f533fed6a3e800c5dafedcba",
+     "compiler_type": "PLUGIN",
+     "guarded": true,
+     "npu_op_count": 42,
+     "passed": true,
+     "precision": "int8-mse-asymmetric",
+     "worst_ratio_vs_onnxruntime": 0.0004,
+     "worst_ratio_vs_reference": 0.0004
+    }
+   }
+  },
+  "mb_conv_c24_h56_k1_f16": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "791a448fe14e0c8becd1e7439ec93ea4ee706483008876ece3ba12bd1353f3fc",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.2588,
+     "worst_ratio_vs_reference": 0.2328
+    },
+    "O1": {
+     "blob_sha256": "791a448fe14e0c8becd1e7439ec93ea4ee706483008876ece3ba12bd1353f3fc",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.2588,
+     "worst_ratio_vs_reference": 0.2328
+    },
+    "O2": {
+     "blob_sha256": "791a448fe14e0c8becd1e7439ec93ea4ee706483008876ece3ba12bd1353f3fc",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.2588,
+     "worst_ratio_vs_reference": 0.2328
+    }
+   }
+  },
+  "mb_conv_c24_h56_k1_f32": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "41096521ee006e5a5b6c3e5ced0d9c4ddb9db8d3ae867ad55105f12486b60f0e",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.525,
+     "worst_ratio_vs_reference": 0.525
+    },
+    "O1": {
+     "blob_sha256": "41096521ee006e5a5b6c3e5ced0d9c4ddb9db8d3ae867ad55105f12486b60f0e",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.525,
+     "worst_ratio_vs_reference": 0.525
+    },
+    "O2": {
+     "blob_sha256": "41096521ee006e5a5b6c3e5ced0d9c4ddb9db8d3ae867ad55105f12486b60f0e",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.525,
+     "worst_ratio_vs_reference": 0.525
+    }
+   }
+  },
+  "mb_conv_c256_h14_k3_f16": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "da3b209293d7964db42e9f88ba737d514f7db63fa5467344427b72e01eb421a9",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.2096,
+     "worst_ratio_vs_reference": 0.1312
+    },
+    "O1": {
+     "blob_sha256": "da3b209293d7964db42e9f88ba737d514f7db63fa5467344427b72e01eb421a9",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.2096,
+     "worst_ratio_vs_reference": 0.1312
+    },
+    "O2": {
+     "blob_sha256": "da3b209293d7964db42e9f88ba737d514f7db63fa5467344427b72e01eb421a9",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.2096,
+     "worst_ratio_vs_reference": 0.1312
+    }
+   }
+  },
+  "mb_conv_c256_h14_k3_f32": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "dea75baa84fd5d8905c915249b02022dc499020f62229c3d2ea8caf925aae1ab",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.4727,
+     "worst_ratio_vs_reference": 0.4786
+    },
+    "O1": {
+     "blob_sha256": "dea75baa84fd5d8905c915249b02022dc499020f62229c3d2ea8caf925aae1ab",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.4727,
+     "worst_ratio_vs_reference": 0.4786
+    },
+    "O2": {
+     "blob_sha256": "dea75baa84fd5d8905c915249b02022dc499020f62229c3d2ea8caf925aae1ab",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.4727,
+     "worst_ratio_vs_reference": 0.4786
+    }
+   }
+  },
+  "mb_conv_c64_h56_k3_f16": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.2928,
+     "worst_ratio_vs_reference": 0.187
+    },
+    "O1": {
+     "blob_sha256": "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.2928,
+     "worst_ratio_vs_reference": 0.187
+    },
+    "O2": {
+     "blob_sha256": "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.2928,
+     "worst_ratio_vs_reference": 0.187
+    }
+   }
+  },
+  "mb_conv_c64_h56_k3_f32": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "7636533a61bd2504cf58e954a56d1370d403d4176f83f8d0f44765c064bf4b1b",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.6139,
+     "worst_ratio_vs_reference": 0.6153
+    },
+    "O1": {
+     "blob_sha256": "7636533a61bd2504cf58e954a56d1370d403d4176f83f8d0f44765c064bf4b1b",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.6139,
+     "worst_ratio_vs_reference": 0.6153
+    },
+    "O2": {
+     "blob_sha256": "7636533a61bd2504cf58e954a56d1370d403d4176f83f8d0f44765c064bf4b1b",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.6139,
+     "worst_ratio_vs_reference": 0.6153
+    }
+   }
+  },
+  "mb_depthwise_c144_h56_s1_f16": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "01b0d74299c9435917e7ac349358c102bce574f1c4b015f3197f38495f124ee7",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.239,
+     "worst_ratio_vs_reference": 0.1822
+    },
+    "O1": {
+     "blob_sha256": "01b0d74299c9435917e7ac349358c102bce574f1c4b015f3197f38495f124ee7",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.239,
+     "worst_ratio_vs_reference": 0.1822
+    },
+    "O2": {
+     "blob_sha256": "01b0d74299c9435917e7ac349358c102bce574f1c4b015f3197f38495f124ee7",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.239,
+     "worst_ratio_vs_reference": 0.1822
+    }
+   }
+  },
+  "mb_depthwise_c144_h56_s1_f32": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "759db2deca96734d11041c5ac6847c14fac2ea3407f6c05fd35c82c5b7a9a4ef",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.4942,
+     "worst_ratio_vs_reference": 0.4942
+    },
+    "O1": {
+     "blob_sha256": "759db2deca96734d11041c5ac6847c14fac2ea3407f6c05fd35c82c5b7a9a4ef",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.4942,
+     "worst_ratio_vs_reference": 0.4942
+    },
+    "O2": {
+     "blob_sha256": "759db2deca96734d11041c5ac6847c14fac2ea3407f6c05fd35c82c5b7a9a4ef",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.4942,
+     "worst_ratio_vs_reference": 0.4942
+    }
+   }
+  },
+  "mb_depthwise_c144_h56_s2_f16": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "4438be3e55054b305ed533b09b52d183758cb900b1a685b9c8d19ce443b10a7f",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.2016,
+     "worst_ratio_vs_reference": 0.1645
+    },
+    "O1": {
+     "blob_sha256": "4438be3e55054b305ed533b09b52d183758cb900b1a685b9c8d19ce443b10a7f",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.2016,
+     "worst_ratio_vs_reference": 0.1645
+    },
+    "O2": {
+     "blob_sha256": "4438be3e55054b305ed533b09b52d183758cb900b1a685b9c8d19ce443b10a7f",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.2016,
+     "worst_ratio_vs_reference": 0.1645
+    }
+   }
+  },
+  "mb_depthwise_c144_h56_s2_f32": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "13ed2bb5b88e954c850e58b15d1e4ed38b659ab75653cccb04318298fc9ac2ea",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3841,
+     "worst_ratio_vs_reference": 0.3841
+    },
+    "O1": {
+     "blob_sha256": "13ed2bb5b88e954c850e58b15d1e4ed38b659ab75653cccb04318298fc9ac2ea",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3841,
+     "worst_ratio_vs_reference": 0.3841
+    },
+    "O2": {
+     "blob_sha256": "13ed2bb5b88e954c850e58b15d1e4ed38b659ab75653cccb04318298fc9ac2ea",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 3,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3841,
+     "worst_ratio_vs_reference": 0.3841
+    }
+   }
+  },
+  "mb_elementwise_add_c64_h56_f16": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "615e2de6698406b3f8f5aa2b4d89c0a6155d3c8c369ba2504082a1bf559f8e94",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0,
+     "worst_ratio_vs_reference": 0.4184
+    },
+    "O1": {
+     "blob_sha256": "615e2de6698406b3f8f5aa2b4d89c0a6155d3c8c369ba2504082a1bf559f8e94",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0,
+     "worst_ratio_vs_reference": 0.4184
+    },
+    "O2": {
+     "blob_sha256": "615e2de6698406b3f8f5aa2b4d89c0a6155d3c8c369ba2504082a1bf559f8e94",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0,
+     "worst_ratio_vs_reference": 0.4184
+    }
+   }
+  },
+  "mb_elementwise_add_c64_h56_f32": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "087be122655bfa5a79622b3e964aa3da1819fd8110a20997b4e91c44d5fea06e",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.4108,
+     "worst_ratio_vs_reference": 0.4108
+    },
+    "O1": {
+     "blob_sha256": "087be122655bfa5a79622b3e964aa3da1819fd8110a20997b4e91c44d5fea06e",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.4108,
+     "worst_ratio_vs_reference": 0.4108
+    },
+    "O2": {
+     "blob_sha256": "087be122655bfa5a79622b3e964aa3da1819fd8110a20997b4e91c44d5fea06e",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.4108,
+     "worst_ratio_vs_reference": 0.4108
+    }
+   }
+  },
+  "mb_elementwise_mul_c112_h14_channel_f16": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "179af06b1a32d8b0b2733a6ae71880fb27b039ec78f2fd92c105a700dd8c586e",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0,
+     "worst_ratio_vs_reference": 0.3272
+    },
+    "O1": {
+     "blob_sha256": "179af06b1a32d8b0b2733a6ae71880fb27b039ec78f2fd92c105a700dd8c586e",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0,
+     "worst_ratio_vs_reference": 0.3272
+    },
+    "O2": {
+     "blob_sha256": "179af06b1a32d8b0b2733a6ae71880fb27b039ec78f2fd92c105a700dd8c586e",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0,
+     "worst_ratio_vs_reference": 0.3272
+    }
+   }
+  },
+  "mb_elementwise_mul_c112_h14_channel_f32": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "66db4659af287f068c25c85a3288c3e6860674319c267012c18be4e11e2c5709",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3667,
+     "worst_ratio_vs_reference": 0.3667
+    },
+    "O1": {
+     "blob_sha256": "66db4659af287f068c25c85a3288c3e6860674319c267012c18be4e11e2c5709",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3667,
+     "worst_ratio_vs_reference": 0.3667
+    },
+    "O2": {
+     "blob_sha256": "66db4659af287f068c25c85a3288c3e6860674319c267012c18be4e11e2c5709",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3667,
+     "worst_ratio_vs_reference": 0.3667
+    }
+   }
+  },
+  "mb_matmul_m197_k192_n576_f16": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "63da31a06d218a0586a89223d3cdbfa9d706af06276817e0b51255efb780c90f",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 2,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3838,
+     "worst_ratio_vs_reference": 0.3355
+    },
+    "O1": {
+     "blob_sha256": "63da31a06d218a0586a89223d3cdbfa9d706af06276817e0b51255efb780c90f",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 2,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3838,
+     "worst_ratio_vs_reference": 0.3355
+    },
+    "O2": {
+     "blob_sha256": "63da31a06d218a0586a89223d3cdbfa9d706af06276817e0b51255efb780c90f",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 2,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3838,
+     "worst_ratio_vs_reference": 0.3355
+    }
+   }
+  },
+  "mb_matmul_m197_k192_n576_f32": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "e8e5678cfba381b64658343e50bc18cac2e9f485edd4c3749773d5542d702317",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 2,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.5202,
+     "worst_ratio_vs_reference": 0.5203
+    },
+    "O1": {
+     "blob_sha256": "e8e5678cfba381b64658343e50bc18cac2e9f485edd4c3749773d5542d702317",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 2,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.5202,
+     "worst_ratio_vs_reference": 0.5203
+    },
+    "O2": {
+     "blob_sha256": "e8e5678cfba381b64658343e50bc18cac2e9f485edd4c3749773d5542d702317",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 2,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.5202,
+     "worst_ratio_vs_reference": 0.5203
+    }
+   }
+  },
+  "mb_matmul_m197_k768_n192_f16": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "3eedf4b982d3fe99e4cb0805ff1d9b6eae8dcd1250b96291e6197b540b0c6276",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 2,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3855,
+     "worst_ratio_vs_reference": 0.331
+    },
+    "O1": {
+     "blob_sha256": "3eedf4b982d3fe99e4cb0805ff1d9b6eae8dcd1250b96291e6197b540b0c6276",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 2,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3855,
+     "worst_ratio_vs_reference": 0.331
+    },
+    "O2": {
+     "blob_sha256": "3eedf4b982d3fe99e4cb0805ff1d9b6eae8dcd1250b96291e6197b540b0c6276",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 2,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3855,
+     "worst_ratio_vs_reference": 0.331
+    }
+   }
+  },
+  "mb_matmul_m197_k768_n192_f32": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "dd2213a902c19fdf45495791ba4c9aa2b3a5312253a2f9d99391ee6c3a665696",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 2,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.5222,
+     "worst_ratio_vs_reference": 0.524
+    },
+    "O1": {
+     "blob_sha256": "dd2213a902c19fdf45495791ba4c9aa2b3a5312253a2f9d99391ee6c3a665696",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 2,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.5222,
+     "worst_ratio_vs_reference": 0.524
+    },
+    "O2": {
+     "blob_sha256": "dd2213a902c19fdf45495791ba4c9aa2b3a5312253a2f9d99391ee6c3a665696",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 2,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.5222,
+     "worst_ratio_vs_reference": 0.524
+    }
+   }
+  },
+  "mb_pooling_avg_c64_h56_k2s2_f16": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "e93d625b698628ce2d07e5120ad1cd7a96ded7e063f22bd294bf4f61a7a5745a",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0,
+     "worst_ratio_vs_reference": 0.1107
+    },
+    "O1": {
+     "blob_sha256": "e93d625b698628ce2d07e5120ad1cd7a96ded7e063f22bd294bf4f61a7a5745a",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0,
+     "worst_ratio_vs_reference": 0.1107
+    },
+    "O2": {
+     "blob_sha256": "e93d625b698628ce2d07e5120ad1cd7a96ded7e063f22bd294bf4f61a7a5745a",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0,
+     "worst_ratio_vs_reference": 0.1107
+    }
+   }
+  },
+  "mb_pooling_avg_c64_h56_k2s2_f32": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "62a7209ac6312f21d4befd8fafb93a3358d4e7fbf37771eb17bad1e9a7a17b49",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.1158,
+     "worst_ratio_vs_reference": 0.1158
+    },
+    "O1": {
+     "blob_sha256": "62a7209ac6312f21d4befd8fafb93a3358d4e7fbf37771eb17bad1e9a7a17b49",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.1158,
+     "worst_ratio_vs_reference": 0.1158
+    },
+    "O2": {
+     "blob_sha256": "62a7209ac6312f21d4befd8fafb93a3358d4e7fbf37771eb17bad1e9a7a17b49",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.1158,
+     "worst_ratio_vs_reference": 0.1158
+    }
+   }
+  },
+  "mb_pooling_max_c64_h112_k3s2_f16": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "faa5f8d464fa212a7884b035cf5b8bf218aedf7e77eeb219fb2a666794473cbf",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0,
+     "worst_ratio_vs_reference": 0.0
+    },
+    "O1": {
+     "blob_sha256": "faa5f8d464fa212a7884b035cf5b8bf218aedf7e77eeb219fb2a666794473cbf",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0,
+     "worst_ratio_vs_reference": 0.0
+    },
+    "O2": {
+     "blob_sha256": "faa5f8d464fa212a7884b035cf5b8bf218aedf7e77eeb219fb2a666794473cbf",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0,
+     "worst_ratio_vs_reference": 0.0
+    }
+   }
+  },
+  "mb_pooling_max_c64_h112_k3s2_f32": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "642b63444d20b5592011292d033acd3dbca0cd9b0884df90e69e0062d95392f9",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3676,
+     "worst_ratio_vs_reference": 0.3676
+    },
+    "O1": {
+     "blob_sha256": "642b63444d20b5592011292d033acd3dbca0cd9b0884df90e69e0062d95392f9",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3676,
+     "worst_ratio_vs_reference": 0.3676
+    },
+    "O2": {
+     "blob_sha256": "642b63444d20b5592011292d033acd3dbca0cd9b0884df90e69e0062d95392f9",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 1,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3676,
+     "worst_ratio_vs_reference": 0.3676
+    }
+   }
+  },
+  "mb_qdq_conv_per_channel_i8": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "f892605f3c6fe68b8da3e1c1978d86292a88ff812b3b9a5750388aa52cc34390",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 7,
+     "passed": true,
+     "precision": "int8-qdq",
+     "worst_ratio_vs_onnxruntime": 0.2341,
+     "worst_ratio_vs_reference": 0.2341
+    },
+    "O1": {
+     "blob_sha256": "f892605f3c6fe68b8da3e1c1978d86292a88ff812b3b9a5750388aa52cc34390",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 7,
+     "passed": true,
+     "precision": "int8-qdq",
+     "worst_ratio_vs_onnxruntime": 0.2341,
+     "worst_ratio_vs_reference": 0.2341
+    },
+    "O2": {
+     "blob_sha256": "f892605f3c6fe68b8da3e1c1978d86292a88ff812b3b9a5750388aa52cc34390",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 7,
+     "passed": true,
+     "precision": "int8-qdq",
+     "worst_ratio_vs_onnxruntime": 0.2341,
+     "worst_ratio_vs_reference": 0.2341
+    }
+   }
+  },
+  "mb_qdq_conv_per_tensor_i8": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "378e7c5582ed81f839226ef88eb5314c8cd56af96238e619a3527d329f3289a5",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 7,
+     "passed": true,
+     "precision": "int8-qdq",
+     "worst_ratio_vs_onnxruntime": 0.1901,
+     "worst_ratio_vs_reference": 0.1901
+    },
+    "O1": {
+     "blob_sha256": "378e7c5582ed81f839226ef88eb5314c8cd56af96238e619a3527d329f3289a5",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 7,
+     "passed": true,
+     "precision": "int8-qdq",
+     "worst_ratio_vs_onnxruntime": 0.1901,
+     "worst_ratio_vs_reference": 0.1901
+    },
+    "O2": {
+     "blob_sha256": "378e7c5582ed81f839226ef88eb5314c8cd56af96238e619a3527d329f3289a5",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 7,
+     "passed": true,
+     "precision": "int8-qdq",
+     "worst_ratio_vs_onnxruntime": 0.1901,
+     "worst_ratio_vs_reference": 0.1901
+    }
+   }
+  },
+  "mb_qdq_matmul_per_channel_i8": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "1b5a380495dd8c48123e3baa70f11b3c5774f15b4048b5c7ccc6e60cd45f3f7a",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 5,
+     "passed": true,
+     "precision": "int8-qdq",
+     "worst_ratio_vs_onnxruntime": 0.3417,
+     "worst_ratio_vs_reference": 0.3417
+    },
+    "O1": {
+     "blob_sha256": "1b5a380495dd8c48123e3baa70f11b3c5774f15b4048b5c7ccc6e60cd45f3f7a",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 5,
+     "passed": true,
+     "precision": "int8-qdq",
+     "worst_ratio_vs_onnxruntime": 0.3417,
+     "worst_ratio_vs_reference": 0.3417
+    },
+    "O2": {
+     "blob_sha256": "1b5a380495dd8c48123e3baa70f11b3c5774f15b4048b5c7ccc6e60cd45f3f7a",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 5,
+     "passed": true,
+     "precision": "int8-qdq",
+     "worst_ratio_vs_onnxruntime": 0.3417,
+     "worst_ratio_vs_reference": 0.3417
+    }
+   }
+  },
+  "mb_qdq_matmul_per_tensor_i8": {
+   "group": "microbenchmarks",
+   "levels": {
+    "O0": {
+     "blob_sha256": "8ef221c7a63446fa216559d1adac6bb5f4081682caf9b657402149df6a5ee5ec",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 5,
+     "passed": true,
+     "precision": "int8-qdq",
+     "worst_ratio_vs_onnxruntime": 0.3194,
+     "worst_ratio_vs_reference": 0.3194
+    },
+    "O1": {
+     "blob_sha256": "8ef221c7a63446fa216559d1adac6bb5f4081682caf9b657402149df6a5ee5ec",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 5,
+     "passed": true,
+     "precision": "int8-qdq",
+     "worst_ratio_vs_onnxruntime": 0.3194,
+     "worst_ratio_vs_reference": 0.3194
+    },
+    "O2": {
+     "blob_sha256": "8ef221c7a63446fa216559d1adac6bb5f4081682caf9b657402149df6a5ee5ec",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 5,
+     "passed": true,
+     "precision": "int8-qdq",
+     "worst_ratio_vs_onnxruntime": 0.3194,
+     "worst_ratio_vs_reference": 0.3194
+    }
+   }
+  },
+  "mobilenet_v2": {
+   "group": "trained",
+   "levels": {
+    "O0": {
+     "blob_sha256": "627841e4c9fb6c7655e1eb435110d546ca95a5e038c71c880aec13d5b6555115",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 207,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.1617,
+     "worst_ratio_vs_reference": 0.1616
+    },
+    "O1": {
+     "blob_sha256": "627841e4c9fb6c7655e1eb435110d546ca95a5e038c71c880aec13d5b6555115",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 207,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.1617,
+     "worst_ratio_vs_reference": 0.1616
+    },
+    "O2": {
+     "blob_sha256": "21a1fd53a17243d620b05d6f3cedbf10221117d926145f4bf50f74f54ca7aa69",
+     "compiler_type": "PLUGIN",
+     "guarded": true,
+     "npu_op_count": 418,
+     "passed": true,
+     "precision": "int8-minmax-symmetric",
+     "worst_ratio_vs_onnxruntime": 0.0007,
+     "worst_ratio_vs_reference": 0.0005
+    }
+   }
+  },
+  "mobilenet_v3_small": {
+   "group": "trained",
+   "levels": {
+    "O0": {
+     "blob_sha256": "29639b12388e75b0b692877b5903628033674d1bd397aadd41fbe482f1478ac8",
+     "compiler_type": "DRIVER",
+     "guarded": false,
+     "npu_op_count": 232,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0519,
+     "worst_ratio_vs_reference": 0.0519
+    },
+    "O1": {
+     "blob_sha256": "29639b12388e75b0b692877b5903628033674d1bd397aadd41fbe482f1478ac8",
+     "compiler_type": "DRIVER",
+     "guarded": false,
+     "npu_op_count": 232,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0519,
+     "worst_ratio_vs_reference": 0.0519
+    },
+    "O2": {
+     "blob_sha256": "db2f2d5f922717c995b757e475f88b908980e880b8f849a01ea6fee74362ca17",
+     "compiler_type": "DRIVER",
+     "guarded": true,
+     "npu_op_count": 426,
+     "passed": true,
+     "precision": "int8-percentile-asymmetric-mp",
+     "worst_ratio_vs_onnxruntime": 0.0015,
+     "worst_ratio_vs_reference": 0.0011
+    }
+   }
+  },
+  "resnet18": {
+   "group": "trained",
+   "levels": {
+    "O0": {
+     "blob_sha256": "1907e6c5b79964848561e115403ed7022d28cb64ab6e5ae376ee9efe23e6ed98",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 92,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.2799,
+     "worst_ratio_vs_reference": 0.2798
+    },
+    "O1": {
+     "blob_sha256": "1907e6c5b79964848561e115403ed7022d28cb64ab6e5ae376ee9efe23e6ed98",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 92,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.2799,
+     "worst_ratio_vs_reference": 0.2798
+    },
+    "O2": {
+     "blob_sha256": "d9989a15abfbd107024306613e136fb7703ea436125eaca7c5536b441d33a6e4",
+     "compiler_type": "PLUGIN",
+     "guarded": true,
+     "npu_op_count": 169,
+     "passed": true,
+     "precision": "int8-mse-symmetric",
+     "worst_ratio_vs_onnxruntime": 0.0006,
+     "worst_ratio_vs_reference": 0.0004
+    }
+   }
+  },
+  "resnet_block": {
+   "group": "synthetic",
+   "levels": {
+    "O0": {
+     "blob_sha256": "909b8b4355e7f108f7f10571b8c69a1e5975d8dfcdd631b15693163af586e37c",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 11,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3595,
+     "worst_ratio_vs_reference": 0.3595
+    },
+    "O1": {
+     "blob_sha256": "909b8b4355e7f108f7f10571b8c69a1e5975d8dfcdd631b15693163af586e37c",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 11,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.3595,
+     "worst_ratio_vs_reference": 0.3595
+    },
+    "O2": {
+     "blob_sha256": "fe35acf6a11811d263ff0bcade63f05e1604483bc13a816b478a53744ae82fd0",
+     "compiler_type": "PLUGIN",
+     "guarded": true,
+     "npu_op_count": 19,
+     "passed": true,
+     "precision": "int8-mse-symmetric",
+     "worst_ratio_vs_onnxruntime": 0.1035,
+     "worst_ratio_vs_reference": 0.1035
+    }
+   }
+  },
+  "vit_tiny_patch16_224": {
+   "group": "trained",
+   "levels": {
+    "O0": {
+     "blob_sha256": "72fa428ef92c1da994933a41df2e17d32528bca0119a129ba7bea8067f66ca74",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 450,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0552,
+     "worst_ratio_vs_reference": 0.0552
+    },
+    "O1": {
+     "blob_sha256": "72fa428ef92c1da994933a41df2e17d32528bca0119a129ba7bea8067f66ca74",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 450,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0552,
+     "worst_ratio_vs_reference": 0.0552
+    },
+    "O2": {
+     "blob_sha256": "72fa428ef92c1da994933a41df2e17d32528bca0119a129ba7bea8067f66ca74",
+     "compiler_type": "PLUGIN",
+     "guarded": false,
+     "npu_op_count": 450,
+     "passed": true,
+     "precision": "fp16",
+     "worst_ratio_vs_onnxruntime": 0.0552,
+     "worst_ratio_vs_reference": 0.0552
+    }
+   }
+  }
+ },
+ "schema": "npu-levels-agreement-summary/1"
+}

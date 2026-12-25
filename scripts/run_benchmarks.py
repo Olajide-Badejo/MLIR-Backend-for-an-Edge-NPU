@@ -10,7 +10,7 @@ serially, every cell through the result schema (``npu_bench.results``).
 Nothing of v2's simulator is here; the numbers are the NPU's.
 
     python scripts/run_benchmarks.py prepare --work DIR [--members a,b]
-        [--quantize HEADLINE.json | --nncf DIR]
+        [--quantize HEADLINE.json | --nncf DIR | --level O0|O1|O2 [--without P,Q]]
     python scripts/run_benchmarks.py latency --work DIR --out DIR
         [--runs N] [--warmup N] [--warmup-ms MS] [--profile-runs N] [--cooldown-s S]
         [--session LABEL] [--order-seed N] [--members a,b]
@@ -20,10 +20,11 @@ Nothing of v2's simulator is here; the numbers are the NPU's.
     python scripts/run_benchmarks.py compile --work DIR --out DIR
         [--processes N] [--warm N] [--members a,b]
 
-The cell matrix is suite member x optimisation level (only ``-O0`` exists)
-x precision (what the member is: ``fp16``, or ``int8-qdq`` for the members
-with quantize and dequantize) x mode (``latency``, ``throughput``,
-``compile``). Cells are named ``<member>-O0-<precision>-<mode>``.
+The cell matrix is suite member x optimisation level (``O0``, ``O1``,
+``O2``, spec Section 13) x precision (what the member is: ``fp16``, or
+``int8-qdq`` for the members with quantize and dequantize; ``int8-<config>``
+for an INT8 build) x mode (``latency``, ``throughput``, ``compile``). Cells
+are named ``<member>-<level>-<precision>-<mode>``.
 
 ``prepare`` compiles every member once with npu-compile's pins (offline,
 the blob the device runs, ADR 0034), and once more with ``PERF_COUNT=YES``
@@ -37,8 +38,15 @@ headline), precision ``int8-<config>``, and refuses a member whose D-0080
 guard report (``experiments/p7/guard``) did not pass or names another blob
 (ADR 0050). ``prepare --nncf DIR`` takes ``DIR/<member>/model.xml``, an NNCF
 quantized IR, precision ``int8-nncf``, refused unless its
-``experiments/p7/nncf`` report passed for the same blob. Each variant goes
-in its own ``--work`` directory.
+``experiments/p7/nncf`` report passed for the same blob.
+``prepare --level O0|O1|O2`` builds every member at that level
+(``npu_compile.levels``), with its compiler type at every level;
+``--without`` switches -O2 pieces off for a leave one out ablation
+(``quantize``, ``mixed_precision``, ``fold_hard_sigmoid``). A quantized
+-O2 build is refused unless its guard report
+(``experiments/p8/guard/<member>-<variant>-<compiler>.json``) passed for
+the same blob (ADR 0050). Each variant goes in its own ``--work``
+directory, and every cell names its variant in ``manifest.optimization``.
 
 ``latency``: per cell, a cooldown, the machine state (CPU load, thermal),
 then one npu-run process: ``--warmup`` untimed runs and ``--runs`` back to
@@ -173,14 +181,20 @@ def compile_nncf(core: Any, source: Path, out: Path, name: str) -> dict[str, Any
     }
 
 
+P8 = REPO / "experiments" / "p8"
+
+
 def prepare(
     work: Path,
     members: list[str] | None,
     quantize: Path | None = None,
     nncf: Path | None = None,
     compiler_type: str = "PLUGIN",
+    level: str | None = None,
+    without: list[str] | None = None,
 ) -> int:
     import openvino as ov
+    from npu_compile import levels
     from npu_compile.pipeline import Quantization, compile_blob, compile_onnx
     from npu_frontend.mapping_cases import seeded_inputs
     from npu_suite import manifest as suite
@@ -202,7 +216,28 @@ def prepare(
         out = work / name
         out.mkdir(parents=True, exist_ok=True)
         ctype = compilers.get(name, compiler_type) if quantize else compiler_type
-        if nncf is not None:
+        optimization = None
+        if level is not None:
+            ctype = levels.compiler_type(name)
+            optimization = levels.optimization(name, level, without or ())
+        if optimization is not None:
+            compiled = compile_onnx(
+                member.onnx_path(suite.cache_root()),
+                out,
+                name=name,
+                mode="offline" if ctype == "PLUGIN" else "device",
+                compiler_type=ctype,
+                repeats=0,
+                optimization=optimization,
+            )
+            if optimization.quantization is not None:
+                guarded(
+                    P8
+                    / "guard"
+                    / f"{name}-{levels.variant(level or 'O2', without or ())}-{ctype}.json",
+                    compiled["blob"]["sha256"],
+                )
+        elif nncf is not None:
             compiled = compile_nncf(core, nncf / name / "model.xml", out, name)
             compiled["model"]["sha256"] = suite.sha256_file(
                 member.onnx_path(suite.cache_root())
@@ -244,18 +279,31 @@ def prepare(
             path = out / f"input_{len(inputs)}.npy"
             np.save(path, array)
             inputs[key] = {"file": path.name, "sha256": sha256_file(path)}
+        if optimization is not None:
+            precision = levels.precision(
+                name,
+                optimization,
+                (out / f"{name}.npu.mlir").read_text(encoding="utf-8"),
+            )
+        elif nncf is not None:
+            precision = "int8-nncf"
+        elif quantize:
+            precision = f"int8-{headline[name]}"
+        else:
+            precision = precision_of(out / f"{name}.npu.mlir")
         record[name] = {
             "group": member.group,
             "compiler_type": ctype,
-            "precision": (
-                "int8-nncf"
-                if nncf is not None
-                else (
-                    f"int8-{headline[name]}"
-                    if quantize
-                    else precision_of(out / f"{name}.npu.mlir")
-                )
+            "opt_level": level or "O0",
+            "optimization": (
+                None
+                if optimization is None
+                else {
+                    "variant": levels.variant(level or "O0", without or ()),
+                    **optimization.record(),
+                }
             ),
+            "precision": precision,
             "model_sha256": compiled["model"]["sha256"],
             "ir": compiled["ir"],
             "interface": compiled["interface"],
@@ -563,7 +611,13 @@ def latency_cell(
         "schema": results.SCHEMA,
         "schema_version": results.SCHEMA_VERSION,
         "kind": "latency",
-        "cell": results.cell(name, entry["group"], entry["precision"], "latency"),
+        "cell": results.cell(
+            name,
+            entry["group"],
+            entry["precision"],
+            "latency",
+            entry.get("opt_level", "O0"),
+        ),
         "content_hash": results.content_hash(),
         "manifest": results.manifest(
             npu=npu,
@@ -575,6 +629,7 @@ def latency_cell(
             run_order_position=position,
             cooldown_s=cooldown_s,
             condition=condition,
+            optimization=entry.get("optimization"),
         ),
         "metrics": metrics,
         "energy": results.energy_block(),
@@ -759,12 +814,17 @@ def throughput(args: argparse.Namespace) -> int:
                 "schema_version": results.SCHEMA_VERSION,
                 "kind": "throughput",
                 "cell": results.cell(
-                    name, entry["group"], entry["precision"], "throughput"
+                    name,
+                    entry["group"],
+                    entry["precision"],
+                    "throughput",
+                    entry.get("opt_level", "O0"),
                 ),
                 "content_hash": results.content_hash(),
                 "manifest": results.manifest(
                     npu=npu, state=state, tools={}, blob=blob_record(args.work, name, entry),
                     pins=pins_record(entry.get("compiler_type")), run_order_position=position, cooldown_s=args.cooldown_s,
+                    optimization=entry.get("optimization"),
                 ),  # fmt: skip
                 "metrics": metrics,
                 "energy": results.energy_block(),
@@ -881,12 +941,17 @@ def compile_cells(args: argparse.Namespace) -> int:
                 "schema_version": results.SCHEMA_VERSION,
                 "kind": "compile",
                 "cell": results.cell(
-                    name, entry["group"], entry["precision"], "compile"
+                    name,
+                    entry["group"],
+                    entry["precision"],
+                    "compile",
+                    entry.get("opt_level", "O0"),
                 ),
                 "content_hash": results.content_hash(),
                 "manifest": results.manifest(
                     npu=npu, state=state, tools={}, blob=blob_record(args.work, name, entry),
                     pins=pins_record(entry.get("compiler_type")), run_order_position=position,
+                    optimization=entry.get("optimization"),
                 ),  # fmt: skip
                 "metrics": metrics,
                 "energy": results.energy_block(),
@@ -933,11 +998,22 @@ def main(argv: list[str] | None = None) -> int:
     variant = p.add_mutually_exclusive_group()
     variant.add_argument("--quantize", type=Path, help="member -> INT8 config JSON")
     variant.add_argument("--nncf", type=Path, help="DIR/<member>/model.xml")
+    variant.add_argument(
+        "--level",
+        choices=("O0", "O1", "O2"),
+        help="build at this level with the member's compiler type (P8)",
+    )
+    p.add_argument(
+        "--without",
+        type=csv,
+        default=[],
+        help="-O2 pieces to switch off: quantize, mixed_precision, fold_hard_sigmoid",
+    )
     p.add_argument(
         "--compiler-type",
         choices=("PLUGIN", "DRIVER"),
         default="PLUGIN",
-        help="for every member, unless the --quantize file names one",
+        help="for every member, unless the --quantize file or the level names one",
     )
     p = sub.add_parser("latency", help="device time and host latency per member")
     common(p)
@@ -981,7 +1057,7 @@ def main(argv: list[str] | None = None) -> int:
 
     handlers = {
         "prepare": lambda a: prepare(
-            a.work, a.members, a.quantize, a.nncf, a.compiler_type
+            a.work, a.members, a.quantize, a.nncf, a.compiler_type, a.level, a.without
         ),
         "latency": latency,
         "throughput": throughput,

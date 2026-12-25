@@ -8,6 +8,7 @@
 # it from here too, so they test the code the verifiers run.
 
 add_mlir_dialect_library(MLIRNPU
+  NPUCanonicalization.cpp
   NPUDialect.cpp
   NPUOps.cpp
   NPUShapeUtils.cpp
