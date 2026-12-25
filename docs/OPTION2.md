@@ -1,0 +1,273 @@
+<!--
+SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+
+SPDX-License-Identifier: MIT
+-->
+
+# Option 2: native code generation
+
+*Diataxis type: how-to (with the N0 result as reference).*
+
+## What Option 2 is
+
+Release 3.0.0 compiles a model as far as OpenVINO IR and hands it to Intel's
+NPU compiler, which does everything below that: tiling, scheduling, DMA,
+barriers and the ELF blob the driver loads. Option 2 (spec Section 19) is
+the post-release line in which this project starts writing parts of that
+lower half itself, using Intel's compiler as the reference. Intel's
+compiler is public (`openvinotoolkit/npu_compiler`, Apache-2.0, MLIR), with
+`NPU50XX` sources and register-level dialects, so it can be built, read and
+compared against.
+
+| Phase | Delivers | Gate |
+|---|---|---|
+| N0 | Intel's compiler built from source on this laptop; the installed compiler's blob reproduced for one convolution | the self-built blob matches the installed one, or the difference is fully explained |
+| N1 | hardware notes from the Apache-2.0 sources only, for single-layer networks | reviewed against N0 blobs with `npu-objdump` |
+| N2 | a hybrid path: this project's IR lowered into Intel's dialects and finished by their backend | one suite model runs through it |
+| N3 | this project's own emitter for DMA plus one DPU convolution on one tile | output matches the reference |
+| N4 | multiple tiles, barriers, a small network | a small network runs natively |
+
+Two rules hold for every N phase: untested blobs never run unattended, and
+every phase records the device recovery steps (below).
+
+**Release line: 3.x, decided.** Option 2 releases on the 3.x line, not as
+4.0.0. This was the owner's decision at N0 (2026-12-25), because the
+backend is additive and opt-in and nothing in 3.0.0 breaks. The minor
+number is assigned when an N phase is actually released.
+
+## N0: the result
+
+**The route is viable: the self-built compiler reproduces the installed
+compiler's blob, apart from the compiler's own commit id.**
+
+- **Built:** Intel's compiler from its public sources at
+  `npu_compiler` 2504676 (the 2026.5.1 content drop), its LLVM fork at
+  980c1ca, OpenVINO 88f8c6bf7c46, with the cost model at 0b0a4098, on this
+  laptop with no system install (ADR 0063 for how each revision was
+  established). The products are `openvino_intel_npu_compiler.dll` (the
+  PLUGIN compiler, version 8.5, 524293, ProductVersion
+  `2026.5.0-1-88f8c6bf7c4-2504676f126`), its loader and VM runtime, and
+  `vpux-opt` and `vpux-translate` (`experiments/n0/build.json`).
+- **Compared:** `mb_conv_c64_h56_k3_f16` (a 3x3 convolution, 64 channels,
+  56x56, FP16), IR from npu-compile at `-O0`, compiled offline for the 5010
+  with the pinned configuration by the installed compiler and by the
+  self-built one (`experiments/n0/reproduce.json`, prediction
+  `experiments/predictions/n0-blob-reproduction.md`, committed first).
+- **Result:** both blobs are 118,913 bytes with the same 45 sections. They
+  differ in 38 bytes, all inside the section `info.compiler.hash`, which
+  holds the compiler's git commit as text: `a6ffbeaded9b...` (Intel's
+  internal commit) against `2504676f1267...` (the public commit). The two
+  40 character strings differ in 38 places; characters 38 and 40 happen to
+  match. Every other byte, including the code, the DMA and DPU task lists,
+  the weights and the metadata, is identical. The control (the installed
+  DLL loaded from the copied package, the NPU hidden) and the installed
+  package with the NPU hidden both give the installed blob byte for byte,
+  so neither the copy nor hiding the device changes anything. Both
+  compilers are deterministic over three compiles each.
+- **On the NPU:** nothing self-built ran. The brief allows a self-built
+  blob on the device only when it is byte identical to the installed
+  compiler's, and this one is not, by those 38 bytes. The self-built
+  compiler ran only with the NPU hidden from its process; the driver
+  library was never loaded there. Whether to run it, for example after
+  checking that the driver ignores `info.compiler.hash`, is for the
+  orchestrator and the owner to decide.
+- **What it does not show:** one convolution at `-O0` on the 5010. The 11
+  npu_compiler files whose code differs from Intel's (embargoed code, ADR
+  0063) did not change this blob; whether they change another model,
+  another platform or another option is not tested. The toolchain
+  differs from Intel's (MSVC 14.44 against 14.51, no OneCore toolchain)
+  and did not change this blob either.
+
+## The build recipe
+
+This is the sequence N0 ran, on Windows 11 with 16 logical processors,
+31.5 GB of RAM and a 2 GB page file, with the dead ends taken out (they
+are in `experiments/n0/build.json` and the engineering log). Nothing is
+installed system-wide and nothing needs administrator rights; everything
+lives under `C:\dev\n0`, outside the repository. Intel's sources are
+Apache-2.0 and are never copied into this repository. The build scripts
+are this project's own, in `experiments/n0/scripts/`.
+
+### Prerequisites
+
+| Tool | Version | Notes |
+|---|---|---|
+| Visual Studio 2022 Build Tools | MSVC 14.44.35207, cl 19.44.35230, Windows SDK 10.0.26100.0 | the same install as [BUILD.md](BUILD.md); Intel built with Visual Studio 18, MSVC 14.51.36231 |
+| CMake | 4.5.2 | in `C:\Program Files\CMake\bin` |
+| Ninja | 1.13.2 | on `PATH` |
+| Git | 2.56.1, with Git LFS 3.8.1 | the SHAVE kernels are LFS objects |
+| Python | 3.12.10 | a venv under `C:\dev\n0\venv` with no packages; OpenVINO's CMake wants an interpreter |
+| Disk | 44 GB | `C:\dev\n0` at the end: the build tree 29.1 GB, the sources and products 10.3 GB, Stage A's download 2.1 GB |
+
+### 1. The sources (revisions and how they were established: ADR 0063)
+
+| Repository | Commit |
+|---|---|
+| `openvinotoolkit/npu_compiler` | 2504676f126743605ce9551f23d108775e32e262 |
+| its `thirdparty/llvm-project` (`intel-staging/npu-compiler-llvm`) | 980c1ca33aad7bda278934cbb1e03268b92cf64e (the pin) |
+| its `thirdparty/elf` (`openvinotoolkit/npu_compiler_elf`) | 5f0cf383811c2481fac8799b31bbe88d83e1562d (the pin) |
+| its `thirdparty/vpucostmodel` (`intel/npu-nn-cost-model`) | 0b0a40984147c15ed85fdc19d087f64afb9b176b (not the pin, 13b2a659; the file hashes show Intel used 0b0a4098) |
+| `openvinotoolkit/openvino` | 88f8c6bf7c46bb2e3b3fc6c6c357a030a43c780c |
+
+The checkouts use CRLF line ends, as Intel's did (every file hash in ADR
+0063 matches the CRLF form). In Git Bash:
+
+```
+mkdir -p /c/dev/n0/src /c/dev/n0/logs /c/dev/n0/scripts /c/dev/n0/build
+cp experiments/n0/scripts/* /c/dev/n0/scripts/
+cd /c/dev/n0/src
+git clone --filter=blob:none --no-checkout https://github.com/openvinotoolkit/npu_compiler.git
+cd npu_compiler
+git config core.autocrlf true
+git config lfs.fetchinclude "sw_runtime_kernels/**"
+GIT_LFS_SKIP_SMUDGE=1 git checkout -q --detach 2504676f126743605ce9551f23d108775e32e262
+git lfs pull --include="sw_runtime_kernels/**"
+git submodule update --init --depth 1 thirdparty/llvm-project thirdparty/elf thirdparty/vpucostmodel thirdparty/gtest-parallel
+cd thirdparty/vpucostmodel
+git fetch --unshallow origin
+git checkout -q 0b0a40984147c15ed85fdc19d087f64afb9b176b
+cd /c/dev/n0/src
+git clone --filter=blob:none --no-checkout https://github.com/openvinotoolkit/openvino.git
+cd openvino
+git config core.autocrlf true
+git checkout -q 88f8c6bf7c46bb2e3b3fc6c6c357a030a43c780c
+git submodule update --init --recursive --depth 1 thirdparty/xbyak thirdparty/zlib/zlib \
+  thirdparty/pugixml thirdparty/gflags/gflags thirdparty/gtest/gtest thirdparty/ittapi/ittapi \
+  thirdparty/json/nlohmann_json thirdparty/flatbuffers/flatbuffers thirdparty/snappy \
+  thirdparty/level_zero/level-zero src/plugins/intel_npu/thirdparty/level-zero-ext \
+  src/plugins/intel_npu/thirdparty/yaml-cpp thirdparty/telemetry \
+  cmake/developer_package/ncc_naming_style/ncc thirdparty/protobuf/protobuf thirdparty/onnx/onnx \
+  src/bindings/python/thirdparty/pybind11 src/plugins/auto/thirdparty/ipf
+py -3.12 -m venv /c/dev/n0/venv
+```
+
+The CPU, GPU and other plugins' submodules are not needed. The logged
+steps took 1 min 44 s (npu_compiler's submodules), 2 min 28 s (OpenVINO's)
+and 40 s (the LFS objects); the two trees are 3.0 GB (npu_compiler, mostly
+the LLVM fork and the LFS kernels) and 0.9 GB (OpenVINO). OpenVINO's CMake downloads its oneTBB package (2021.13.3)
+into its own `temp` directory during the configure.
+
+### 2. Configure
+
+From a Command Prompt:
+
+```
+C:\dev\n0\scripts\configure.cmd
+```
+
+`configure.cmd` calls `env.cmd` (vcvars64, CMake and Ninja) and then
+CMake with every option written out. The ones that matter (ADR 0063):
+
+- `-DOPENVINO_EXTRA_MODULES=C:/dev/n0/src/npu_compiler` with
+  `-DBUILD_SHARED_LIBS=OFF`: npu_compiler built as an extra module of a
+  static OpenVINO, LLVM and MLIR in the same tree, as Intel's PDB records;
+- `-DBUILD_COMPILER_FOR_DRIVER=OFF`, the compiler-in-plugin build, and
+  `-DENABLE_INTEL_NPU_COMPILER=OFF`, so OpenVINO does not download Intel's
+  prebuilt compiler;
+- OpenVINO's `mt.runtime.win32.toolchain.cmake` (static CRT, `/MT`) and
+  `-DENABLE_PDB_IN_RELEASE=ON` (`/Zi`), as Intel's command lines carry;
+- `/Qspectre` in `CMAKE_C_FLAGS` and `CMAKE_CXX_FLAGS`. `ENABLE_QSPECTRE=ON`
+  alone adds nothing (D-0102);
+- `CI_BUILD_NUMBER=2026.5.0-1-88f8c6bf7c4`, which gives the version Intel's
+  build had (2026.5.0, build 1);
+- tests, samples, Python, every frontend but IR, and every plugin but the
+  NPU off.
+
+The configure takes about a minute.
+
+### 3. Build
+
+From a Command Prompt. The memory watchdog (`watchdog.ps1`) is optional
+but saves the laptop: about 21 GB of its 34.3 GB commit limit is taken by
+everything else, and the watchdog stops Ninja when committed memory comes
+within 2.5 GB of the limit, after which Ninja resumes where it stopped.
+
+```
+start /b powershell -NoProfile -ExecutionPolicy Bypass -File C:\dev\n0\scripts\watchdog.ps1
+set N0_JOBS=8
+C:\dev\n0\scripts\build-llvm.cmd
+C:\dev\n0\scripts\build-costdata.cmd
+set N0_JOBS=6
+C:\dev\n0\scripts\build-npu.cmd
+C:\dev\n0\scripts\build-npu-link.cmd
+set N0_JOBS=4
+C:\dev\n0\scripts\build-tools.cmd
+```
+
+| Step | What | Jobs | Time | Notes |
+|---|---|---|---|---|
+| `build-llvm.cmd` | the 311 LLVM and MLIR static libraries the compiler links, in six Ninja invocations | 8 | 25 min | peak committed about 27 GB |
+| `build-costdata.cmd` | the four `cost_model_data_*.cpp` units, one at a time | 1 | about 2 min | each includes a generated array of the cost models; `cost_model_data_6_1.cpp` (188 MB of generated text) took 9.2 GB in one compiler process (D-0103) |
+| `build-npu.cmd` | OpenVINO and the compiler, to the last link | 6 | about 50 min | N0 ran this in parts at 4 to 8 jobs while it found the two memory problems |
+| `build-npu-link.cmd` | the final links, with `_LINK_=/DEBUG:FASTLINK` | 1 | 20 s | the full PDB merge of the compiler DLL passed a 14.5 GB working set and was stopped; FASTLINK keeps `/OPT:REF /OPT:ICF` and the code and leaves the debug types in the objects (D-0103) |
+| `build-tools.cmd` | `vpux-opt` and `vpux-translate` | 4 | 33 s | FASTLINK too |
+
+In all, about 75 minutes of building, and two hours of wall clock with
+the dead ends. The products land in
+`C:\dev\n0\src\openvino\bin\intel64\Release`; the tools need oneTBB's
+`tbb12.dll` on `PATH` (`C:\dev\n0\src\openvino\temp\Windows_AMD64\tbb\bin`).
+`experiments/n0/build.json` (written by `scripts/n0_build_record.py`) has
+every step's times, the memory and disk figures, and the products'
+sha256.
+
+### 4. Using the self-built compiler with the installed OpenVINO
+
+The installed OpenVINO in `.venv` is never modified. Copy the installed
+`openvino` package to a directory of its own, replace only its
+`libs\openvino_intel_npu_compiler.dll` with the self-built one, and put
+that directory first on `PYTHONPATH`. The NPU plugin loads the compiler
+loader from the directory of `openvino.dll`, and the loader loads the
+compiler from its own directory, so the copy runs the self-built compiler
+under the installed plugin. `scripts/n0_reproduce.py` does this, and hides
+the NPU from the process while the self-built compiler is in use (the
+Level Zero loader's `ZE_ENABLE_ALT_DRIVERS` pointed at a driver path that
+does not exist), so a blob it writes cannot reach the driver:
+
+```
+.venv\Scripts\python scripts\n0_reproduce.py --ir-dir C:\dev\n0\work\ir ^
+  --name mb_conv_c64_h56_k3_f16 ^
+  --selfbuilt-dll C:\dev\n0\src\openvino\bin\intel64\Release\openvino_intel_npu_compiler.dll ^
+  --work-dir C:\dev\n0\work\reproduce --copies C:\dev\n0\ovcopy
+```
+
+The IR comes from npu-compile at `-O0`, offline:
+
+```
+cd python
+..\.venv\Scripts\python -m npu_compile ..\.suite-cache\onnx\microbenchmarks\mb_conv_c64_h56_k3_f16.onnx --out-dir C:\dev\n0\work\ir --mode offline --level O0
+```
+
+## Device recovery (for the owner)
+
+Agents never attempt device or driver recovery: when the NPU stops
+answering they stop, record the command, the report and the time, and
+report. Every device wait in this project has a timeout (`npu-run`'s
+`--timeout-ms` and `--setup-timeout-ms` under a process timeout,
+OpenVINO's `wait_for`), so a hang shows up as a timeout, not as a stuck
+script. What the owner can do, in this order, stopping as soon as the
+NPU answers again:
+
+1. **Stop everything that uses the NPU.** Close any Python, npu-run or
+   OpenVINO process still running (Task Manager, Details).
+2. **See whether Windows still sees the device.** Device Manager, "Neural
+   processors", "Intel(R) AI Boost". A yellow mark or "This device has
+   stopped" (code 43) means the driver gave up on it.
+3. **Check it answers.** From the repository root, with the tools built:
+   `.venv\Scripts\python scripts\npu_agreement.py --suite --members lenet --json %TEMP%\npu-check.json`
+   compiles the smallest suite member with the installed compiler and
+   runs it through npu-run and OpenVINO, every wait under a timeout
+   (exit 3 is a timeout). If it passes, the NPU is back.
+4. **Disable and re-enable the device**, with the owner's approval: in
+   Device Manager, right-click "Intel(R) AI Boost", Disable device, then
+   Enable device. This needs administrator rights, so only the owner
+   does it. Repeat step 3.
+5. **Reboot.** A restart reloads the driver and resets the NPU. Repeat
+   step 3.
+6. **If it still does not answer**, note the driver version (Device
+   Manager, Driver tab; this project was measured with 32.0.100.4841) and
+   do not reinstall or change the driver without deciding to: a different
+   driver changes the DRIVER compiler and the device timings every
+   committed measurement rests on.
+
+N0 itself ran nothing on the NPU with a self-built blob (see the result
+above), so it needed none of this.

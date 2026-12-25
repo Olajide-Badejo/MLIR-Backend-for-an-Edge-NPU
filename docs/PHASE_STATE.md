@@ -12,61 +12,54 @@ The session handoff. Updated at the end of every session, including one that
 achieved nothing, with four things: the current phase, the status of its gate,
 the open questions, and the exact next command.
 
-**Last updated:** 2026-12-25.
+**Last updated:** 2026-12-25 (N0).
 
 ## Current phase
 
-**3.0.0 released pending the tag.** P9, the release phase, is done on
-branch `phase/v3-p9-release`, cut from `main` at 827ccfd, with local
-commits only. What remains of 3.0.0 is the orchestrator's: push the
-branch, see CI green on both triggers, merge, and tag `v3.0.0`
-(`docs/RELEASE.md`, item 8).
+**N0, Option 2's first phase: done, pending the orchestrator's review.**
+Branch `phase/v3-n0-intel-compiler`, cut from v3.0.0 (7872ab1), with
+local commits only. Intel's NPU compiler is built from its public sources
+under `C:\dev\n0` (`docs/OPTION2.md` has the recipe), and its blob for
+`mb_conv_c64_h56_k3_f16` at `-O0` is the installed compiler's blob except
+for the 38 bytes of `info.compiler.hash`, the compiler's commit id
+(`experiments/n0/reproduce.json`). ADR 0063 is accepted. Nothing
+self-built ran on the NPU.
 
-P9 covers:
-- `docs/RELEASE.md`, the definition of done with its evidence, and
-  `docs/GATES.md`, every gate with its red proof;
-- the report (`report/`, ADR 0062) and the README, every number traced;
-- the docs set reviewed against P5 to P8, with `docs/ARCHITECTURE.md`
-  and an index;
-- QA from a fresh clone, which found D-0101 and two gaps in BUILD.md;
-- the regression check of the release candidate;
-- the `mb_qdq_*` members through the D-0080 guard (all four pass);
-- the correction of D-0093 and D-0099 (D-0100).
+**Release line for Option 2: 3.x, decided.** The owner's decision at N0
+(2026-12-25), because the backend is additive and opt-in and nothing in
+3.0.0 breaks. The minor number is assigned when an N phase is released;
+the CHANGELOG keeps N0 under `[Unreleased]`.
 
-**The D-0100 consequences, stated once here.** The nine configurations P7
-and P8 excluded as dropped by the compiler were excluded on a basis that
-does not hold: each pair is in its blob and was only inert on the device
-at the guard's four inputs. The gate itself never let a wrong number
-through. DRIVER stays the compiler type of `efficientnet_b0` and
-`mobilenet_v3_small` for 3.0.0, because switching would change blobs that
-were measured. Whether ADR 0052's rule would pick another headline with
-those configurations readmitted cannot be said from the committed
-selection data. No ImageNetV2 run was made for the correction. ADR 0057
-still has no mixed precision comparison of `mobilenet_v3_small`'s own
-`-O2` build.
-
-## Gate (the P9 brief)
+## Gate (the N0 brief)
 
 | Clause | Status |
 |---|---|
-| `docs/RELEASE.md`: one row per item of spec Section 21 with its evidence and a re-verify command | **Done.** Items 1 to 5 and 7 met; item 6 met for the gates, CI pending the push; item 8 is the orchestrator's. `test/Python/test_release.py` re-verifies items 1, 3 and 7. |
-| The docs set complete and current | **Done.** `docs/ARCHITECTURE.md`, `docs/README.md` (index), `docs/GATES.md`, `docs/RELEASE.md` added; BUILD, PIPELINE, MEASUREMENT, QUANTIZATION, PASSES and BREAKING_CHANGES updated; `test_release.py` checks the index lists every doc and DESIGN_DECISIONS every ADR. |
-| The report, every number a traced macro | **Done.** `report/` (ADR 0062), `report/scripts/results_to_tex.py --check` passes, `test_report_macros.py` 9 of 9; the PDF builds locally with tectonic 0.17.0. `report.yml` has not run on GitHub. |
-| The README written from results, every number traced | **Done.** `readme_measured.py --check` passes; `test_traceability.py` passes. |
-| QA from a fresh clone | **Done.** At 827ccfd with the published LLVM package: `check-npu` 129 of 129, `pytest -m "not npu"` 660 passed, 82 skipped; the quickstart on the NPU found D-0101, fixed at 4c58f06, after which `lenet` passed. The clone is deleted. |
-| Regression check of the release candidate | **Passed.** At 6ed35fc, warm, 38 of 38; two single session host latency excursions cleared by the confirming session (`experiments/p9/regression-rc/`). |
-| Every gate proven able to fail | **Done** (`docs/GATES.md`). |
-| The `mb_qdq_*` guard | **Done.** All four pass with PLUGIN on their measured blobs (`experiments/p9/mb-qdq-guard/`). |
-| The D-0093 and D-0099 correction | **Done.** D-0100, with the evidence in `experiments/p9/d0093-recheck/`. |
-| check-npu, pytest, lints, `--check` tools | **Verified locally, not on CI.** `check-npu` 129 of 129 in both builds. Full pytest with the tools, the suite cache and the NPU at bdb22e6: 792 passed, 5 skipped (the export stack, Pillow), 2 failed: the new staleness red proof on `build/`, whose generated references were stale; fixed at 9743222 (it now skips on a stale build), after which the changed files pass, 40 of 40, and the test passes in both builds after `npu-dialect-doc`. Clean: ruff, black, mypy, clang-format, reuse, the dash lint and its self test. Pass: check-reachability, dialect and OVIR coverage, `regression_baseline.py verify`, every summary `--check`, `readme_measured.py --check`, `results_to_tex.py --check`. The orchestrator's full pytest at 4f41792 gave 793 passed, 1 failed and 5 skipped: `test_regression_baseline.py::test_the_device_check_passes_and_goes_red`, with `lenet` device time medians of 40.9 and 42.0 us in its two sessions against the band [29.04, 36.74], after two clean check-npu builds and 24 minutes of device tests; the blob was unchanged (32ea2db6eebe), the test passed when run alone straight after, and lints and every `--check` tool were clean. |
+| Stage A: the revisions pinned with evidence, before any build | **Done** (67bec63). ADR 0063 and `experiments/n0/pin-evidence.json`. The exact source (npu_compiler a6ffbea) is not public; the public 2504676 is used, with the gap measured (eleven files differ in code). That judgment is the orchestrator's to review. |
+| Stage B: the compiler built | **Done** (42e28fb). `experiments/n0/build.json`: about 75 minutes of building, 44 GB of disk, committed memory up to 33.4 GB of 34.3 GB. Two upstream build defects worked around: D-0102 and D-0103. |
+| Stage C: a prediction committed before the comparison | **Done** (3dfc9eb, `experiments/predictions/n0-blob-reproduction.md`). |
+| Stage C: the blobs compared byte for byte and by section | **Done** (39ca5c5). 38 differing bytes, all in `info.compiler.hash`; the control identical. Prediction confirmed. |
+| Stage C: the self-built blob on the NPU only if byte identical | **Not run, as the rule requires.** The blob is not byte identical (the commit id), so it did not run; the self-built compiler ran with the NPU hidden from its process. |
+| Stage D: OPTION2.md, recovery steps, ADR, PHASE_STATE, CHANGELOG, logs | **Done** (728a7b0 and this commit). |
+| Viable route | **Yes**: the difference is fully explained (the brief's definition). |
+| check-npu in `build` and `build-ci` | **Passes**: 129 of 129 lit tests in each tree (`build`, then `build-ci`), at 728a7b0. |
+| `pytest -m "not npu"` | **Passes**: 779 passed, 8 skipped, 12 deselected (the `npu` tests), 23 minutes. The skips are environmental: five need the optional suite stack or ImageNetV2 (`requirements-suite.txt`), one the suite export stack, and two the dialect reference pages in `build`, which `check-npu` does not regenerate. |
+| Lints: dash lint, reuse, ruff, black, mypy, clang-format | **Clean**: dash lint (and its self test), reuse lint (2064 of 2064 files), ruff, black, mypy (140 files), clang-format 19.1.5. |
+
+**Open for the orchestrator and the owner.** Whether a self-built blob
+may ever run on the NPU, given that one can never be byte identical to an
+installed blob (it carries its compiler's commit). One route would be
+evidence that the driver ignores `info.compiler.hash`; nothing here
+decides it.
 
 ## After the release
 
 The open questions, turned into the post-release list:
 
-1. **Option 2, N0 to N4**: this project's own code generation for parts
-   of a model (spec Section 19). N0 decides whether it releases as 3.x or
-   4.0.0 (spec Section 22). N3 and N4 need the owner present.
+1. **Option 2, N1 to N4**: this project's own code generation for parts
+   of a model (spec Section 19). N0 is done (above); N1, hardware notes
+   from the Apache-2.0 sources reviewed against N0 blobs, is next.
+   Option 2 releases on the 3.x line (decided at N0). N3 and N4 need the
+   owner present.
 2. **The cost model's second round** (decided 2026-12-24): improving the
    convolution predictions needs new held out networks, since the 38 are
    used up as a fair test.
@@ -107,17 +100,19 @@ The open questions, turned into the post-release list:
 - Every INT8 build goes through `scripts/int8_guard.py` first, a QDQ
   member included (`--members mb_qdq_...`); `--stage presence` separates
   a pair inert at the guard's inputs from one that is not in the blob.
-- Next free ids: ADR 0063, defect D-0102.
+- Intel's compiler, self-built, is in `C:\dev\n0\src\openvino\bin\intel64\Release`
+  (`openvino_intel_npu_compiler.dll`, `vpux-opt.exe`, `vpux-translate.exe`);
+  `scripts/n0_reproduce.py` runs it beside the installed OpenVINO with the
+  NPU hidden.
+- Next free ids: ADR 0064, defect D-0104.
 
 ## Next command
 
-For the orchestrator, after reviewing the branch: push
-`phase/v3-p9-release`, check CI and the report workflow, merge, tag
-`v3.0.0`. Locally, inside `vcvars64.bat`, the release checks:
+For the orchestrator, after reviewing the branch: decide with the owner
+whether a self-built blob may run on the NPU (see the gate above), then
+push `phase/v3-n0-intel-compiler` and merge. Locally, the N0 checks:
 
 ```
-cmake --build C:/dev/npu-mlir/build --target check-npu
-.venv\Scripts\python -m pytest
-.venv\Scripts\python scripts\readme_measured.py --check
-.venv\Scripts\python report\scripts\results_to_tex.py --check
+.venv\Scripts\python scripts\n0_reproduce.py --ir-dir C:\dev\n0\work\ir --name mb_conv_c64_h56_k3_f16 --selfbuilt-dll C:\dev\n0\src\openvino\bin\intel64\Release\openvino_intel_npu_compiler.dll --work-dir C:\dev\n0\work\reproduce --copies C:\dev\n0\ovcopy --out %TEMP%\reproduce.json
+.venv\Scripts\python -m pytest -m "not npu"
 ```

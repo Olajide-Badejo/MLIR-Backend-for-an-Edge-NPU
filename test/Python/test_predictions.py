@@ -140,11 +140,12 @@ def test_a_git_failure_is_not_an_answer(tmp_path: Path) -> None:
 
 #: Files that are not result schema documents but carry the same
 #: `prediction_id`, `prediction_sha` and manifest `git_sha`: P7's and P8's
-#: accuracy runs and P8's CPU measurements.
+#: accuracy runs, P8's CPU measurements and N0's blob comparison.
 OTHER_MEASUREMENTS = (
     "experiments/p7/accuracy/*/*.json",
     "experiments/p8/accuracy/*/*.json",
     "experiments/p8/cpu/*.json",
+    "experiments/n0/*.json",
 )
 
 

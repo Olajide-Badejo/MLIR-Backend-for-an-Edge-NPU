@@ -4,6 +4,40 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project aims to follow
 Semantic Versioning once a release is tagged.
 
+## [Unreleased]
+
+Option 2 (spec Section 19) begins. It releases on the 3.x line, the
+owner's decision at N0 (2026-12-25): the backend is additive and opt-in,
+and nothing in 3.0.0 breaks. The minor number is assigned when an N phase
+is released.
+
+### Phase N0: Intel's NPU compiler built from source
+
+- **The sources of the installed PLUGIN compiler, pinned with evidence**
+  (ADR 0063, `scripts/n0_pin_evidence.py`, `experiments/n0/pin-evidence.json`).
+  The installed DLL is Intel's build of npu_compiler a6ffbea, an internal
+  commit; its PDB's SHA-256 file hashes match the public 2504676 in 3,314
+  of 3,350 files, its LLVM fork and OpenVINO in every file. Eleven files
+  differ in code that the public tree does not have.
+- **The compiler built on this laptop** with no system install, in about
+  75 minutes of building (`docs/OPTION2.md` has the recipe;
+  `experiments/n0/scripts/`, `scripts/n0_build_record.py`,
+  `experiments/n0/build.json`).
+- **The installed compiler's blob reproduced** for `mb_conv_c64_h56_k3_f16`
+  at `-O0`: the self-built blob differs in 38 bytes, all in
+  `info.compiler.hash`, the compiler's commit id. The prediction was
+  committed first and is confirmed (`scripts/n0_reproduce.py`,
+  `experiments/n0/reproduce.json`). The self-built compiler runs with the
+  NPU hidden from its process, and nothing self-built ran on the NPU.
+- **`docs/OPTION2.md`**: what Option 2 is, N0's result, the build recipe
+  and the device recovery steps for the owner.
+- **Upstream build defects**, worked around and not reported: D-0102
+  (OpenVINO's `ENABLE_QSPECTRE` adds nothing with MSVC) and D-0103 (the
+  cost model data units and the full PDB link need more memory than the
+  laptop has free).
+- `test_predictions.py` checks `experiments/n0/*.json` results against
+  their predictions' commits.
+
 ## [3.0.0] - 2026-12-25
 
 Release 3.0.0 rebuilds the compiler from scratch for the Intel NPU 5010 in
