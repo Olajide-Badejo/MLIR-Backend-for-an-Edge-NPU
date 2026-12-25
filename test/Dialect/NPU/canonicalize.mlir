@@ -2,8 +2,9 @@
 //
 // SPDX-License-Identifier: MIT
 
-// The folders, the only rewrites the dialect carries at P2: each is exact,
-// and anything that trades one computation for another is left to P8.
+// The folders the dialect has carried since P2: each is exact. The
+// canonicalization patterns of -O1 (ADR 0056) have their own tests under
+// test/Transforms/O1.
 
 // RUN: npu-opt %s --canonicalize --split-input-file | FileCheck %s
 

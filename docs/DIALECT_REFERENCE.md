@@ -201,7 +201,9 @@ Reachability: imported computation.
 of an NCHW input. The census finds it in one model only: v2's
 `conv_bn_relu_stack`, built by hand so that it survives. Every trained
 CNN's export folds BatchNorm into the preceding convolution, so folding
-it is not this op's concern; P8 may fold this one. The four parameters
+it is not this op's concern. Canonicalization folds it into a preceding
+convolution with constant f32 parameters and no other reader, which
+rounds the weights once in f32 (ADR 0056). The four parameters
 are rank 1, one element per channel, and `epsilon` is finite and not
 negative. The result type is the input type.
 
@@ -825,8 +827,10 @@ Reachability: imported computation.
 and the squeeze and excitation scale), `mobilenet_v3_small` (9, the
 squeeze and excitation scale, broadcast operand on the left),
 `resnet_block` (a per channel scale) and the elementwise
-microbenchmark. SiLU stays `npu.sigmoid` then `npu.mul`: fusing it is a
-P8 decision. Same rules as `npu.add`.
+microbenchmark. SiLU stays `npu.sigmoid` then `npu.mul` at every level:
+Intel's compiler fuses the pair itself (ADR 0058). Same rules as
+`npu.add`. Canonicalization removes a multiplication by a splat one
+whose other operand already has the result type (ADR 0056).
 
 Traits: `AlwaysSpeculatableImplTrait`
 
