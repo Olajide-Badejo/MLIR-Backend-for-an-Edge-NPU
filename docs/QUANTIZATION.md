@@ -28,6 +28,8 @@ The decisions behind this document are recorded in these ADRs:
 | [0053](adr/0053-fp8-on-the-npu-5010.md) | FP8 on the NPU 5010 |
 | [0054](adr/0054-int8-compiler-type.md) | Which compiler type builds the INT8 results |
 | [0055](adr/0055-int8-accuracy-audit.md) | The INT8 accuracy audit: the collapses, entropy and NNCF |
+| [0057](adr/0057-mixed-precision-by-layer-sensitivity.md) | P8: mixed precision at `-O2`, by layer sensitivity |
+| [0059](adr/0059-o2-composition.md) | P8: what `-O2` is |
 
 Every number below is quoted from `experiments/p7/summary.json`, which
 `scripts/quant_summary.py` builds from the committed result files and CI
@@ -146,6 +148,31 @@ layer. The counts are in the `Profile` column of the guard table below.
 The profile reports no precision. The indirect evidence that the DPU did
 INT8 work is that the contractions' DPU busy time falls under INT8 (the
 coverage table at the end).
+
+## Mixed precision at `-O2` (P8)
+
+P8 kept this document's P7 route as it is (`npu-compile --quantize` at
+`-O0`) and added a second one: at `-O2` the same pass, at the member's
+headline configuration, runs after the hard sigmoid fold and with a
+mixed precision policy ([PASSES.md](PASSES.md)). The policy is ADR 0057.
+A quantizer whose output SQNR alone falls below ADR 0055's culprit
+threshold is removed by keeping the contractions that read it in f16,
+within a budget that keeps `-O2` an INT8 level. A trained member keeps
+those contractions only if its guarded build with them gets more
+selection images right on the NPU than its guarded build without them.
+The rule was fixed and committed before any ImageNetV2 run of a changed
+model. `npu-quantize` takes the kept ops by name (`keep-float`) and
+refuses a name it does not quantize. The policy is
+`experiments/p8/mixed_precision/policy.json`: it keeps contractions of
+`efficientnet_b0` and `mobilenet_v3_small` in f16, and is empty for every
+other member. The `-O2` builds have their own guard reports
+(`experiments/p8/guard/`) and their ImageNetV2 results are in
+`experiments/p8/accuracy/summary.json`, shown in the README's
+optimization levels table. One limit is stated in ADR 0057: its
+acceptance for `mobilenet_v3_small` compared against P7's headline
+build, because the `-O2` build without the policy failed its guard
+(D-0099, corrected by D-0100), so no mixed precision comparison of that
+member's own `-O2` build exists.
 
 ## The D-0080 guard
 

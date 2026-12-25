@@ -60,10 +60,13 @@ recorded, never set.
 ## The cells
 
 The matrix is suite member x optimisation level x precision x mode, named
-`<member>-O0-<precision>-<mode>`:
+`<member>-<level>-<precision>-<mode>`:
 
 - **member**: the 38 of `models/suite.json`;
-- **optimisation level**: `O0`, the only one until P8;
+- **optimisation level**: `O0` for the P5 matrix and the variance study;
+  P8 measured `O1`, `O2` and the leave one out variants of `O2` under
+  `experiments/p8/latency/<session>/<variant>/`, two sessions at this
+  protocol, read by `scripts/ablation.py` (ADR 0060);
 - **precision**: what the member is: `fp16` (every float member computes in
   f16 on the NPU, ADR 0033), or `int8-qdq` for the four members with
   quantize and dequantize;

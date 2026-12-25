@@ -36,7 +36,49 @@ Native Tools Command Prompt for VS 2022", or call the environment script first:
 call "C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
 ```
 
-## 1. LLVM and MLIR 23.1.8, built once
+## 1. LLVM and MLIR 23.1.8
+
+There are two routes. The quick one is the package CI uses, published as a
+release asset (section 1a, minutes). The other builds LLVM from source
+(section 1b, hours, once); it is the one the package was made from, and
+the one that gives the MLIR Python bindings test a Python to run under.
+
+### 1a. The published package
+
+The release `toolchain-llvm-23.1.8-msvc` holds `llvm-23.1.8-msvc-x64.zip`
+(about 1 GB) and its SHA-256. In a Command Prompt, with Git's `curl` or
+the one in System32:
+
+```
+mkdir C:\dev\llvm-download
+cd C:\dev\llvm-download
+curl -sSL -O https://github.com/Olajide-Badejo/MLIR-Backend-for-an-Edge-NPU/releases/download/toolchain-llvm-23.1.8-msvc/llvm-23.1.8-msvc-x64.zip
+curl -sSL -O https://github.com/Olajide-Badejo/MLIR-Backend-for-an-Edge-NPU/releases/download/toolchain-llvm-23.1.8-msvc/llvm-23.1.8-msvc-x64.zip.sha256
+certutil -hashfile llvm-23.1.8-msvc-x64.zip SHA256
+type llvm-23.1.8-msvc-x64.zip.sha256
+```
+
+The two hashes must be the same; if they are not, delete the zip and do
+not use it. (`gh release download toolchain-llvm-23.1.8-msvc --repo
+Olajide-Badejo/MLIR-Backend-for-an-Edge-NPU --pattern
+"llvm-23.1.8-msvc-x64.zip*"` fetches the same two files.) Then extract
+it with the `tar` that ships with Windows, which reads zip files (Git
+Bash's `tar` does not):
+
+```
+mkdir C:\dev\llvm-ci
+C:\Windows\System32\tar.exe -x -f llvm-23.1.8-msvc-x64.zip -C C:\dev\llvm-ci
+```
+
+The archive has no top directory, so `C:\dev\llvm-ci\lib\cmake\mlir\
+MLIRConfig.cmake` must now exist, and `C:\dev\llvm-ci\npu-mlir-toolchain.json`
+says what was packaged. In section 3 pass
+`-DMLIR_DIR=C:/dev/llvm-ci/lib/cmake/mlir`. lit comes from the package's
+`bin\llvm-lit.py`. The package has no Python bindings for the project's
+venv, so the bindings test in `test/Bindings` reports UNSUPPORTED, which
+lit prints and does not count as a failure.
+
+### 1b. Built from source, once
 
 The pin and the reasons for it are in [ADR 0015](adr/0015-llvm-23-1-8-native-msvc.md).
 The source is a shallow clone of the upstream tag:
@@ -107,10 +149,23 @@ py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirements-lock.txt
 ```
 
-`.venv` is gitignored. `requirements-lock.txt` pins the whole closure; P0 needs
-only openvino, numpy, pytest, ruff, black, mypy and reuse.
+`.venv` is gitignored. `requirements-lock.txt` pins the whole closure of
+the build, the tests, the linters and the measurement scripts.
+
+Exporting the model suite needs PyTorch and the other export tools, which
+`requirements-suite.txt` pins (with the CPU wheel index). They go into a
+second venv, the suite venv, used only to fetch and export the suite
+(section 7) and for the scripts that read the quantization images:
+
+```
+py -3.12 -m venv C:\dev\venvs\npu-suite
+C:\dev\venvs\npu-suite\Scripts\python -m pip install -r requirements-suite.txt
+```
 
 ## 3. Configure, build and test the project
+
+With the source build of section 1b (with the package of section 1a,
+`-DMLIR_DIR=C:/dev/llvm-ci/lib/cmake/mlir` instead):
 
 ```
 cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release ^
@@ -134,8 +189,8 @@ cmake --build build --target check-npu
   the `npu-objdump` tests on the committed blob in `test/ObjDump`, the
   MLIR Python bindings test in `test/Bindings`, and, through the nested suite
   in `test/Unit`, every GoogleTest binary under `build/unittests`. lit comes
-  from the LLVM build tree (`build/bin/llvm-lit.py`) and FileCheck from its
-  `bin` directory.
+  from the LLVM build tree (`build/bin/llvm-lit.py`, or the package's
+  `bin\llvm-lit.py`) and FileCheck from its `bin` directory.
 - On Windows lit runs RUN lines with its internal shell, since there is no
   bash. Pipes, redirections, `not` and `env` work; shell builtins do not.
 - Configure stops if the LLVM was built with the Python bindings and they
@@ -233,11 +288,25 @@ cd ..
 .venv\Scripts\python scripts\npu_agreement.py
 ```
 
-The second line compiles offline and on the device and says whether the
-blobs are byte identical. The last runs P4 part A's members on the NPU and
-writes `experiments/p4/part-a.json`; it needs the NPU and the fetched
-suite (`lenet` and `conv_bn_relu_stack` are exported with the suite venv,
-`python -I scripts/fetch_suite.py --group synthetic`).
+Both need the fetched suite: first, with the suite venv of section 2,
+
+```
+C:\dev\venvs\npu-suite\Scripts\python -I scripts\fetch_suite.py --group synthetic
+```
+
+which exports the synthetic members into `.suite-cache` (gitignored; set
+`NPU_SUITE_CACHE` to put it elsewhere) and checks each against the hash
+`models/suite.json` pins. `--only lenet` exports one member; with no
+option it exports all 38, which downloads the trained members' weights.
+
+The npu-compile line compiles offline and on the device and says whether
+the blobs are byte identical. The last runs P4 part A's members on the
+NPU and writes `experiments/p4/part-a.json`. One member on its own, with
+the result written where you name it:
+
+```
+.venv\Scripts\python scripts\npu_agreement.py --suite --members lenet --json out\lenet.json --work out\agree
+```
 
 Part B's runs, each on the NPU, each writing under `experiments/p4`:
 

@@ -4837,6 +4837,9 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
   comparator's check, and none of their accuracy or latency is reported.
   The check's bypassed reference had its own defect, D-0096, which did
   not change any verdict.
+- **Reported:** 2026-12-25, upstream as openvinotoolkit/openvino issue
+  #41576 (https://github.com/openvinotoolkit/openvino/issues/41576). The
+  status above is otherwise unchanged: open, upstream.
 
 ### D-0090 calibration refused a tensor that is 0 on every image
 
@@ -5202,8 +5205,8 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
   `python/out/agree`, and the script then read the manifest from
   `out/agree` beside the root. Every committed run used an absolute or
   temporary work directory, so no result was affected.
-- **Resolved:** 2026-12-25. `npu_compile()` resolves both paths before it
-  starts npu-compile. `test/Python/test_npu_agreement_paths.py` fails
+- **Resolved:** 2026-12-25, 4c58f06. `npu_compile()` resolves both paths
+  before it starts npu-compile. `test/Python/test_npu_agreement_paths.py` fails
   before the change and passes after it. No compiler code changed, so the
   levels check and the guard were not rerun (the brief's rule for a QA
   defect).
