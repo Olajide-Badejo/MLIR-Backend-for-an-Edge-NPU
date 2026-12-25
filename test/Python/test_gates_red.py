@@ -7,7 +7,8 @@ item 6; `docs/GATES.md`).
 Each test feeds a gate an input it must refuse and requires the refusal:
 
 * the linters CI runs (reuse, ruff, black, mypy, clang-format), each on a
-  small file with exactly one fault, with the project's own configuration;
+  small file with exactly one fault, with the project's own configuration,
+  and pytest itself, on a failing test and on a run that collects none;
 * every summary `--check` tool, and the README check, each against its
   committed file with one character changed: the tool passes on the
   committed file and fails on the changed one, so a `--check` that compared
@@ -119,6 +120,28 @@ def test_clang_format_goes_red_on_unformatted_cpp(tmp_path: Path) -> None:
     bad = tmp_path / "bad.cpp"
     bad.write_text("int   f( int x ){return x;}\n", encoding="utf-8")
     assert _run([*command, "bad.cpp"], tmp_path).returncode != 0
+
+
+def test_pytest_goes_red_on_a_failing_test_and_on_none_collected(
+    tmp_path: Path,
+) -> None:
+    """The pytest steps of CI, with the project's configuration: one failing
+    test is exit 1, and a run that collects nothing is exit 5, never 0."""
+    project = _project(tmp_path)
+    tests = project / "test" / "Python"
+    tests.mkdir(parents=True)
+    (tests / "test_one.py").write_text(
+        "def test_passes() -> None:\n    assert True\n", encoding="utf-8"
+    )
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider"]
+    assert _run(command, project).returncode == 0
+    (tests / "test_two.py").write_text(
+        "def test_fails() -> None:\n    assert False\n", encoding="utf-8"
+    )
+    assert _run(command, project).returncode == 1
+    (tests / "test_one.py").unlink()
+    (tests / "test_two.py").unlink()
+    assert _run(command, project).returncode == 5
 
 
 # =============================================================================

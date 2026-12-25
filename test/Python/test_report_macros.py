@@ -114,6 +114,22 @@ def test_the_generated_files_are_current() -> None:
     assert tex.main(["--check"]) == 0
 
 
+def test_the_check_goes_red_on_a_stale_generated_file(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """report.yml's `--check` step: one generated file that is not what the
+    results give fails it."""
+    target = (tex.OUT / "macros.tex").resolve()
+    original = Path.read_text
+
+    def read_text(self: Path, *args: Any, **kwargs: Any) -> str:
+        text = original(self, *args, **kwargs)
+        return text + "%\n" if self.resolve() == target else text
+
+    monkeypatch.setattr(Path, "read_text", read_text)
+    assert tex.main(["--check"]) == 1
+
+
 def test_every_macro_traces_to_a_committed_result() -> None:
     assert macro_problems(tex.MACROS) == []
     for source in {m.source for m in tex.MACROS}:
