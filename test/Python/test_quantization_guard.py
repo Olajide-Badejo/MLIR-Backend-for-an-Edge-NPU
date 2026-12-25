@@ -306,16 +306,30 @@ def test_the_differential_passes_quantizers_whose_removal_shows() -> None:
     refs = [rng.normal(size=50) for _ in range(3)]
     device = [r * 0.95 + rng.normal(scale=0.05, size=50) for r in refs]
     result = guard.differential_check(["a", "b", "c"], refs, device)
-    assert result["passed"] and result["dropped"] == []
+    assert result["passed"] and result["device_inert"] == []
     assert 0.8 < result["min_ratio"] <= result["max_ratio"] < 1.1
 
 
-def test_the_differential_names_a_dropped_quantizer() -> None:
+def test_the_differential_names_a_quantizer_inert_on_the_device() -> None:
     rng = np.random.default_rng(5)
     refs = [rng.normal(size=50) for _ in range(3)]
     device = [refs[0], np.zeros(50), refs[2]]  # b's removal changes nothing
     result = guard.differential_check(["a", "b", "c"], refs, device)
-    assert not result["passed"] and result["dropped"] == ["b"]
+    assert not result["passed"] and result["device_inert"] == ["b"]
+    # D-0100: the verdict says what the check shows, not "dropped".
+    verdicts = [r["verdict"] for r in result["rows"]]
+    assert verdicts == [
+        guard.VERDICT_APPLIED,
+        guard.VERDICT_DEVICE_INERT,
+        guard.VERDICT_APPLIED,
+    ]
+    assert "dropped" not in result
+
+
+def test_device_inert_reads_reports_from_before_d0100() -> None:
+    assert guard.device_inert({"dropped": ["x"]}) == ["x"]
+    assert guard.device_inert({"device_inert": ["y"]}) == ["y"]
+    assert guard.device_inert({}) == []
 
 
 def test_the_differential_reports_the_direction_without_gating_on_it() -> None:
@@ -326,7 +340,7 @@ def test_the_differential_reports_the_direction_without_gating_on_it() -> None:
     result = guard.differential_check(["a"], [ref], [rng.normal(size=500)])
     assert result["passed"] and abs(result["rows"][0]["cos"]) < 0.2
     half = guard.differential_check(["a"], [ref], [0.4 * ref])
-    assert not half["passed"] and half["dropped"] == ["a"]
+    assert not half["passed"] and half["device_inert"] == ["a"]
 
 
 def test_an_inert_quantizer_is_listed_not_failed() -> None:
@@ -345,6 +359,36 @@ def test_the_planted_check_is_red_only_on_a_dropped_quantizer() -> None:
     ref = rng.normal(size=30)
     assert guard.planted_check(ref, np.zeros(30))["failed_as_required"]
     assert not guard.planted_check(ref, ref)["failed_as_required"]
+
+
+def test_the_presence_check_sees_a_pair_that_shows_on_one_input() -> None:
+    # D-0100: the pair's effect is sparse; it shows on one input of many.
+    rng = np.random.default_rng(9)
+    base = [rng.normal(size=10) for _ in range(6)]
+    without = [b.copy() for b in base]
+    without[4][3] += 2.0**-10
+    result = guard.presence_check([str(k) for k in range(6)], base, without)
+    assert result["differ_on"] == 1 and result["verdict"] == guard.VERDICT_IN_BLOB
+
+
+def test_the_presence_check_goes_red_on_two_equal_blobs() -> None:
+    # The red proof: a pair absent from the blob gives equal outputs.
+    rng = np.random.default_rng(10)
+    base = [rng.normal(size=10) for _ in range(6)]
+    result = guard.presence_check(
+        [str(k) for k in range(6)], base, [b.copy() for b in base]
+    )
+    assert result["differ_on"] == 0
+    assert result["verdict"] == guard.VERDICT_NOT_DISTINGUISHED
+
+
+def test_the_presence_inputs_are_the_gains_then_the_noise() -> None:
+    regular = [[np.ones((1, 3), np.float32)], [np.full((1, 3), 2.0, np.float32)]]
+    labels, inputs = guard.presence_inputs(regular)
+    assert len(inputs) == 2 * len(guard.PRESENCE_GAINS) + guard.PRESENCE_NOISE_SEEDS
+    assert labels[0] == "input 0 times 0.25" and labels[-1] == "noise seed 7"
+    np.testing.assert_array_equal(inputs[1][0], np.full((1, 3), 0.5, np.float32))
+    assert all(x[0].dtype == np.float32 for x in inputs)
 
 
 MODULE = """module {
@@ -371,6 +415,27 @@ def test_remove_pair_rewires_the_uses_to_the_quantize_input() -> None:
         guard.remove_pair(MODULE, "other/dequantize")
     with pytest.raises(guard.GuardError, match="not a dequantize"):
         guard.remove_pair(MODULE, "input0/quantize")
+
+
+#: A pair as a QDQ ONNX model imports it (the mb_qdq members): the two
+#: nodes' own names, no `/quantize` and `/dequantize` suffix.
+IMPORTED_MODULE = MODULE.replace('"input0/quantize"', '"quantize_x"').replace(
+    '"input0/dequantize"', '"dequantize_x"'
+)
+
+
+def test_remove_pair_finds_an_imported_pair_from_its_dequantize() -> None:
+    text = guard.remove_pair(IMPORTED_MODULE, "dequantize_x")
+    assert "npu.quantize" not in text and "npu.dequantize" not in text
+    assert "%2 = npu.relu %arg0 " in text
+    with pytest.raises(guard.GuardError, match="no location"):
+        guard.remove_pair(IMPORTED_MODULE, "dequantize_y")
+    with pytest.raises(guard.GuardError, match="not a dequantize"):
+        guard.remove_pair(IMPORTED_MODULE, "quantize_x")
+    # The pass's naming takes the existing path, unchanged.
+    existing = guard.remove_pair(MODULE, "input0/dequantize")
+    renamed = existing.replace('"input0/quantize"', '"quantize_x"')
+    assert renamed.replace('"input0/dequantize"', '"dequantize_x"') == text
 
 
 def test_plant_adds_a_pair_on_the_result() -> None:

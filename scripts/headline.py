@@ -6,9 +6,14 @@
     python scripts/headline.py [--check]
 
 **The compiler type** of a member's INT8 results (ADR 0054): PLUGIN, as
-for FP16, unless PLUGIN dropped a quantizer of the member in some
-configuration (the guard's differential names it), and then DRIVER, the
-other compiler type, for all eight configurations of that member.
+for FP16, unless the guard's differential found a quantizer of the member
+inert on the device at the guard's inputs in some PLUGIN configuration,
+and then DRIVER, the other compiler type, for all eight configurations of
+that member. P7 wrote that condition as "PLUGIN dropped a quantizer", and
+`RULE` keeps P7's words because `headline.json` records them; D-0100
+showed those quantizers are in their blobs, so the reason the rule gives
+for DRIVER does not hold, and DRIVER stays for 3.0.0 because the measured
+blobs are DRIVER blobs (ADR 0054).
 
 Only a configuration whose D-0080 guard report passed with that compiler
 type can be the headline. Among those:
@@ -42,6 +47,7 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(REPO / "python")]
 
 from npu_quant import accuracy, methods  # noqa: E402
+from npu_quant.guard import device_inert  # noqa: E402
 
 P7 = REPO / "experiments" / "p7"
 TRAINED = ("resnet18", "mobilenet_v2", "mobilenet_v3_small", "efficientnet_b0")
@@ -54,6 +60,8 @@ SYNTHETIC = (
     "conv_bn_relu_stack",
     "dilated_stack",
 )
+# P7's wording, recorded in headline.json; "dropped" is read as "inert on
+# the device at the guard's inputs" since D-0100 (module docstring).
 RULE = (
     "compiler type: PLUGIN unless PLUGIN dropped a quantizer of the member in "
     "some configuration, then DRIVER; eligible: the guard report of that "
@@ -70,7 +78,7 @@ def load(path: Path) -> Any:
 def compiler_type(member: str) -> str:
     for config in methods.CONFIGS:
         report = load(P7 / "guard" / f"{member}-{config}-PLUGIN.json")
-        if report is not None and report["differential"]["dropped"]:
+        if report is not None and device_inert(report["differential"]):
             return "DRIVER"
     return "PLUGIN"
 
