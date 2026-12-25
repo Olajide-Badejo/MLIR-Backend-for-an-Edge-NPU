@@ -138,12 +138,24 @@ def test_a_git_failure_is_not_an_answer(tmp_path: Path) -> None:
         predictions.commit_exists("HEAD", root=tmp_path)
 
 
+#: Files that are not result schema documents but carry the same
+#: `prediction_id`, `prediction_sha` and manifest `git_sha`: P7's and P8's
+#: accuracy runs and P8's CPU measurements.
+OTHER_MEASUREMENTS = (
+    "experiments/p7/accuracy/*/*.json",
+    "experiments/p8/accuracy/*/*.json",
+    "experiments/p8/cpu/*.json",
+)
+
+
 def test_every_accuracy_result_naming_a_prediction_was_measured_after_it() -> None:
-    """P7's accuracy files are not result schema documents; they carry the
-    same `prediction_id`, `prediction_sha` and manifest `git_sha`."""
-    for path in sorted((REPO / "experiments" / "p7" / "accuracy").glob("*/*.json")):
-        if path.name == "summary.json":
-            continue
+    paths = sorted(
+        path
+        for pattern in OTHER_MEASUREMENTS
+        for path in REPO.glob(pattern)
+        if path.name != "summary.json"
+    )
+    for path in paths:
         document = json.loads(path.read_text(encoding="utf-8"))
         if document.get("prediction_id") is None:
             continue
