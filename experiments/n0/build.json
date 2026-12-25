@@ -1,0 +1,342 @@
+{
+  "schema": "n0-build/1",
+  "manifest": {
+    "git_sha": "1c99ff1e282a5f54ea375a1438b78cd394d21e64",
+    "timestamp_utc": "2026-12-25T13:00:22+00:00",
+    "os": "Windows-11-10.0.26300-SP0",
+    "logical_processors": 16,
+    "root": "C:\\dev\\n0"
+  },
+  "sources": {
+    "npu_compiler": {
+      "repository": "https://github.com/openvinotoolkit/npu_compiler",
+      "commit": "2504676f126743605ce9551f23d108775e32e262",
+      "core_autocrlf": "true",
+      "submodules_checked_out": {
+        "thirdparty/elf": "5f0cf383811c2481fac8799b31bbe88d83e1562d",
+        "thirdparty/gtest-parallel": "f4d65b555894b301699c7c3c52906f72ea052e83",
+        "thirdparty/llvm-project": "980c1ca33aad7bda278934cbb1e03268b92cf64e",
+        "thirdparty/vpucostmodel": "0b0a40984147c15ed85fdc19d087f64afb9b176b"
+      },
+      "lfs_fetchinclude": "sw_runtime_kernels/**",
+      "submodule_pins": {
+        "thirdparty/elf": "5f0cf383811c2481fac8799b31bbe88d83e1562d",
+        "thirdparty/gtest-parallel": "f4d65b555894b301699c7c3c52906f72ea052e83",
+        "thirdparty/llvm-project": "980c1ca33aad7bda278934cbb1e03268b92cf64e",
+        "thirdparty/vpucostmodel": "13b2a659a49522738c2b5ca7ab77abe485f73b16"
+      }
+    },
+    "openvino": {
+      "repository": "https://github.com/openvinotoolkit/openvino",
+      "commit": "88f8c6bf7c46bb2e3b3fc6c6c357a030a43c780c",
+      "core_autocrlf": "true",
+      "submodules_checked_out": {
+        "cmake/developer_package/ncc_naming_style/ncc": "63e59ed312ba7a946779596e86124c1633f67607",
+        "src/bindings/python/thirdparty/pybind11": "45fab4087eaaff234227a10cf7845e8b07f28a98",
+        "src/plugins/auto/thirdparty/ipf": "3eaebe1f2512bd273c7a9153ff6b71c70f2ee705",
+        "src/plugins/intel_npu/thirdparty/level-zero-ext": "b11dc98b48f9f0dbb8c3b44f73b42f295a32097f",
+        "src/plugins/intel_npu/thirdparty/yaml-cpp": "da82fd982c260e7f335ce5acbceff24b270544d1",
+        "thirdparty/flatbuffers/flatbuffers": "595bf0007ab1929570c7671f091313c8fc20644e",
+        "thirdparty/gflags/gflags": "8f30ebfb2b206a8bd3a97ffe3b59009a952343e6",
+        "thirdparty/gtest/gtest": "03e2ed1291b40062be24df240f597d995aaaa962",
+        "thirdparty/ittapi/ittapi": "ca45fef1a12cef3316e6ff362a4d36571270e392",
+        "thirdparty/json/nlohmann_json": "9cca280a4d0ccf0c08f47a99aa71d1b0e52f8d03",
+        "thirdparty/level_zero/level-zero": "46cf801dfa103b20a225bba76601a838e8b5ad40",
+        "thirdparty/onnx/onnx": "2bb50465112feca9003e1ed654d77f01ff1415ca",
+        "thirdparty/protobuf/protobuf": "d6511091a0cab1ad13f676a02676ad2a0e5eb9ae",
+        "thirdparty/pugixml": "ee86beb30e4973f5feffe3ce63bfa4fbadf72f38",
+        "thirdparty/snappy": "2c94e11145f0b7b184b831577c93e5a41c4c0346",
+        "thirdparty/telemetry": "8abddc3dbc8beb04a39b5ea40cbba5020317102f",
+        "thirdparty/xbyak": "431abd865e70a46d56f5aa0e1f87572decb60169",
+        "thirdparty/zlib/zlib": "51b7f2abdade71cd9bb0e7a373ef2610ec6f9daf"
+      }
+    }
+  },
+  "toolchain": {
+    "cl": "19.44.35230",
+    "cmake": "4.5.2",
+    "ninja": "1.13.2",
+    "windows_sdk": "10.0.26100.0",
+    "openvino_version": "2026.5.0 (Build 1)",
+    "tbb": "2021.13.3",
+    "msvc_toolset": "14.44.35207 (Visual Studio 2022 Build Tools)"
+  },
+  "configure": {
+    "environment": {
+      "CI_BUILD_NUMBER": "2026.5.0-1-88f8c6bf7c4"
+    },
+    "arguments": [
+      "-G",
+      "Ninja",
+      "-S",
+      "C:/dev/n0/src/openvino",
+      "-B",
+      "C:/dev/n0/build/cip",
+      "-DCMAKE_BUILD_TYPE=Release",
+      "-DCMAKE_TOOLCHAIN_FILE=C:/dev/n0/src/openvino/cmake/toolchains/mt.runtime.win32.toolchain.cmake",
+      "-DBUILD_SHARED_LIBS=OFF",
+      "-DOPENVINO_EXTRA_MODULES=C:/dev/n0/src/npu_compiler",
+      "-DENABLE_PDB_IN_RELEASE=ON",
+      "-DENABLE_QSPECTRE=ON",
+      "-DCMAKE_C_FLAGS=\"/MT /DWIN32 /D_WINDOWS /Qspectre\"",
+      "-DCMAKE_CXX_FLAGS=\"/MT /DWIN32 /D_WINDOWS /EHsc /Qspectre\"",
+      "-DENABLE_LTO=OFF",
+      "-DENABLE_FASTER_BUILD=OFF",
+      "-DENABLE_CPPLINT=OFF",
+      "-DENABLE_CLANG_FORMAT=OFF",
+      "-DENABLE_NCC_STYLE=OFF",
+      "-DENABLE_TESTS=OFF",
+      "-DENABLE_FUNCTIONAL_TESTS=OFF",
+      "-DENABLE_SAMPLES=OFF",
+      "-DENABLE_JS=OFF",
+      "-DENABLE_PYTHON=OFF",
+      "-DENABLE_PYTHON_PACKAGING=OFF",
+      "-DENABLE_WHEEL=OFF",
+      "-DENABLE_OV_ONNX_FRONTEND=OFF",
+      "-DENABLE_OV_PYTORCH_FRONTEND=OFF",
+      "-DENABLE_OV_PADDLE_FRONTEND=OFF",
+      "-DENABLE_OV_TF_FRONTEND=OFF",
+      "-DENABLE_OV_TF_LITE_FRONTEND=OFF",
+      "-DENABLE_OV_JAX_FRONTEND=OFF",
+      "-DENABLE_OV_IR_FRONTEND=ON",
+      "-DTHREADING=TBB",
+      "-DENABLE_TBBBIND_2_5=OFF",
+      "-DENABLE_SYSTEM_TBB=OFF",
+      "-DENABLE_TBB_RELEASE_ONLY=OFF",
+      "-DENABLE_HETERO=OFF",
+      "-DENABLE_MULTI=OFF",
+      "-DENABLE_AUTO=OFF",
+      "-DENABLE_AUTO_BATCH=OFF",
+      "-DENABLE_TEMPLATE=OFF",
+      "-DENABLE_PROXY=OFF",
+      "-DENABLE_INTEL_CPU=OFF",
+      "-DENABLE_INTEL_GPU=OFF",
+      "-DENABLE_INTEL_NPU=ON",
+      "-DENABLE_INTEL_NPU_COMPILER=OFF",
+      "-DENABLE_NPU_PLUGIN_ENGINE=ON",
+      "-DENABLE_INTEL_NPU_INTERNAL=OFF",
+      "-DENABLE_INTEL_NPU_PROTOPIPE=OFF",
+      "-DBUILD_COMPILER_FOR_DRIVER=OFF",
+      "-DENABLE_PRIVATE_TESTS=OFF",
+      "-DENABLE_NPU_LSP_SERVER=OFF",
+      "-DPython3_EXECUTABLE=C:/dev/n0/venv/Scripts/python.exe",
+      "-DPython_EXECUTABLE=C:/dev/n0/venv/Scripts/python.exe"
+    ],
+    "targets_built": [
+      "openvino_intel_npu_compiler",
+      "openvino_intel_npu_compiler_loader",
+      "openvino_intel_npu_vm_runtime",
+      "vpux-opt",
+      "vpux-translate"
+    ]
+  },
+  "steps": [
+    {
+      "step": "configure",
+      "start_utc": "2026-12-25T11:24:29+00:00",
+      "end_utc": "2026-12-25T11:25:05+00:00",
+      "seconds": 36,
+      "jobs": null,
+      "exit": null,
+      "ninja_edges_run": 0
+    },
+    {
+      "step": "llvm_mlir_libraries_run_1_stopped_to_add_qspectre",
+      "start_utc": "2026-12-25T11:02:30+00:00",
+      "end_utc": "2026-12-25T11:23:25+00:00",
+      "seconds": 1255,
+      "jobs": 8,
+      "exit": 3,
+      "ninja_edges_run": 3861
+    },
+    {
+      "step": "llvm_mlir_libraries",
+      "start_utc": "2026-12-25T11:25:15+00:00",
+      "end_utc": "2026-12-25T11:50:17+00:00",
+      "seconds": 1502,
+      "jobs": 8,
+      "exit": 0,
+      "ninja_edges_run": 4141
+    },
+    {
+      "step": "compiler_part_1_stopped_to_raise_jobs",
+      "start_utc": "2026-12-25T11:52:27+00:00",
+      "end_utc": "2026-12-25T12:07:43+00:00",
+      "seconds": 916,
+      "jobs": 4,
+      "exit": 4,
+      "ninja_edges_run": 2012
+    },
+    {
+      "step": "compiler_part_2_stopped_by_the_commit_watchdog",
+      "start_utc": "2026-12-25T12:08:01+00:00",
+      "end_utc": "2026-12-25T12:35:56+00:00",
+      "seconds": 1675,
+      "jobs": 8,
+      "exit": 4,
+      "ninja_edges_run": 1880
+    },
+    {
+      "step": "compiler_part_3_stopped_by_the_commit_watchdog",
+      "start_utc": "2026-12-25T12:39:01+00:00",
+      "end_utc": "2026-12-25T12:39:13+00:00",
+      "seconds": 12,
+      "jobs": 6,
+      "exit": 4,
+      "ninja_edges_run": 13
+    },
+    {
+      "step": "compiler_part_4_stopped_by_the_commit_watchdog",
+      "start_utc": "2026-12-25T12:39:40+00:00",
+      "end_utc": "2026-12-25T12:39:51+00:00",
+      "seconds": 11,
+      "jobs": 4,
+      "exit": 4,
+      "ninja_edges_run": 8
+    },
+    {
+      "step": "compiler_part_5_stopped_by_the_commit_watchdog",
+      "start_utc": "2026-12-25T12:41:53+00:00",
+      "end_utc": "2026-12-25T12:42:04+00:00",
+      "seconds": 11,
+      "jobs": 3,
+      "exit": 4,
+      "ninja_edges_run": 6
+    },
+    {
+      "step": "compiler_part_6_one_job_to_find_the_heavy_unit",
+      "start_utc": "2026-12-25T12:43:13+00:00",
+      "end_utc": "2026-12-25T12:45:01+00:00",
+      "seconds": 108,
+      "jobs": 1,
+      "exit": 4,
+      "ninja_edges_run": 18
+    },
+    {
+      "step": "compiler_cost_model_data_one_at_a_time",
+      "start_utc": "2026-12-25T12:45:15+00:00",
+      "end_utc": "2026-12-25T12:45:29+00:00",
+      "seconds": 14,
+      "jobs": 1,
+      "exit": 0,
+      "ninja_edges_run": 5
+    },
+    {
+      "step": "compiler_part_7_stopped_by_the_commit_watchdog_in_the_final_link",
+      "start_utc": "2026-12-25T12:47:33+00:00",
+      "end_utc": "2026-12-25T12:51:31+00:00",
+      "seconds": 238,
+      "jobs": 6,
+      "exit": 4,
+      "ninja_edges_run": 534
+    },
+    {
+      "step": "compiler_final_link_with_debug_fastlink",
+      "start_utc": "2026-12-25T12:54:24+00:00",
+      "end_utc": "2026-12-25T12:54:44+00:00",
+      "seconds": 20,
+      "jobs": 1,
+      "exit": 0,
+      "ninja_edges_run": 3
+    },
+    {
+      "step": "tools_with_debug_fastlink",
+      "start_utc": "2026-12-25T12:56:56+00:00",
+      "end_utc": "2026-12-25T12:57:29+00:00",
+      "seconds": 33,
+      "jobs": 4,
+      "exit": 0,
+      "ninja_edges_run": 6
+    }
+  ],
+  "memory": {
+    "samples": 339,
+    "interval_s": 20,
+    "first_utc": "2026-12-25T11:02:30+00:00",
+    "last_utc": "2026-12-25T12:58:55+00:00",
+    "commit_limit_mb": 34260.0,
+    "peak_committed_mb": 29788.0,
+    "committed_before_build_mb": 21850.0,
+    "min_available_mb": 2377.0,
+    "peak_cl_processes": 8.0,
+    "peak_cl_working_set_sum_mb": 6877.0,
+    "peak_cl_working_set_one_mb": 6049.0,
+    "peak_link_working_set_mb": 14500.0,
+    "peak_build_dir_gb_sampled": 28.5
+  },
+  "commit_watchdog": {
+    "interval_s": 5,
+    "stop_margin_mb": 2500,
+    "peak_committed_mb": 33412,
+    "peak_at_utc": "2026-12-25T12:35:56+00:00",
+    "commit_limit_mb": 34260,
+    "stops": [
+      "2026-12-25T12:35:56 committed 33412 of 34260 MB: stopped ninja 9120",
+      "2026-12-25T12:39:13 committed 32000 of 34260 MB: stopped ninja 37008",
+      "2026-12-25T12:39:51 committed 32177 of 34260 MB: stopped ninja 17824",
+      "2026-12-25T12:42:04 committed 32752 of 34260 MB: stopped ninja 12888",
+      "2026-12-25T12:51:31 committed 32803 of 34260 MB: stopped ninja 12616"
+    ]
+  },
+  "disk_gb": {
+    "build": 29.09,
+    "sources": 10.33,
+    "downloads": 2.11
+  },
+  "products": {
+    "openvino_intel_npu_compiler.dll": {
+      "sha256": "ec86586dc64e91d96aecef06daa13e91b76e18d101c98c316f2a6052f906c1ea",
+      "bytes": 108761600,
+      "version_info": {
+        "ProductVersion": "2026.5.0-1-88f8c6bf7c4-2504676f126",
+        "FileVersion": "2026.5.0.1",
+        "CompanyName": "Intel Corporation",
+        "FileDescription": "OpenVINO NPU Compiler"
+      },
+      "compiler_hash": "2504676f126743605ce9551f23d108775e32e262",
+      "pdb_bytes": 1311649792
+    },
+    "openvino_intel_npu_compiler_loader.dll": {
+      "sha256": "d3c2c3fccf4afe14ef091b25f94bc25f69a7c3a66c11690a4ba296984fd83e14",
+      "bytes": 530432,
+      "version_info": {
+        "ProductVersion": "2026.5.0-1-88f8c6bf7c4-2504676f126",
+        "FileVersion": "2026.5.0.1",
+        "CompanyName": "Intel Corporation",
+        "FileDescription": "OpenVINO NPU Compiler"
+      },
+      "pdb_bytes": 14274560
+    },
+    "openvino_intel_npu_vm_runtime.dll": {
+      "sha256": "6bfcfe4c4024825ac91be3c45f068d29c0c8d4210f19ffa602c4f8c9db6f886b",
+      "bytes": 555008,
+      "version_info": {
+        "ProductVersion": "2026.5.0-1-88f8c6bf7c4-2504676f126",
+        "FileVersion": "2026.5.0.1",
+        "CompanyName": "Intel Corporation",
+        "FileDescription": "OpenVINO NPU Compiler"
+      },
+      "pdb_bytes": 38236160
+    },
+    "vpux-opt.exe": {
+      "sha256": "32068e3b5dc51856f966f3a13483648a7556a68bdb21f0338c23918cc5092509",
+      "bytes": 103463424,
+      "version_info": {},
+      "pdb_bytes": 1310691328
+    },
+    "vpux-translate.exe": {
+      "sha256": "c20558bf7887ca398f7d93f8dc33a8d0ed4151b60b2f2d4c1f725a4a4c486865",
+      "bytes": 104353280,
+      "version_info": {},
+      "pdb_bytes": 1441443840
+    }
+  },
+  "notes": [
+    "ENABLE_QSPECTRE=ON adds nothing (its CMake condition compares with the variable MSVC, which is 1), so /Qspectre is in CMAKE_C_FLAGS and CMAKE_CXX_FLAGS; the first LLVM run lacked it and was redone.",
+    "The four cost_model_data_*.cpp units embed the cost models as data; cost_model_data_6_1.cpp alone committed 9.2 GB, so they were built one at a time.",
+    "A watchdog stopped Ninja whenever committed memory came within 2,500 MB of the commit limit (34,260 MB with a 2 GB page file; about 21 GB is committed by the rest of the laptop).",
+    "The final links ran with the environment variable _LINK_=/DEBUG:FASTLINK: the full PDB merge of the compiler DLL passed a 14.5 GB working set and was stopped. The link keeps /OPT:REF /OPT:ICF; only the PDB differs (its type records stay in the object files).",
+    "Intel built with MSVC 14.51.36231 and the OneCore toolchain; this build uses MSVC 14.44.35207 and the static CRT toolchain alone (ADR 0063)."
+  ],
+  "patches": []
+}
