@@ -49,6 +49,11 @@ disabled and requires the checks to fail.
 `test/Transforms/O1/pipeline.mlir` checks that `--npu-o1` runs them and
 `--npu-o0` does not.
 
+**What Intel's compiler does in its place.** The same folding and dead
+code removal on the OpenVINO IR: for 37 of the 38 members the -O1 blob is
+byte identical to the -O0 blob. Only the batch normalization fold of
+`conv_bn_relu_stack` changes a blob.
+
 ## -O2 (ADR 0059)
 
 ### `npu-fold-hard-sigmoid` (ADR 0058)
