@@ -424,6 +424,25 @@ def headline_run(member: str) -> str:
     return run_name(f"int8-{levels.headline()[member]}", levels.compiler_type(member))
 
 
+def percent_of(row: dict[str, Any]) -> dict[str, Any]:
+    """A summary row's top-1 figures in percent, rounded to three places,
+    as the README quotes them."""
+    out: dict[str, Any] = {
+        "top1": round(100 * row["top1"]["value"], 3),
+        "top1_ci95": [round(100 * v, 3) for v in row["top1"]["ci95"]],
+    }
+    for key, value in row.items():
+        if key.startswith("delta_vs_"):
+            d = value["top1"]
+            out[key] = {
+                "top1": {
+                    "delta": round(100 * d["delta"], 3),
+                    "ci95": [round(100 * v, 3) for v in d["ci95"]],
+                }
+            }
+    return out
+
+
 def p8_summary_document() -> dict[str, Any]:
     """P8's accuracy files beside P7's FP32 and headline runs on the same
     images: top-1, top-5 and the paired deltas of every -O2 variant against
@@ -455,7 +474,10 @@ def p8_summary_document() -> dict[str, Any]:
             }
             members[member] = {
                 "headline_run": headline,
-                "runs": accuracy.summary(runs, references),
+                "runs": {
+                    name: {**row, "percent": percent_of(row)}
+                    for name, row in accuracy.summary(runs, references).items()
+                },
             }
         out["datasets"][folder.name] = members
     return out
