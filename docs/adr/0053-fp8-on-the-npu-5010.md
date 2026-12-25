@@ -59,8 +59,10 @@ as D-0088. Nothing in this project emits FP8; no work around is attempted.
 The control row repeats D-0080 in its plainest form: an int8 FakeQuantize
 on a graph input feeding a float convolution is dropped by both compiler
 types. This project's activation quantizers always feed a convolution or
-matmul with int8 weights. The compiler usually keeps that shape, but not
-always (D-0093). The guard shows, configuration by configuration, which
+matmul with int8 weights. The compiler keeps that shape in every case
+checked: P7 read nine guard failures as drops (D-0093), and P9 found
+each pair in its blob, inert on the device only at the guard's inputs
+(D-0100). The guard shows, configuration by configuration, which
 builds had all their quantizers applied, and only those are reported
 (ADR 0050).
 

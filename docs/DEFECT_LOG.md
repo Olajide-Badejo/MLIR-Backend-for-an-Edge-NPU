@@ -65,15 +65,17 @@ output ranges match, and PLUGIN also drops one that feeds an int8
 convolution. It is openvinotoolkit/openvino issue #40750, which predates the
 finding. No suite member is affected; the entry has the reproducer.
 
-**D-0093 is upstream and open, and is related to D-0080.** The
-P7 guard found the compiler dropping activation quantizers inside this
-project's own INT8 models: `efficientnet_b0` (PLUGIN and DRIVER) and
-`mobilenet_v3_small` (both compiler types). Whether a pair is dropped
-depends on its calibrated scale. Each configuration that drops one is
-excluded, and ADR 0054 measures those two members with DRIVER.
-**D-0088** (FakeConvert to FP8 dropped) and **D-0089** (NNCF's
-`mobilenet_v2`, `mobilenet_v3_small` and `efficientnet_b0` wrong on the
-NPU) are upstream and open too. The P7 audit located D-0089 (ADR 0055).
+**D-0093 and D-0099 are withdrawn as compiler defects (D-0100).** P7
+and P8 logged nine guard failures as the compiler dropping activation
+quantizers. The P9 recheck (`experiments/p9/d0093-recheck/`) found every
+pair in its blob, inert on the device only at the guard's inputs. The
+nine configurations stay excluded from 3.0.0, because the gate is
+conservative. Revisiting the compiler type of `efficientnet_b0` and
+`mobilenet_v3_small` is post-release work (ADR 0054).
+**D-0088** (FakeConvert to FP8 dropped) is upstream and open, with no
+issue recorded. **D-0089** (NNCF's `mobilenet_v2`, `mobilenet_v3_small`
+and `efficientnet_b0` wrong on the NPU) is upstream and open, reported
+as openvinotoolkit/openvino#41576. The P7 audit located it (ADR 0055).
 The compiler miscomputes a depthwise convolution whose weight
 FakeQuantize has one range per kernel column, which is how NNCF writes
 it. The same models are right on the CPU.
@@ -4881,7 +4883,7 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
 - **Resolved:** 2026-12-24, cd92795: the lines sit between
   `REUSE-IgnoreStart` and `REUSE-IgnoreEnd`.
 
-### D-0093 the NPU compiler drops activation quantizers of this project's own INT8 models
+### D-0093 the NPU compiler drops activation quantizers of this project's own INT8 models (withdrawn, D-0100)
 
 - **Found:** 2026-12-24, P7, by the D-0080 guard's device differential
   (schema 2, `scripts/int8_guard.py`, ADR 0050).
@@ -5104,7 +5106,7 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
   storage. The `efficientnet_b0` `minmax-symmetric` localization was run
   again after the fix.
 
-### D-0099 with the hard sigmoid fold and no mixed precision, DRIVER drops a quantizer of mobilenet_v3_small
+### D-0099 with the hard sigmoid fold and no mixed precision, DRIVER drops a quantizer of mobilenet_v3_small (withdrawn, D-0100)
 
 - **Found:** 2026-12-25, P8, by the D-0080 guard's device differential on
   the leave one out variant `O2-no-mixed-precision` of
