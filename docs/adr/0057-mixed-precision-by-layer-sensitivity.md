@@ -93,8 +93,9 @@ under `experiments/p8/mixed_precision/acceptance/`):
 | `mobilenet_v2` | 364 | 366 | rejected, policy empty |
 
 **The deviation.** The -O2 build of `mobilenet_v3_small` without the
-policy fails its guard: DRIVER drops the quantizer at `node_mean_4`
-(D-0099). A number of it may not exist, so the comparison uses the
+policy fails its guard: the quantizer at `node_mean_4` shows no device
+change on the guard's inputs (D-0099, which P8 read as a drop; P9 showed
+the pair is in the blob, D-0100). A number of it may not exist, so the comparison uses the
 guarded build without the policy that exists, P7's headline build, whose
 blob is byte identical to -O2 without the fold and the policy. This case
 was added to the tool when it arose, after the rule was committed; it
@@ -125,3 +126,15 @@ the headline (bracket +36.0 to +44.5). Four of six met.
 - The guard (ADR 0050) runs on the build as -O2 makes it; the kept
   contractions have no quantizer, so the differential and the profile
   check cover the rest.
+
+## Correction (2026-12-25, P9, D-0100)
+
+The P9 recheck (`experiments/p9/d0093-recheck/`) found every pair the guard called dropped in its blob: compiled with and without the pair, the two blobs' NPU outputs differ on 4 to 22 of 28 inputs in all nine cases (eight of P7, one of P8). A zero device change on the guard's four inputs at one scale showed the pair inert on the device at those inputs, not absent; its effect there is mostly rounding that reaches the outputs only where it tips a later quantizer. D-0093 and D-0099 are not compiler defects as far as shown, and the guard's verdict is now named `device_inert`.
+
+**The consequence for this ADR, stated plainly.** The build
+`O2-no-mixed-precision` of `mobilenet_v3_small` was excluded on a basis
+that does not hold: its pair is in its blob. It stays excluded for 3.0.0,
+because the gate is conservative and no number of it was measured, so the
+release still has no mixed precision comparison for `mobilenet_v3_small`
+(ADR 0060), and the acceptance step's comparison against the P7 headline
+build stands as recorded. Measuring that build is post-release work.

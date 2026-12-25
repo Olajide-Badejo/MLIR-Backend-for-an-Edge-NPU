@@ -172,7 +172,8 @@ to measure rather than assume:
   read as Section 14 assumed. What can be shown is shown instead
   (ADR 0050): every quantized op is a DPU contraction layer of the profile,
   and the device differential shows each activation quantizer applied.
-  It also found the compiler dropping some (D-0093, ADR 0054).
+  P7 read some failures of that differential as the compiler dropping
+  quantizers (D-0093); P9 showed those are in their blobs (D-0100).
 
 A **quantized convolution or matrix product** is the float op with
 dequantized operands:

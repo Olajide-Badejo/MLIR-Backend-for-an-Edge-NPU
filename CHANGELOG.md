@@ -46,8 +46,9 @@ written.
   `scripts/cpu_partition.py`, `experiments/p8/cpu/`).
 - **A traced README section** of -O0, -O1 and -O2 device time and
   accuracy for the trained CNNs.
-- **Defects:** D-0099 (upstream, DRIVER drops a quantizer of
-  `mobilenet_v3_small` with the fold and without the policy).
+- **Defects:** D-0099 (the guard fails `mobilenet_v3_small` with the
+  fold and without the policy; logged as an upstream drop, which P9
+  withdrew: the pair is in the blob, D-0100).
 - **Predictions:** `p8-o1-hygiene`, `p8-o2-latency`, `p8-cpu-partition`
   and `p8-mixed-precision-accuracy`, each committed before its cells and
   answered in ADRs 0056 to 0061.
@@ -85,10 +86,12 @@ written.
   - A per model red proof, and the profile check.
   - Every INT8 accuracy, SQNR and latency number refuses a blob without a
     passing report. 104 reports, 96 passing.
-- **The compiler type of INT8 results** (ADR 0054). The guard found the
-  compiler dropping quantizers in `efficientnet_b0` and
-  `mobilenet_v3_small` (D-0093), so those two members use DRIVER, with
-  FP16 measured under DRIVER too.
+- **The compiler type of INT8 results** (ADR 0054). The guard failed
+  PLUGIN builds of `efficientnet_b0` and `mobilenet_v3_small` on a
+  quantizer with no device change at its inputs, logged as the compiler
+  dropping quantizers (D-0093; P9 showed the pairs are in their blobs,
+  D-0100), so those two members use DRIVER, with FP16 measured under
+  DRIVER too.
 - **Accuracy** (`npu_quant.accuracy`, `scripts/evaluate.py`).
   - Top-1 and top-5 with Wilson intervals, and paired deltas, for FP32 on
     the CPU and FP16, eight INT8 configurations and NNCF on the NPU.

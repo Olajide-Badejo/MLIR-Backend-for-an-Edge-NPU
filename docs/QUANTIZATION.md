@@ -152,14 +152,26 @@ coverage table at the end).
 The guard is ADR 0050. It runs on every model and configuration, and a
 configuration whose report fails is excluded from every table. In seven
 of the eight failing reports, the device ignored the removal of one
-activation quantizer: the quantizer was already gone from the compiled
-blob (D-0093). The eighth is `efficientnet_b0` at `percentile-asymmetric`
+activation quantizer on the guard's inputs. P7 read that as the quantizer
+gone from the compiled blob (D-0093). **P9 showed it is not**: compiled
+with and without the pair, the blobs' NPU outputs differ on 4 to 19 of 28
+inputs in every one of these cases (D-0100,
+`experiments/p9/d0093-recheck/`); the pair is inert on the device at the
+guard's inputs, an effect of sparse rounding, and the gate excludes the
+build all the same. The eighth is `efficientnet_b0` at `percentile-asymmetric`
 under PLUGIN, where the device's response to removing the quantizer was
 less than half the reference's, a ratio of 0.44. For that reason, both
 `efficientnet_b0` and `mobilenet_v3_small` are measured with DRIVER
-(ADR 0054).
+(ADR 0054). D-0100 removes that reason; DRIVER stays for 3.0.0 because
+the measured blobs are DRIVER blobs (ADR 0054's correction).
 
-| Model | Compiler type | Configurations passed | Activation quantizers | Differential ratio, lowest to highest | Dropped | Inert | Red proof | Profile, DPU layers |
+**The `mb_qdq_*` microbenchmarks** arrive quantized and have no
+calibration file. Since P9 the guard builds them from their imported
+pairs (`int8_guard.py --configs imported`); all four pass, on the blobs
+P4, P5 and P8 measured (`experiments/p9/mb-qdq-guard/`). Every INT8 build
+whose number 3.0.0 reports has passed the guard.
+
+| Model | Compiler type | Configurations passed | Activation quantizers | Differential ratio, lowest to highest | Inert on the device at the guard's inputs (P7: dropped) | Inert in the reference | Red proof | Profile, DPU layers |
 |---|---|---|---|---|---|---|---|---|
 | `resnet18` | PLUGIN | 8 of 8 | 18 | 0.88 to 1.16 | none | 0 | planted | 21/21 |
 | `mobilenet_v2` | PLUGIN | 8 of 8 | 53 | 0.70 to 1.33 | none | 0 | planted | 53/53 |

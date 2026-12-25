@@ -87,7 +87,7 @@ shown against the build without it, with everything else fixed.
 | -O1 hygiene | `conv_bn_relu_stack` only (the 37 others: the same blob) | 1.114, no change beyond the overlap | yes, for the module (ADR 0056) |
 | `npu-quantize` | the 11 CNNs | gain on 6 (`resnet18` 0.575 to `depthwise_separable` 0.954), no change on 2, loss on 3 (`lenet_batched` 1.362, `resnet_block` 1.095, `inception_block` 1.166) | yes, it is what -O2 is |
 | `npu-fold-hard-sigmoid` | `mobilenet_v3_small` | 0.938, gain; 9 `HSigmoid` layers leave SHAVE | yes (ADR 0058) |
-| `keep-float` policy | `efficientnet_b0` (8 kept float), `mobilenet_v3_small` (5) | `efficientnet_b0` 1.010, no change; `mobilenet_v3_small` not measurable (D-0099) | yes, for accuracy (ADR 0057) |
+| `keep-float` policy | `efficientnet_b0` (8 kept float), `mobilenet_v3_small` (5) | `efficientnet_b0` 1.010, no change; `mobilenet_v3_small` not measured: the build without the policy failed its guard (D-0099; its pair is in the blob, D-0100) | yes, for accuracy (ADR 0057) |
 
 Every member passes against both references at every level
 (`experiments/p8/levels/`, 114 of 114 cells). The gains are of the

@@ -128,7 +128,8 @@ settings and versions:
   compiler type (ADR 0054).
 
 A `-` in the NPU column marks a configuration whose guard failed, so it
-was not run. onnxruntime has no MSE calibrator. "2048 bins" is
+was not run (a quantizer inert on the device at the guard's inputs; P7
+read it as dropped by the compiler, which D-0100 corrected). onnxruntime has no MSE calibrator. "2048 bins" is
 onnxruntime's entropy at 2048 histogram bins and 255 quantized bins,
 because its defaults hardly search (see below).
 

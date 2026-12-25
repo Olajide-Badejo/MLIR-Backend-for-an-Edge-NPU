@@ -100,8 +100,9 @@ ratios, and the verdict.
 Every other comparison (ViT-Tiny and the microbenchmarks at every level,
 and O1 against O0 for 37 members) is "no change: the same blob".
 `mobilenet_v3_small` has no mixed precision comparison: its
-`O2-no-mixed-precision` build fails the guard (D-0099), so it has no
-latency.
+`O2-no-mixed-precision` build fails the guard (D-0099; its pair is in
+the blob, inert on the device at the guard's inputs, D-0100), so it has
+no latency.
 
 **What stays.** Quantization stays (what -O2 is); it gains on the four
 trained CNNs and two synthetic members and loses on `lenet_batched`,
