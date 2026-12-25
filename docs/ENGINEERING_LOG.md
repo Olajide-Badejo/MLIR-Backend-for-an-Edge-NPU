@@ -7730,3 +7730,76 @@ called the selection split validation images now give these counts (ADR
 0048), and no verdict,
 headline or ImageNetV2 result changes, because each rests on comparisons
 on the same images or on ImageNetV2, which neither split overlaps.
+
+## 2026-12-25 Phase v3 P8: -O1 and -O2, each pass by ablation
+
+**What P8 built.**
+- The bands on another UTC day, cold and warm (`experiments/p8/band-other-day/`).
+- `-O1`: canonicalization with eight named patterns and CSE, as the
+  pipelines `npu-o1` and `npu-compile --level O1` (ADR 0056).
+- `-O2`: the hard sigmoid fold, `npu-quantize` at the P7 headline with a
+  mixed precision policy (`keep-float`), then the hygiene (ADRs 0057 to
+  0059).
+- The ablation, its verdict rule and its null control (ADR 0060), the
+  CPU measurement (ADR 0061), and the 38 by 3 correctness check.
+- Four predictions, each committed before its cells.
+
+**The bands held on another day.** Both checks passed 38 of 38. Each had
+one single session excursion, cleared by its confirming session:
+`mb_elementwise_mul_c112_h14_channel_f32` device time cold, and
+`mb_conv_c24_h56_k1_f32` host latency warm. No defect.
+
+**-O1 changes one blob in 38.** Intel's compiler already folds and removes
+what the hygiene does, so 37 blobs are byte identical to -O0. The batch
+normalization fold changes `conv_bn_relu_stack`'s blob, with no device
+time change beyond the overlap (1.114, carried by one session) and a host
+latency loss. The prediction said near zero and got the blobs right and
+the ratio wrong.
+
+**The profile pointed at one rewrite.** Of the SHAVE layers in the P5 to
+P7 profiles, only the hard sigmoid of `mobilenet_v3_small` has a DPU
+route: folded into the convolution before it, it becomes a clamp the
+compiler fuses. Nine `HSigmoid` layers left SHAVE, and the device time
+fell 6 percent. Attention and MVN were not attempted: their costly parts
+stay on SHAVE in any form.
+
+**Mixed precision by layer sensitivity.** Each quantizer alone, in the
+reference interpreter on the calibration images; candidates under 20 dB,
+a budget of a tenth of the contractions, accepted only if the selection
+split's top-1 improves on the NPU.
+- `mobilenet_v3_small` keeps 5 contractions in f16 and goes from 93 to
+  365 of 500 on the selection split; on ImageNetV2 from 9.26 to 53.77,
+  0.95 below FP32.
+- `efficientnet_b0` keeps 8 and gains 1.93 points on ImageNetV2.
+- `mobilenet_v2` had 53 quantizers just under 20 dB and none a culprit;
+  its candidates lost 2 images and were rejected.
+
+**A new upstream defect, D-0099.** With the fold and without the policy,
+DRIVER drops a quantizer of `mobilenet_v3_small` that the build without
+the fold keeps. The guard caught it, and it reproduced. The acceptance
+step compares against P7's headline build instead, which is byte
+identical to -O2 without the fold and the policy. That fallback was added
+after the rule was committed and is reported as a deviation.
+
+**The ablation.** Two sessions in opposite variant orders.
+- Quantization gains on the four trained CNNs (0.575 to 0.862) and on
+  two synthetic members, and loses on three small graphs whose profiles
+  do not show why.
+- The fold gains. Mixed precision costs `efficientnet_b0` nothing beyond
+  the overlap.
+- The null control: on the 91 comparisons of one blob with itself, the
+  rule calls a change 15 times, all on microbenchmarks. It is too liberal
+  for 30 to 100 us cells. No P8 verdict rests on one, but a band based
+  rule (deliverable 6, cut) would be the fix.
+
+**The CPU loses wherever a partition could help.** One attention layer
+takes 316 us on the CPU against 126 us of SHAVE time. The CPU wins only
+whole small graphs, by the cost of one NPU request (about 70 us). No
+machinery was built.
+
+**Correctness.** 114 of 114 cells pass against both references, 23 of
+them INT8, every INT8 build guarded first.
+
+**Device time used.** About 2 hours 10 minutes: bands 13 minutes, guards
+about 45, prepare about 12, the two latency sessions 40, the levels check
+about 15, the selection and ImageNetV2 runs 3.
