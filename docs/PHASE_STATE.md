@@ -58,7 +58,7 @@ still has no mixed precision comparison of `mobilenet_v3_small`'s own
 | Every gate proven able to fail | **Done** (`docs/GATES.md`). |
 | The `mb_qdq_*` guard | **Done.** All four pass with PLUGIN on their measured blobs (`experiments/p9/mb-qdq-guard/`). |
 | The D-0093 and D-0099 correction | **Done.** D-0100, with the evidence in `experiments/p9/d0093-recheck/`. |
-| check-npu, pytest, lints, `--check` tools | **Verified locally, not on CI.** `check-npu` 129 of 129 in both builds. Full pytest with the tools, the suite cache and the NPU at bdb22e6: 792 passed, 5 skipped (the export stack, Pillow), 2 failed: the new staleness red proof on `build/`, whose generated references were stale; fixed at 9743222 (it now skips on a stale build), after which the changed files pass, 40 of 40, and the test passes in both builds after `npu-dialect-doc`. Clean: ruff, black, mypy, clang-format, reuse, the dash lint and its self test. Pass: check-reachability, dialect and OVIR coverage, `regression_baseline.py verify`, every summary `--check`, `readme_measured.py --check`, `results_to_tex.py --check`. |
+| check-npu, pytest, lints, `--check` tools | **Verified locally, not on CI.** `check-npu` 129 of 129 in both builds. Full pytest with the tools, the suite cache and the NPU at bdb22e6: 792 passed, 5 skipped (the export stack, Pillow), 2 failed: the new staleness red proof on `build/`, whose generated references were stale; fixed at 9743222 (it now skips on a stale build), after which the changed files pass, 40 of 40, and the test passes in both builds after `npu-dialect-doc`. Clean: ruff, black, mypy, clang-format, reuse, the dash lint and its self test. Pass: check-reachability, dialect and OVIR coverage, `regression_baseline.py verify`, every summary `--check`, `readme_measured.py --check`, `results_to_tex.py --check`. The orchestrator's full pytest at 4f41792 gave 793 passed, 1 failed and 5 skipped: `test_regression_baseline.py::test_the_device_check_passes_and_goes_red`, with `lenet` device time medians of 40.9 and 42.0 us in its two sessions against the band [29.04, 36.74], after two clean check-npu builds and 24 minutes of device tests; the blob was unchanged (32ea2db6eebe), the test passed when run alone straight after, and lints and every `--check` tool were clean. |
 
 ## After the release
 
@@ -93,6 +93,11 @@ The open questions, turned into the post-release list:
 11. **What drives the NPU's clock**: the settle is measured, not
     explained (`docs/MEASUREMENT.md`).
 12. **The torchvision weights' licence** (ADR 0030).
+13. **The regression check's device time band can go red under sustained
+    load.** It happened once, in the orchestrator's full pytest run at
+    4f41792: same blob, both sessions out of band, and a pass when the
+    test ran alone. Find out what changes the NPU's clock after long load
+    (see item 11) before relying on that test in a long run.
 
 ## What the next phase starts from
 

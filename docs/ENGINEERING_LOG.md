@@ -7891,3 +7891,13 @@ conditions. No confirmed failure, no defect
 **Device time used.** About 20 minutes: the D-0093 and D-0099 recheck
 about 10 (its clamp stage is CPU only), the four QDQ guards 1, the fresh
 clone's quickstart 2, the regression check about 7.
+
+**The orchestrator's verification.** At 4f41792, on a clean tree and AC
+power, two clean check-npu builds passed, then the full pytest gave 793
+passed, 1 failed and 5 skipped. The failure was
+`test_regression_baseline.py::test_the_device_check_passes_and_goes_red`:
+`lenet` device time medians of 40.9 and 42.0 us in its two sessions,
+against the band [29.04, 36.74], after 24 minutes of device tests. The
+blob was unchanged (32ea2db6eebe), and the test passed when run alone
+straight after. Lints and every `--check` tool were clean. No defect is
+logged; it is post-release item 13 in `docs/PHASE_STATE.md`.
