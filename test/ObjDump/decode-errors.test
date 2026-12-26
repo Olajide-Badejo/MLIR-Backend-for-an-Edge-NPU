@@ -1,0 +1,52 @@
+# SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+#
+# Truncated and corrupted structures under --decode: each copy of the
+# committed fixture is changed in one place by Inputs/mutate_blob.py at test
+# time, and each exits non-zero with a named reason (ADR 0064).
+
+# A DMA section that does not hold whole descriptors. The inventory still
+# reads it (without a count); the decode refuses it.
+RUN: %python %S/Inputs/mutate_blob.py %S/Inputs/probe_conv.blob %t.uneven task.dma.0.0 header size 3036
+RUN: not npu-objdump --decode %t.uneven 2>&1 | FileCheck %s --check-prefix=UNEVEN
+UNEVEN: npu-objdump: error: {{.*}}: decode: section 12 'task.dma.0.0': 3036 bytes is not a whole number of 224 byte dma descriptors
+RUN: npu-objdump %t.uneven | FileCheck %s --check-prefix=UNEVEN-INV
+UNEVEN-INV: warning: dma tile 0: 3484 bytes is not a multiple of the 224 byte stride; count not inferred
+
+# A barrier section cut short.
+RUN: %python %S/Inputs/mutate_blob.py %S/Inputs/probe_conv.blob %t.barrier program.managedBarrier header size 100
+RUN: not npu-objdump --decode %t.barrier 2>&1 | FileCheck %s --check-prefix=BARRIER
+BARRIER: error: {{.*}}: decode: section 5 'program.managedBarrier': 100 bytes is not a whole number of 24 byte managed_barrier descriptors
+
+# A relocation section linked to something that is not a symbol table.
+RUN: %python %S/Inputs/mutate_blob.py %S/Inputs/probe_conv.blob %t.link rela.task.dma.0.0.symtab header link 5
+RUN: not npu-objdump --decode %t.link 2>&1 | FileCheck %s --check-prefix=LINK
+LINK: error: {{.*}}: decode: section 35 'rela.task.dma.0.0.symtab': linked section 5 is not a symbol table
+
+# A relocation whose target section does not exist.
+RUN: %python %S/Inputs/mutate_blob.py %S/Inputs/probe_conv.blob %t.info rela.task.dma.0.0.symtab header info 99
+RUN: not npu-objdump --decode %t.info 2>&1 | FileCheck %s --check-prefix=INFO
+INFO: error: {{.*}}: decode: section 35 'rela.task.dma.0.0.symtab': target section 99 does not exist
+
+# A relocation naming a symbol past the end of its table.
+RUN: %python %S/Inputs/mutate_blob.py %S/Inputs/probe_conv.blob %t.symbol rela.task.dma.0.0.symtab rela 0 symbol 999
+RUN: not npu-objdump --decode %t.symbol 2>&1 | FileCheck %s --check-prefix=SYMBOL
+SYMBOL: error: {{.*}}: decode: section 35 'rela.task.dma.0.0.symtab': relocation 0: symbol 999 is outside 'symtab' (26 symbols)
+
+# A relocation that would patch bytes past the end of its target.
+RUN: %python %S/Inputs/mutate_blob.py %S/Inputs/probe_conv.blob %t.offset rela.task.dma.0.0.symtab rela 0 offset 3132
+RUN: not npu-objdump --decode %t.offset 2>&1 | FileCheck %s --check-prefix=OFFSET
+OFFSET: error: {{.*}}: decode: section 35 'rela.task.dma.0.0.symtab': relocation 0: offset 3132 and 8 bytes lie outside the target 'task.dma.0.0' (3136 bytes)
+
+# Entry sizes that do not match the structures, and a relocation section
+# cut mid entry.
+RUN: %python %S/Inputs/mutate_blob.py %S/Inputs/probe_conv.blob %t.relaent rela.task.dma.0.0.symtab header entsize 16
+RUN: not npu-objdump --decode %t.relaent 2>&1 | FileCheck %s --check-prefix=RELAENT
+RELAENT: error: {{.*}}: decode: section 35 'rela.task.dma.0.0.symtab': invalid relocations:
+RUN: %python %S/Inputs/mutate_blob.py %S/Inputs/probe_conv.blob %t.relacut rela.task.dma.0.0.symtab header size 700
+RUN: not npu-objdump --decode %t.relacut 2>&1 | FileCheck %s --check-prefix=RELACUT
+RELACUT: error: {{.*}}: decode: section 35 'rela.task.dma.0.0.symtab': invalid relocations:
+RUN: %python %S/Inputs/mutate_blob.py %S/Inputs/probe_conv.blob %t.syment symtab header entsize 20
+RUN: not npu-objdump --decode %t.syment 2>&1 | FileCheck %s --check-prefix=SYMENT
+SYMENT: error: {{.*}}: decode: section 34 'symtab': invalid symbol table:

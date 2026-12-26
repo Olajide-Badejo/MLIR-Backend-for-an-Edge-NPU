@@ -134,3 +134,14 @@ first.
   duplicate what LLVM already does, and fuzzed, better.
 - **Counting descriptors through relocations or the mapped inference
   table.** That is decoding, out of scope.
+
+## Addendum (N1, 2026-12-26)
+
+N1 added a descriptor decoder behind `npu-objdump --decode`; its design,
+field tables and the licence reading this ADR asked for are in
+[ADR 0064](0064-n1-descriptor-decoder.md). The inventory described here is
+unchanged. The open question about `task.dma.T.N` is answered from the
+public sources: the first number is the DMA port and the second the list,
+0 for a DMA that reads from DDR and 1 for one that reads from CMX
+(`docs/HARDWARE_NOTES.md`, ELF-04). The inventory's column still says
+"tile" for every family, as before; the notes and the decode say port.

@@ -16,6 +16,8 @@
 
 #include "NPU/ObjDump/ElfInventory.h"
 
+#include "ElfBuilder.h"
+
 #include "llvm/BinaryFormat/ELF.h"
 #include "llvm/Testing/Support/Error.h"
 
@@ -28,111 +30,13 @@
 
 using namespace npu::objdump;
 using ::testing::HasSubstr;
+using namespace npu_objdump_test;
 
 namespace {
 
 constexpr uint32_t kCmxSection = 0x8aaaaaad;  // as in D-0073
 constexpr uint32_t kCmxMetadata = 0x8aaaaaac; // as in D-0073
 constexpr uint32_t kMetadataType = 0x8aaaaaaa;
-
-struct Section {
-  std::string name;
-  uint32_t type = llvm::ELF::SHT_PROGBITS;
-  std::string data;
-  /// For an allocation: the size recorded with offset 0 and no file bytes.
-  uint64_t allocSize = 0;
-  uint64_t align = 8;
-};
-
-/// A minimal ELF64 little endian relocatable image: header, section header
-/// table right after it, the section name table, then each section's bytes.
-class ElfBuilder {
-public:
-  ElfBuilder &add(Section s) {
-    sections.push_back(std::move(s));
-    return *this;
-  }
-
-  std::string build() const {
-    const size_t n = sections.size() + 2; // NULL and .shstrtab
-    std::string shstrtab(1, '\0');
-    std::vector<uint32_t> nameOffsets;
-    nameOffsets.push_back(static_cast<uint32_t>(shstrtab.size()));
-    shstrtab += ".shstrtab";
-    shstrtab.push_back('\0');
-    for (const Section &s : sections) {
-      nameOffsets.push_back(static_cast<uint32_t>(shstrtab.size()));
-      shstrtab += s.name;
-      shstrtab.push_back('\0');
-    }
-
-    std::string out(64 + 64 * n, '\0');
-    auto align8 = [&] { out.resize((out.size() + 7) & ~size_t(7), '\0'); };
-    struct Placed {
-      uint64_t offset, size;
-    };
-    std::vector<Placed> placed;
-    placed.push_back({out.size(), shstrtab.size()});
-    out += shstrtab;
-    for (const Section &s : sections) {
-      if (s.allocSize != 0 || s.type == llvm::ELF::SHT_NOBITS) {
-        placed.push_back({0, s.allocSize});
-        continue;
-      }
-      align8();
-      placed.push_back({out.size(), s.data.size()});
-      out += s.data;
-    }
-
-    put<uint8_t>(out, 0, 0x7f);
-    std::memcpy(&out[1], "ELF", 3);
-    put<uint8_t>(out, llvm::ELF::EI_CLASS, llvm::ELF::ELFCLASS64);
-    put<uint8_t>(out, llvm::ELF::EI_DATA, llvm::ELF::ELFDATA2LSB);
-    put<uint16_t>(out, 16, llvm::ELF::ET_REL); // e_type
-    put<uint64_t>(out, 40, 64);                // e_shoff
-    put<uint16_t>(out, 52, 64);                // e_ehsize
-    put<uint16_t>(out, 58, 64);                // e_shentsize
-    put<uint16_t>(out, 60, static_cast<uint16_t>(n));
-    put<uint16_t>(out, 62, 1); // e_shstrndx
-
-    auto header = [&](size_t index, uint32_t name, uint32_t type, Placed where,
-                      uint64_t align) {
-      size_t at = 64 + 64 * index;
-      put<uint32_t>(out, at + 0, name);
-      put<uint32_t>(out, at + 4, type);
-      put<uint64_t>(out, at + 24, where.offset);
-      put<uint64_t>(out, at + 32, where.size);
-      put<uint64_t>(out, at + 48, align);
-    };
-    header(1, nameOffsets[0], llvm::ELF::SHT_STRTAB, placed[0], 1);
-    for (size_t i = 0; i < sections.size(); ++i)
-      header(i + 2, nameOffsets[i + 1], sections[i].type, placed[i + 1],
-             sections[i].align);
-    return out;
-  }
-
-  template <typename T> static void put(std::string &out, size_t at, T value) {
-    std::memcpy(&out[at], &value, sizeof(T));
-  }
-
-private:
-  std::vector<Section> sections;
-};
-
-std::string note(llvm::StringRef name, uint32_t type, const std::string &desc) {
-  std::string out(12, '\0');
-  uint32_t namesz = static_cast<uint32_t>(name.size() + 1);
-  uint32_t descsz = static_cast<uint32_t>(desc.size());
-  ElfBuilder::put<uint32_t>(out, 0, namesz);
-  ElfBuilder::put<uint32_t>(out, 4, descsz);
-  ElfBuilder::put<uint32_t>(out, 8, type);
-  out += name.str();
-  out.push_back('\0');
-  out.resize((out.size() + 3) & ~size_t(3), '\0');
-  out += desc;
-  out.resize((out.size() + 3) & ~size_t(3), '\0');
-  return out;
-}
 
 const char *kCompat = "compiler=8.5;npu=5010;t=3;elf=2.0.0;mi=11.13.0";
 

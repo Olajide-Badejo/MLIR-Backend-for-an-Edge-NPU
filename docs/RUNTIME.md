@@ -118,11 +118,12 @@ Object keys are written sorted. Files are named by base name only.
 ### Command line
 
 ```
-npu-objdump <blob> [--json] [--sections]
+npu-objdump <blob> [--json] [--sections] [--decode [--all-fields]]
 ```
 
 Without options it prints a text inventory; `--sections` adds one line per
-section; `--json` prints the JSON below. The input is treated as hostile:
+section; `--json` prints the JSON below; `--decode` adds the decode
+described under [Decoding (N1)](#decoding-n1). The input is treated as hostile:
 exit 0 means the blob was read, exit 1 means it was not, with
 `npu-objdump: error: <file>: <reason>` on stderr. No input crashes it; the
 pytest suite fuzzes it (`test/Python/test_npu_objdump.py`).
@@ -162,6 +163,38 @@ What it reports, from public ELF structure and section names only:
 
 Names read from the file are escaped to printable ASCII (`\xNN`) before
 they are printed or written (D-0077).
+
+### Decoding (N1)
+
+`--decode` decodes what [docs/HARDWARE_NOTES.md](HARDWARE_NOTES.md)
+describes, for a blob whose compatibility string names `npu=5010`,
+`elf=2.0.0` and `mi=11.13.0` (any other blob gets a refusal and nothing
+decoded): every DPU invariant, DPU variant, DMA and managed barrier
+descriptor field by field, the symbol tables, the relocations (each mapped
+to the descriptor and register it patches) and the CMX layout (each vendor
+CMX section with its section symbol's value and size). Values are the raw
+bits; nothing is named or interpreted. The field tables are generated from
+Intel's public register map (ADR 0064). Text output leaves out descriptor
+fields that are 0 unless `--all-fields` is given. A structure that cannot
+be read (a descriptor section that is not a whole number of descriptors, a
+relocation outside its target, a symbol index outside its table, a wrong
+entry size) is an error: exit 1 with `npu-objdump: error: <file>: decode:
+<reason>`. SHAVE kernels, weights and the sections the notes do not cover
+are listed as not decoded.
+
+With `--json`, the root gains a `decode` member; the schema stays
+`npu-objdump/1`, since a reader of the inventory sees no change.
+
+| Key | Content |
+|---|---|
+| `decode.applied` | Whether the blob was decoded; `decode.refusal` says why not, else null. |
+| `decode.tables` | `source`, `row` (the column names) and per descriptor kind `bytes` and `fields` (one row per register and field: register, register offset, register bytes, field, bit, width, type, source line). |
+| `decode.cmx` | Per vendor CMX section `section`, `tile` or null, `type`, `allocated`, `symbol_value` and `symbol_size` or null. |
+| `decode.symbols` | Per symbol `table`, `index`, `name`, `value`, `size`, `type`, `bind`, `shndx`, `section`. |
+| `decode.relocations` | Per entry `section`, `target`, `offset`, `type`, `type_name` or null, `symbol_table`, `symbol_index`, `symbol`, `addend`, and for a descriptor target `descriptor`, `register`, `register_delta`. |
+| `decode.descriptors` | Per descriptor `kind`, `section`, `section_index`, `index`, `offset`, and `fields`, keyed `register.field`. |
+| `decode.not_decoded` | Per section `section` and `reason`. |
+| `decode.warnings` | Values the tables do not name (an unknown relocation type) and symbols naming no section. |
 
 ## The oracle and the profile cross-check
 

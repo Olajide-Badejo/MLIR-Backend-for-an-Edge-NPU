@@ -15,7 +15,9 @@ and ELF header field corruption) under fixed seeds and requires, for every
 case, that npu-objdump either reads the file (exit 0, valid JSON) or refuses
 it (exit 1 with ``npu-objdump: error: <file>: <reason>``). Anything else, a
 crash, a hang, another exit code or a silent failure, fails the test with the
-seed that reproduces it.
+seed that reproduces it. The fixture is fuzzed a second time with
+``--decode`` (N1, ADR 0064), whose reader of descriptors, symbols and
+relocations is held to the same rule.
 
 The tool is found by ``conftest.find_tool``; with ``NPU_REQUIRE_TOOLS=1``
 (CI's build-and-test) a missing tool fails instead of skipping.
@@ -250,7 +252,7 @@ def mutate(blob: bytes, seed: int) -> tuple[str, bytes]:
     return f"corrupt ELF header {name}={value:#x}", bytes(data)
 
 
-def _fuzz(objdump: Path, blob: Path, tmp_path: Path) -> Counter[str]:
+def _fuzz(objdump: Path, blob: Path, tmp_path: Path, *flags: str) -> Counter[str]:
     source = blob.read_bytes()
     outcomes: Counter[str] = Counter()
     case = tmp_path / "case.blob"
@@ -258,7 +260,7 @@ def _fuzz(objdump: Path, blob: Path, tmp_path: Path) -> Counter[str]:
         what, mutated = mutate(source, seed)
         case.write_bytes(mutated)
         try:
-            proc = run(objdump, "--json", str(case), timeout=20)
+            proc = run(objdump, "--json", *flags, str(case), timeout=20)
         except subprocess.TimeoutExpired:
             pytest.fail(f"seed {seed} ({what}): npu-objdump hung")
         where = f"seed {seed} ({what})"
@@ -284,6 +286,13 @@ def test_fuzz_the_committed_fixture(objdump: Path, tmp_path: Path) -> None:
     outcomes = _fuzz(objdump, FIXTURE, tmp_path)
     print(f"{FUZZ_CASES} cases: {dict(outcomes)}")
     # The mutations must reach both sides: some files read, most refused.
+    assert outcomes["read"] > 0
+    assert sum(v for k, v in outcomes.items() if k != "read") > 0
+
+
+def test_fuzz_the_committed_fixture_decoded(objdump: Path, tmp_path: Path) -> None:
+    outcomes = _fuzz(objdump, FIXTURE, tmp_path, "--decode")
+    print(f"{FUZZ_CASES} cases: {dict(outcomes)}")
     assert outcomes["read"] > 0
     assert sum(v for k, v in outcomes.items() if k != "read") > 0
 

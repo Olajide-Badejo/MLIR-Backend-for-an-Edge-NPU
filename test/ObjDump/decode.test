@@ -1,0 +1,112 @@
+# SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+#
+# SPDX-License-Identifier: MIT
+#
+# npu-objdump --decode on the committed probe convolution blob (N1, ADR
+# 0064): the CMX layout, symbols, relocations mapped to descriptor fields,
+# descriptor fields and the sections left undecoded. The values are this
+# fixture's; the field tables are docs/HARDWARE_NOTES.md's.
+
+RUN: npu-objdump --decode %S/Inputs/probe_conv.blob | FileCheck %s
+
+CHECK:      decode (field tables: npu_compiler 2504676 NPUReg50XX, docs/HARDWARE_NOTES.md):
+CHECK:      cmx layout:
+CHECK-NEXT:   program.metadata.cmx     -       type 0x8aaaaaac allocated    51200 B  symbol value 0x40203c00 size 82944
+CHECK-NEXT:   buffer.CMX_NN.0          tile 0  type 0x8aaaaaad allocated   135936 B  symbol value 0x40200000 size 1571840
+CHECK-NEXT:   buffer.CMX_NN.1          tile 1  type 0x8aaaaaad allocated   135936 B  symbol value 0x40200000 size 1571840
+CHECK-NEXT:   buffer.CMX_NN.2          tile 2  type 0x8aaaaaad allocated   133888 B  symbol value 0x40200000 size 1571840
+
+CHECK:      symbols:
+CHECK:        symtab[1] 'elfsym.program.metadata.cmx' value 0x40203c00 size 82944 type 3 bind 0 section 'program.metadata.cmx'
+CHECK:        symtab[25] 'entry' value 0x00000000 size 0 type 10 bind 0 section 'program.mapped_inference'
+
+CHECK:      relocations:
+CHECK-NEXT:   rela.task.dma.0.0.symtab: task.dma.0.0+40 (descriptor 0, dma_src_addr) R_VPU_64 'elfsym.buffer.Constant.0.constant' + 192
+CHECK-NEXT:   rela.task.dma.0.0.symtab: task.dma.0.0+0 (descriptor 0, dma_link_address) R_VPU_64 'elfsym.task.dma.0.0' + 224
+CHECK:        rela.task.dma.0.1.symtab.io.NetworkOutput: task.dma.0.1+48 (descriptor 0, dma_dst_addr) R_VPU_64 'elfsym.io.NetworkOutput.0' + 2816
+CHECK:        rela.program.workItem.symtab: program.workItem+0 R_VPU_64 'elfsym.task.dma.0.0' + 0
+
+CHECK:      descriptors (fields that are 0 left out):
+CHECK-NEXT:   program.managedBarrier #0 (offset 0): managed_barrier
+CHECK-NEXT:     tb_next_same_id.tb_next_same_id = 0xffffffff
+CHECK-NEXT:     tb_producer_count.tb_producer_count = 0x1
+CHECK-NEXT:     tb_consumer_count.tb_consumer_count = 0x2
+CHECK-NEXT:   program.managedBarrier #1 (offset 24): managed_barrier
+
+CHECK:        task.dpu.invariant.0.0 #0 (offset 0): dpu_invariant
+CHECK-NEXT:     cmx_slice0_low_addr.cmx_slice0_low_addr = 0x4000000
+CHECK:          kernel_pad_cfg.kernel_y = 0x1
+CHECK-NEXT:     kernel_pad_cfg.kernel_x = 0x1
+CHECK:          tensor_size0.tensor_size_x = 0xb
+CHECK-NEXT:     tensor_size0.tensor_size_y = 0x8
+CHECK-NEXT:     tensor_size1.tensor_size_z = 0x20
+CHECK:          te_dim1.te_dim_x = 0xb
+CHECK:          barriers_group_mask_.group_ = 0x1
+CHECK-NEXT:     barriers_group_mask_.mask_ = 0x2
+CHECK-NEXT:     variant_count_.variant_count_ = 0x1
+
+CHECK:        task.dpu.variant.0.0 #0 (offset 0): dpu_variant
+CHECK-NEXT:     invar_ptr.invar_ptr = 0x32a
+CHECK-NEXT:     invar_ptr.var_tag = 0x1
+CHECK:          invariant_.invariant_ = 0x40206540
+
+CHECK:        task.dma.0.0 #0 (offset 0): dma
+
+CHECK:      not decoded:
+CHECK-NEXT:   MetadataSection: not decoded in N1 (docs/HARDWARE_NOTES.md, Outside these notes)
+CHECK-NEXT:   buffer.Constant.0.constant: data: weights and constants
+CHECK-NOT:  warning:
+
+# How many descriptors of each kind, one FileCheck per kind.
+RUN: npu-objdump --decode %S/Inputs/probe_conv.blob | FileCheck %s --check-prefix=INV
+INV-COUNT-6: ): dpu_invariant{{$}}
+INV-NOT:     ): dpu_invariant{{$}}
+RUN: npu-objdump --decode %S/Inputs/probe_conv.blob | FileCheck %s --check-prefix=VAR
+VAR-COUNT-6: ): dpu_variant{{$}}
+VAR-NOT:     ): dpu_variant{{$}}
+RUN: npu-objdump --decode %S/Inputs/probe_conv.blob | FileCheck %s --check-prefix=DMA
+DMA-COUNT-19: ): dma{{$}}
+DMA-NOT:      ): dma{{$}}
+RUN: npu-objdump --decode %S/Inputs/probe_conv.blob | FileCheck %s --check-prefix=BAR
+BAR-COUNT-5: ): managed_barrier{{$}}
+BAR-NOT:     ): managed_barrier{{$}}
+
+# --all-fields lists the zero fields too.
+RUN: npu-objdump --decode --all-fields %S/Inputs/probe_conv.blob | FileCheck %s --check-prefix=ALL
+ALL:      descriptors:
+ALL-NEXT:   program.managedBarrier #0 (offset 0): managed_barrier
+ALL-NEXT:     tb_next_same_id.tb_next_same_id = 0xffffffff
+ALL-NEXT:     tb_producer_count.tb_producer_count = 0x1
+ALL-NEXT:     tb_consumer_count.tb_consumer_count = 0x2
+ALL-NEXT:     tb_real_id.tb_real_id = 0x0
+ALL-NEXT:     tb_pad3.tb_pad3 = 0x0
+
+# Without --decode the output is the inventory alone, as before N1.
+RUN: npu-objdump %S/Inputs/probe_conv.blob | FileCheck %s --check-prefix=PLAIN
+PLAIN-NOT: decode
+
+# The JSON member 'decode' (docs/RUNTIME.md); llvm::json sorts the keys.
+RUN: npu-objdump --json --decode %S/Inputs/probe_conv.blob | FileCheck %s --check-prefix=JSON
+JSON:      "decode": {
+JSON-NEXT:   "applied": true,
+JSON-NEXT:   "cmx": [
+JSON:        "descriptors": [
+JSON:          "fields": {
+JSON:            "tb_consumer_count.tb_consumer_count": 2,
+JSON:          "kind": "managed_barrier",
+JSON:        "not_decoded": [
+JSON:        "refusal": null,
+JSON-NEXT:   "relocations": [
+JSON:            "register": "dma_src_addr",
+JSON:            "type_name": "R_VPU_64"
+JSON:        "symbols": [
+JSON:        "tables": {
+JSON:            "dma": {
+JSON-NEXT:         "bytes": 224,
+JSON:            "source": "npu_compiler 2504676, NPUReg50XX types.td"
+JSON:        "warnings": []
+JSON:      "inventory": {
+JSON:      "schema": "npu-objdump/1",
+
+RUN: npu-objdump --json %S/Inputs/probe_conv.blob | FileCheck %s --check-prefix=JSONPLAIN
+JSONPLAIN-NOT: "decode"
