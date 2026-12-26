@@ -1204,7 +1204,9 @@ class Member:
                     "var_cfg.invar_lptr_force": int(
                         g["first"] or var.get("force_inv_read", False)
                     ),
-                    "dpu_cfg.workload_odu_auto_upd": int(g["last"] or g["count"] == 1),
+                    # VAR-02: the IR attribute alone (NPUReg50XX dpu_variant_rewriter.cpp:66),
+                    # which VPUIPDPU sets only in groups of more than one variant.
+                    "dpu_cfg.workload_odu_auto_upd": int(g["last"]),
                 }
                 for key, value in fixed.items():
                     f["VAR-02"].check(
