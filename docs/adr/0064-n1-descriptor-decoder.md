@@ -103,6 +103,10 @@ Intel's classes read from the same descriptor, and the relocations,
 symbols and sections with the final IR, so the generated tables meet an
 independent reader of the same source.
 
+On the seven members of N1 the two readers agree on every field of every
+descriptor, and on the offset and width of every field row
+(`experiments/n1/crosscheck.json`).
+
 ### The licence reading
 
 - npu_compiler (including its `thirdparty/elf`, npu_compiler_elf) is

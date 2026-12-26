@@ -11,6 +11,37 @@ owner's decision at N0 (2026-12-25): the backend is additive and opt-in,
 and nothing in 3.0.0 breaks. The minor number is assigned when an N phase
 is released.
 
+### Phase N1: hardware notes for the NPU 5010, and a descriptor decoder
+
+- **`docs/HARDWARE_NOTES.md`**: how Intel's public compiler programs the
+  NPU 5010 for single-layer networks, written from the Apache-2.0 sources
+  only (npu_compiler 2504676, npu_compiler_elf 5f0cf38): 57 facts on the
+  platform, the ELF sections, symbols and relocations, the CMX layout,
+  barriers, DPU invariants and variants and DMA, each with its file and
+  line, and 454 generated field rows for the four descriptors
+  (`scripts/n1_register_tables.py`). Committed unchecked before any
+  cross-check.
+- **`npu-objdump --decode`** (and `--all-fields`, and under `--json` a
+  `decode` member): the descriptors, symbols, relocations (with the field
+  each lands in) and CMX layout of a 5010 blob at ELF 2.0.0 and MI
+  11.13.0; anything else is refused with the reason, and malformed
+  sections are named errors (ADR 0064, `docs/RUNTIME.md`).
+- **The compiler's own view of a blob** from the self-built tools, with
+  the NPU hidden (`scripts/n1_compiler_view.py`,
+  `scripts/n1_descriptor_view/`, `experiments/n1/compiler-view.json`):
+  for seven members the exported ELF equals the installed blob apart from
+  the compiler hash and the plugin's trailer.
+- **Seven members reproduced** by the self-built compiler apart from
+  `info.compiler.hash` (`scripts/n0_reproduce.py --names`,
+  `experiments/n1/reproduce.json`); the prediction, committed first, is
+  confirmed 7 of 7.
+- **The cross-check** (`scripts/n1_crosscheck.py`,
+  `experiments/n1/crosscheck.json`, `test/Python/test_n1_crosscheck.py`):
+  every decoded field of the seven blobs agrees with Intel's generated
+  classes; every fact is checked on all seven, 153 field rows checked and
+  301 not exercised. Two notes were corrected with their evidence (D-0104,
+  D-0105). N1 ran nothing on the NPU.
+
 ### Phase N0: Intel's NPU compiler built from source
 
 - **The sources of the installed PLUGIN compiler, pinned with evidence**
