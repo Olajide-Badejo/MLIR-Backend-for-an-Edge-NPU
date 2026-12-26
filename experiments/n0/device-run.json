@@ -1,0 +1,392 @@
+{
+  "schema": "n0-device-run/1",
+  "prediction_id": "n0-device-run",
+  "prediction_sha": "3b14266ffbb092df21f2aa4da27f845daf6b3ab2",
+  "member": "mb_conv_c64_h56_k3_f16",
+  "manifest": {
+    "git_sha": "de284d71456f0237f85734e771906ceb71a359e2",
+    "git_dirty": false,
+    "timestamp_utc": "2026-12-26T19:50:00+00:00",
+    "os": "Windows-11-10.0.26300-SP0",
+    "python": "3.12.10",
+    "cpu_model": "Intel(R) Core(TM) Ultra 9 386H",
+    "openvino_version": "2026.5.1",
+    "npu_run": {
+      "name": "npu-run.exe",
+      "sha256": "3a9de336cfde9b19dc317a426718b6bc245561a53ba7fb26ff4b29c225d5e060",
+      "git_sha": "051303250dc015bceed369b259525f509e0fe787",
+      "git_dirty": "false",
+      "driver_umd_file_version": "32.0.100.4841",
+      "driver_api_version": "1.16"
+    },
+    "driver_as_npu_run_loaded_it": {
+      "umd_file_version": "32.0.100.4841",
+      "api_version": "1.16",
+      "same_in_every_run": true
+    },
+    "p4_environment": {
+      "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+      "compiler_type": "PLUGIN",
+      "compiler_version": 524293,
+      "driver_version": 1004841,
+      "device_architecture": "5010"
+    },
+    "installed_compiler_sha256": "095a8e0e056477d30a082534d2863a9beca605c16ea0b0c7bebc83d2abb557da",
+    "selfbuilt_compiler_sha256": "ec86586dc64e91d96aecef06daa13e91b76e18d101c98c316f2a6052f906c1ea",
+    "reproduce_sha256": "5e80b346640adfedd588cdbdf537ef6e6dba007d839c4ebe7da21e6356ea4038",
+    "blobs": {
+      "installed": {
+        "file": "mb_conv_c64_h56_k3_f16.installed.blob",
+        "sha256": "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+        "bytes": 118913
+      },
+      "selfbuilt": {
+        "file": "mb_conv_c64_h56_k3_f16.selfbuilt.blob",
+        "sha256": "000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e",
+        "bytes": 118913
+      }
+    }
+  },
+  "power_source": {
+    "source": "ac",
+    "battery_percent": 95,
+    "api": "GetSystemPowerStatus"
+  },
+  "guard": {
+    "checks": {
+      "installed_is_known_good": true,
+      "selfbuilt_sha256_as_given": true,
+      "size_equal": true,
+      "section_table_equal": true,
+      "differences_only_in_compiler_hash": true
+    },
+    "comparison": {
+      "identical": false,
+      "size_equal": true,
+      "bytes": [
+        118913,
+        118913
+      ],
+      "sha256": [
+        "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+        "000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e"
+      ],
+      "compiler_hash": [
+        "a6ffbeaded9b79319325eb920a191e3a044e1212",
+        "2504676f126743605ce9551f23d108775e32e262"
+      ],
+      "differing_bytes": 38,
+      "differing_ranges": [
+        [
+          113136,
+          113173
+        ],
+        [
+          113174,
+          113175
+        ]
+      ],
+      "differing_bytes_by_region": {
+        "info.compiler.hash": 38
+      },
+      "sections": [
+        45,
+        45
+      ],
+      "differing_sections": [
+        {
+          "index": 23,
+          "name": "info.compiler.hash",
+          "differs_in": [
+            "content"
+          ]
+        }
+      ]
+    }
+  },
+  "inputs": {
+    "seeds": [
+      20261223,
+      20261224,
+      20261225
+    ],
+    "generator": "npu_frontend.mapping_cases.seeded_inputs"
+  },
+  "npu_run": {
+    "warmup": 1,
+    "timed_runs": 2,
+    "order": [
+      "installed_before",
+      "selfbuilt",
+      "installed_after"
+    ]
+  },
+  "runs": [
+    {
+      "position": 1,
+      "label": "installed_before",
+      "blob": "installed",
+      "seed": 20261223,
+      "command": "C:\\dev\\npu-mlir\\build\\bin\\npu-run.exe C:\\dev\\n0\\work\\reproduce\\mb_conv_c64_h56_k3_f16.installed.blob --input input=C:\\dev\\n0\\work\\device-run\\inputs\\20261223\\input_input.npy --output-dir C:\\dev\\n0\\work\\device-run\\runs\\installed_before_20261223 --warmup 1 --iterations 2 --hash-outputs --timeout-ms 10000 --setup-timeout-ms 120000 --json C:\\dev\\n0\\work\\device-run\\runs\\installed_before_20261223\\npu_run.json --quiet",
+      "ok": true,
+      "outputs": [
+        {
+          "dtype": "float16",
+          "shape": [
+            1,
+            64,
+            56,
+            56
+          ],
+          "sha256": "6fb5925bd643f73cc9ad613c481a461dd5fa657f5e5c5c71aceedfb936407a5c"
+        }
+      ],
+      "timed_runs": 2,
+      "deterministic_within_invocation": true,
+      "device_us_median": 146.015625
+    },
+    {
+      "position": 2,
+      "label": "installed_before",
+      "blob": "installed",
+      "seed": 20261224,
+      "command": "C:\\dev\\npu-mlir\\build\\bin\\npu-run.exe C:\\dev\\n0\\work\\reproduce\\mb_conv_c64_h56_k3_f16.installed.blob --input input=C:\\dev\\n0\\work\\device-run\\inputs\\20261224\\input_input.npy --output-dir C:\\dev\\n0\\work\\device-run\\runs\\installed_before_20261224 --warmup 1 --iterations 2 --hash-outputs --timeout-ms 10000 --setup-timeout-ms 120000 --json C:\\dev\\n0\\work\\device-run\\runs\\installed_before_20261224\\npu_run.json --quiet",
+      "ok": true,
+      "outputs": [
+        {
+          "dtype": "float16",
+          "shape": [
+            1,
+            64,
+            56,
+            56
+          ],
+          "sha256": "4a444240276ba69367a3a667c68f6191b2ab6afcce864fc80592f5f31158fa55"
+        }
+      ],
+      "timed_runs": 2,
+      "deterministic_within_invocation": true,
+      "device_us_median": 117.05729166666666
+    },
+    {
+      "position": 3,
+      "label": "installed_before",
+      "blob": "installed",
+      "seed": 20261225,
+      "command": "C:\\dev\\npu-mlir\\build\\bin\\npu-run.exe C:\\dev\\n0\\work\\reproduce\\mb_conv_c64_h56_k3_f16.installed.blob --input input=C:\\dev\\n0\\work\\device-run\\inputs\\20261225\\input_input.npy --output-dir C:\\dev\\n0\\work\\device-run\\runs\\installed_before_20261225 --warmup 1 --iterations 2 --hash-outputs --timeout-ms 10000 --setup-timeout-ms 120000 --json C:\\dev\\n0\\work\\device-run\\runs\\installed_before_20261225\\npu_run.json --quiet",
+      "ok": true,
+      "outputs": [
+        {
+          "dtype": "float16",
+          "shape": [
+            1,
+            64,
+            56,
+            56
+          ],
+          "sha256": "f372cc757d72df668716022ae0b6026432a43ae2784d677a68bfffae7f3404fc"
+        }
+      ],
+      "timed_runs": 2,
+      "deterministic_within_invocation": true,
+      "device_us_median": 104.375
+    },
+    {
+      "position": 4,
+      "label": "selfbuilt",
+      "blob": "selfbuilt",
+      "seed": 20261223,
+      "command": "C:\\dev\\npu-mlir\\build\\bin\\npu-run.exe C:\\dev\\n0\\work\\reproduce\\mb_conv_c64_h56_k3_f16.selfbuilt.blob --input input=C:\\dev\\n0\\work\\device-run\\inputs\\20261223\\input_input.npy --output-dir C:\\dev\\n0\\work\\device-run\\runs\\selfbuilt_20261223 --warmup 1 --iterations 2 --hash-outputs --timeout-ms 10000 --setup-timeout-ms 120000 --json C:\\dev\\n0\\work\\device-run\\runs\\selfbuilt_20261223\\npu_run.json --quiet",
+      "ok": true,
+      "outputs": [
+        {
+          "dtype": "float16",
+          "shape": [
+            1,
+            64,
+            56,
+            56
+          ],
+          "sha256": "6fb5925bd643f73cc9ad613c481a461dd5fa657f5e5c5c71aceedfb936407a5c"
+        }
+      ],
+      "timed_runs": 2,
+      "deterministic_within_invocation": true,
+      "device_us_median": 110.41666666666667
+    },
+    {
+      "position": 5,
+      "label": "selfbuilt",
+      "blob": "selfbuilt",
+      "seed": 20261224,
+      "command": "C:\\dev\\npu-mlir\\build\\bin\\npu-run.exe C:\\dev\\n0\\work\\reproduce\\mb_conv_c64_h56_k3_f16.selfbuilt.blob --input input=C:\\dev\\n0\\work\\device-run\\inputs\\20261224\\input_input.npy --output-dir C:\\dev\\n0\\work\\device-run\\runs\\selfbuilt_20261224 --warmup 1 --iterations 2 --hash-outputs --timeout-ms 10000 --setup-timeout-ms 120000 --json C:\\dev\\n0\\work\\device-run\\runs\\selfbuilt_20261224\\npu_run.json --quiet",
+      "ok": true,
+      "outputs": [
+        {
+          "dtype": "float16",
+          "shape": [
+            1,
+            64,
+            56,
+            56
+          ],
+          "sha256": "4a444240276ba69367a3a667c68f6191b2ab6afcce864fc80592f5f31158fa55"
+        }
+      ],
+      "timed_runs": 2,
+      "deterministic_within_invocation": true,
+      "device_us_median": 101.82291666666667
+    },
+    {
+      "position": 6,
+      "label": "selfbuilt",
+      "blob": "selfbuilt",
+      "seed": 20261225,
+      "command": "C:\\dev\\npu-mlir\\build\\bin\\npu-run.exe C:\\dev\\n0\\work\\reproduce\\mb_conv_c64_h56_k3_f16.selfbuilt.blob --input input=C:\\dev\\n0\\work\\device-run\\inputs\\20261225\\input_input.npy --output-dir C:\\dev\\n0\\work\\device-run\\runs\\selfbuilt_20261225 --warmup 1 --iterations 2 --hash-outputs --timeout-ms 10000 --setup-timeout-ms 120000 --json C:\\dev\\n0\\work\\device-run\\runs\\selfbuilt_20261225\\npu_run.json --quiet",
+      "ok": true,
+      "outputs": [
+        {
+          "dtype": "float16",
+          "shape": [
+            1,
+            64,
+            56,
+            56
+          ],
+          "sha256": "f372cc757d72df668716022ae0b6026432a43ae2784d677a68bfffae7f3404fc"
+        }
+      ],
+      "timed_runs": 2,
+      "deterministic_within_invocation": true,
+      "device_us_median": 106.66666666666666
+    },
+    {
+      "position": 7,
+      "label": "installed_after",
+      "blob": "installed",
+      "seed": 20261223,
+      "command": "C:\\dev\\npu-mlir\\build\\bin\\npu-run.exe C:\\dev\\n0\\work\\reproduce\\mb_conv_c64_h56_k3_f16.installed.blob --input input=C:\\dev\\n0\\work\\device-run\\inputs\\20261223\\input_input.npy --output-dir C:\\dev\\n0\\work\\device-run\\runs\\installed_after_20261223 --warmup 1 --iterations 2 --hash-outputs --timeout-ms 10000 --setup-timeout-ms 120000 --json C:\\dev\\n0\\work\\device-run\\runs\\installed_after_20261223\\npu_run.json --quiet",
+      "ok": true,
+      "outputs": [
+        {
+          "dtype": "float16",
+          "shape": [
+            1,
+            64,
+            56,
+            56
+          ],
+          "sha256": "6fb5925bd643f73cc9ad613c481a461dd5fa657f5e5c5c71aceedfb936407a5c"
+        }
+      ],
+      "timed_runs": 2,
+      "deterministic_within_invocation": true,
+      "device_us_median": 103.93229166666667
+    },
+    {
+      "position": 8,
+      "label": "installed_after",
+      "blob": "installed",
+      "seed": 20261224,
+      "command": "C:\\dev\\npu-mlir\\build\\bin\\npu-run.exe C:\\dev\\n0\\work\\reproduce\\mb_conv_c64_h56_k3_f16.installed.blob --input input=C:\\dev\\n0\\work\\device-run\\inputs\\20261224\\input_input.npy --output-dir C:\\dev\\n0\\work\\device-run\\runs\\installed_after_20261224 --warmup 1 --iterations 2 --hash-outputs --timeout-ms 10000 --setup-timeout-ms 120000 --json C:\\dev\\n0\\work\\device-run\\runs\\installed_after_20261224\\npu_run.json --quiet",
+      "ok": true,
+      "outputs": [
+        {
+          "dtype": "float16",
+          "shape": [
+            1,
+            64,
+            56,
+            56
+          ],
+          "sha256": "4a444240276ba69367a3a667c68f6191b2ab6afcce864fc80592f5f31158fa55"
+        }
+      ],
+      "timed_runs": 2,
+      "deterministic_within_invocation": true,
+      "device_us_median": 104.53125
+    },
+    {
+      "position": 9,
+      "label": "installed_after",
+      "blob": "installed",
+      "seed": 20261225,
+      "command": "C:\\dev\\npu-mlir\\build\\bin\\npu-run.exe C:\\dev\\n0\\work\\reproduce\\mb_conv_c64_h56_k3_f16.installed.blob --input input=C:\\dev\\n0\\work\\device-run\\inputs\\20261225\\input_input.npy --output-dir C:\\dev\\n0\\work\\device-run\\runs\\installed_after_20261225 --warmup 1 --iterations 2 --hash-outputs --timeout-ms 10000 --setup-timeout-ms 120000 --json C:\\dev\\n0\\work\\device-run\\runs\\installed_after_20261225\\npu_run.json --quiet",
+      "ok": true,
+      "outputs": [
+        {
+          "dtype": "float16",
+          "shape": [
+            1,
+            64,
+            56,
+            56
+          ],
+          "sha256": "f372cc757d72df668716022ae0b6026432a43ae2784d677a68bfffae7f3404fc"
+        }
+      ],
+      "timed_runs": 2,
+      "deterministic_within_invocation": true,
+      "device_us_median": 115.15625
+    }
+  ],
+  "failure": null,
+  "per_seed": {
+    "20261223": {
+      "selfbuilt_equals_installed": true,
+      "installed_runs_agree": true,
+      "installed_vs_reference_interpreter": [
+        {
+          "name": "output",
+          "max_abs_error": 0.0019567151430237573,
+          "max_bound": 0.033332556753649524,
+          "max_discrete": 0.0,
+          "median_bound": 0.0043444678261503195,
+          "max_abs_reference": 6.541498812992359,
+          "ratio": 0.18700937390776554,
+          "passed": true
+        }
+      ]
+    },
+    "20261224": {
+      "selfbuilt_equals_installed": true,
+      "installed_runs_agree": true,
+      "installed_vs_reference_interpreter": [
+        {
+          "name": "output",
+          "max_abs_error": 0.001955137502591242,
+          "max_bound": 0.03233139404619196,
+          "max_discrete": 0.0,
+          "median_bound": 0.004311586509234569,
+          "max_abs_reference": 6.832392875017831,
+          "ratio": 0.16430750036410888,
+          "passed": true
+        }
+      ]
+    },
+    "20261225": {
+      "selfbuilt_equals_installed": true,
+      "installed_runs_agree": true,
+      "installed_vs_reference_interpreter": [
+        {
+          "name": "output",
+          "max_abs_error": 0.0019552959515749535,
+          "max_bound": 0.03299252543046782,
+          "max_discrete": 0.0,
+          "median_bound": 0.0043211898228099855,
+          "max_abs_reference": 7.244501275541552,
+          "ratio": 0.18590815393297602,
+          "passed": true
+        }
+      ]
+    }
+  },
+  "checks": {
+    "selfbuilt_equals_installed": true,
+    "installed_runs_agree": true,
+    "installed_within_tolerance": true,
+    "no_device_failure": true,
+    "deterministic_within_invocation": true
+  },
+  "passed": true
+}
