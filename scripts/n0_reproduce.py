@@ -44,6 +44,16 @@ openvino_intel_npu_compiler.dll \\
         --work-dir C:/dev/n0/work/reproduce --copies C:/dev/n0/ovcopy \\
         [--out experiments/n0/reproduce.json]
 
+N1 (Stage B) runs the same four arms for several members with ``--names``
+instead of ``--name``, and writes one document with a record per member
+(schema ``n1-reproduce/1``, default ``experiments/n1/reproduce.json``,
+prediction ``n1-blob-agreement``)::
+
+    python scripts/n0_reproduce.py --ir-dir C:/dev/n0/work/n1/ir \\
+        --names mb_conv_c64_h56_k3_f16 mb_conv_c24_h56_k1_f16 ... \\
+        --selfbuilt-dll ... --work-dir C:/dev/n0/work/n1/reproduce \\
+        --copies C:/dev/n0/ovcopy
+
 Blobs stay in the work directory; none is committed.
 """
 
@@ -65,6 +75,7 @@ from typing import Any
 
 REPO = Path(__file__).resolve().parents[1]
 PREDICTION_ID = "n0-blob-reproduction"
+N1_PREDICTION_ID = "n1-blob-agreement"
 COMPILER = "openvino_intel_npu_compiler.dll"
 LOADER = "openvino_intel_npu_compiler_loader.dll"
 PLUGIN = "openvino_intel_npu_plugin.dll"
@@ -412,23 +423,90 @@ def git(*args: str) -> str:
     ).stdout.strip()
 
 
+def check_hidden_path() -> None:
+    if Path(NO_DRIVER).exists():
+        raise SystemExit(
+            f"{NO_DRIVER} must not exist: it is the path that hides the NPU"
+        )
+
+
+def run_member(
+    args: argparse.Namespace, member: str, work: Path
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any], dict[str, Any]]:
+    """The four arms for one member: ``(arms, comparison, ref_dump, manifest)``.
+
+    The reference is npu-compile's blob in ``--ir-dir``; every arm's blob is
+    compared with it byte for byte and section by section.
+    """
+    ir_dir: Path = args.ir_dir
+    xml = ir_dir / f"{member}.xml"
+    reference_blob = ir_dir / f"{member}.blob"
+    npu_manifest: dict[str, Any] = json.loads(
+        (ir_dir / f"{member}.manifest.json").read_text("utf-8")
+    )
+    reference = reference_blob.read_bytes()
+    ref_dump = objdump(args.objdump, reference_blob)
+    arms: dict[str, Any] = {}
+    comparison: dict[str, Any] = {}
+    for name, package, hidden in ARMS:
+        blob_out = work / f"{member}.{name}.blob"
+        blob_out.unlink(missing_ok=True)
+        pythonpath = None if package == "installed" else args.copies / package
+        record = run_child(xml, blob_out, pythonpath, hidden)
+        arms[name] = record
+        print(
+            f"{member} {name}: {'ok' if record['ok'] else 'FAILED'} "
+            f"{record.get('blob_sha256', '')}"
+        )
+        if record["ok"]:
+            other = blob_out.read_bytes()
+            comparison[f"{name}_vs_installed"] = compare(
+                reference, other, ref_dump, objdump(args.objdump, blob_out)
+            )
+        else:
+            comparison[f"{name}_vs_installed"] = None
+    return arms, comparison, ref_dump, npu_manifest
+
+
+def npu_compile_record(npu_manifest: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "git_sha": npu_manifest["git_sha"],
+        "pipeline": npu_manifest["pipeline"],
+        "model": npu_manifest["model"],
+        "ir": npu_manifest["ir"],
+        "blob": npu_manifest["blob"],
+        "environment": npu_manifest["environment"],
+    }
+
+
+def isolation(arms: dict[str, Any]) -> dict[str, Any]:
+    return {
+        name: {
+            "npu_hidden": hidden,
+            "npu_driver_loaded": (
+                bool(arms[name]["modules"]["npu_driver"]) if arms[name]["ok"] else None
+            ),
+        }
+        for name, _, hidden in ARMS
+    }
+
+
+def write_document(document: dict[str, Any], out: Path) -> None:
+    text = json.dumps(document, indent=2, sort_keys=False) + "\n"
+    if "\\Users\\" in text or "/Users/" in text:
+        raise SystemExit("refusing to write a user profile path")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(text, encoding="utf-8", newline="\n")
+
+
 def parent(args: argparse.Namespace) -> int:
     sys.path.insert(0, str(REPO / "python"))
     from npu_bench import predictions
     from npu_compile import pins
 
-    ir_dir: Path = args.ir_dir
-    xml = ir_dir / f"{args.name}.xml"
-    reference_blob = ir_dir / f"{args.name}.blob"
-    npu_manifest = json.loads(
-        (ir_dir / f"{args.name}.manifest.json").read_text("utf-8")
-    )
     work: Path = args.work_dir
     work.mkdir(parents=True, exist_ok=True)
-    if Path(NO_DRIVER).exists():
-        raise SystemExit(
-            f"{NO_DRIVER} must not exist: it is the path that hides the NPU"
-        )
+    check_hidden_path()
 
     source = installed_package()
     copies = {
@@ -438,26 +516,7 @@ def parent(args: argparse.Namespace) -> int:
     installed_dll = sha256_file(source / "libs" / COMPILER)
     selfbuilt_dll = sha256_file(args.selfbuilt_dll)
 
-    reference = reference_blob.read_bytes()
-    ref_dump = objdump(args.objdump, reference_blob)
-    arms: dict[str, Any] = {}
-    comparison: dict[str, Any] = {}
-    for name, package, hidden in ARMS:
-        blob_out = work / f"{args.name}.{name}.blob"
-        blob_out.unlink(missing_ok=True)
-        pythonpath = None if package == "installed" else args.copies / package
-        record = run_child(xml, blob_out, pythonpath, hidden)
-        arms[name] = record
-        print(
-            f"{name}: {'ok' if record['ok'] else 'FAILED'} {record.get('blob_sha256', '')}"
-        )
-        if record["ok"]:
-            other = blob_out.read_bytes()
-            comparison[f"{name}_vs_installed"] = compare(
-                reference, other, ref_dump, objdump(args.objdump, blob_out)
-            )
-        else:
-            comparison[f"{name}_vs_installed"] = None
+    arms, comparison, ref_dump, npu_manifest = run_member(args, args.name, work)
 
     identical = bool(
         comparison["selfbuilt_vs_installed"]
@@ -478,14 +537,7 @@ def parent(args: argparse.Namespace) -> int:
             "python": platform.python_version(),
             "os": platform.platform(),
             "config": pins.compile_config(offline=True),
-            "npu_compile": {
-                "git_sha": npu_manifest["git_sha"],
-                "pipeline": npu_manifest["pipeline"],
-                "model": npu_manifest["model"],
-                "ir": npu_manifest["ir"],
-                "blob": npu_manifest["blob"],
-                "environment": npu_manifest["environment"],
-            },
+            "npu_compile": npu_compile_record(npu_manifest),
             "installed_compiler_sha256": installed_dll,
             "selfbuilt_compiler_sha256": selfbuilt_dll,
             "build_record_sha256": (
@@ -500,17 +552,7 @@ def parent(args: argparse.Namespace) -> int:
         "arms": arms,
         "comparison": comparison,
         "prediction": verdict(comparison),
-        "device_isolation": {
-            name: {
-                "npu_hidden": hidden,
-                "npu_driver_loaded": (
-                    bool(arms[name]["modules"]["npu_driver"])
-                    if arms[name]["ok"]
-                    else None
-                ),
-            }
-            for name, _, hidden in ARMS
-        },
+        "device_isolation": isolation(arms),
         "device_run": {
             "allowed": identical,
             "ran": False,
@@ -522,13 +564,86 @@ def parent(args: argparse.Namespace) -> int:
             ),
         },
     }
-    text = json.dumps(document, indent=2, sort_keys=False) + "\n"
-    if "\\Users\\" in text or "/Users/" in text:
-        raise SystemExit("refusing to write a user profile path")
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(text, encoding="utf-8", newline="\n")
+    write_document(document, args.out)
     print(
         f"wrote {args.out}; prediction confirmed: {document['prediction']['confirmed']}"
+    )
+    return 0
+
+
+def parent_many(args: argparse.Namespace) -> int:
+    """N1, Stage B: the four arms for each of ``--names``, one document."""
+    sys.path.insert(0, str(REPO / "python"))
+    from npu_bench import predictions
+    from npu_compile import pins
+
+    work: Path = args.work_dir
+    work.mkdir(parents=True, exist_ok=True)
+    check_hidden_path()
+    source = installed_package()
+    copies = {
+        "control": prepare_copy(source, args.copies, "control", None),
+        "selfbuilt": prepare_copy(source, args.copies, "selfbuilt", args.selfbuilt_dll),
+    }
+    members: dict[str, Any] = {}
+    objdump_tool: Any = None
+    for member in args.names:
+        arms, comparison, ref_dump, npu_manifest = run_member(args, member, work)
+        objdump_tool = ref_dump.get("tool")
+        checks = verdict(comparison)
+        selfbuilt = comparison["selfbuilt_vs_installed"]
+        members[member] = {
+            "npu_compile": npu_compile_record(npu_manifest),
+            "installed_blob_sha256": (
+                selfbuilt["sha256"][0] if selfbuilt else npu_manifest["blob"]["sha256"]
+            ),
+            "selfbuilt_blob_sha256": selfbuilt["sha256"][1] if selfbuilt else None,
+            "arms": arms,
+            "comparison": comparison,
+            "verdict": {"checks": checks["checks"], "agrees": checks["confirmed"]},
+            "device_isolation": isolation(arms),
+        }
+    agreeing = [m for m, rec in members.items() if rec["verdict"]["agrees"]]
+    document = {
+        "schema": "n1-reproduce/1",
+        "prediction_id": N1_PREDICTION_ID,
+        "prediction_sha": predictions.landing_sha(N1_PREDICTION_ID),
+        "manifest": {
+            "git_sha": git("rev-parse", "HEAD"),
+            "git_dirty": bool(git("status", "--porcelain", "--untracked-files=no")),
+            "timestamp_utc": datetime.datetime.now(datetime.UTC).isoformat(
+                timespec="seconds"
+            ),
+            "python": platform.python_version(),
+            "os": platform.platform(),
+            "config": pins.compile_config(offline=True),
+            "installed_compiler_sha256": sha256_file(source / "libs" / COMPILER),
+            "selfbuilt_compiler_sha256": sha256_file(args.selfbuilt_dll),
+            "build_record_sha256": (
+                sha256_file(REPO / "experiments" / "n0" / "build.json")
+                if (REPO / "experiments" / "n0" / "build.json").exists()
+                else None
+            ),
+            "objdump": objdump_tool,
+            "no_driver_path": NO_DRIVER,
+        },
+        "copies": copies,
+        "members": members,
+        "summary": {
+            "members": list(members),
+            "agreeing": agreeing,
+            "agreeing_count": len(agreeing),
+            "differing": [m for m in members if m not in agreeing],
+        },
+        "device_run": {
+            "ran": False,
+            "reason": "N1 compiles only; nothing runs on the NPU",
+        },
+    }
+    write_document(document, args.out)
+    print(
+        f"wrote {args.out}; {len(agreeing)} of {len(members)} members agree apart "
+        f"from {HASH_SECTION}"
     )
     return 0
 
@@ -542,23 +657,27 @@ def main(argv: list[str] | None = None) -> int:
     one.add_argument("--repeats", type=int, default=2)
     parser.add_argument("--ir-dir", type=Path)
     parser.add_argument("--name")
+    parser.add_argument("--names", nargs="+", help="N1: several members, one document")
     parser.add_argument("--selfbuilt-dll", type=Path)
     parser.add_argument("--work-dir", type=Path)
     parser.add_argument("--copies", type=Path)
     parser.add_argument(
         "--objdump", type=Path, default=REPO / "build" / "bin" / "npu-objdump.exe"
     )
-    parser.add_argument(
-        "--out", type=Path, default=REPO / "experiments" / "n0" / "reproduce.json"
-    )
+    parser.add_argument("--out", type=Path)
     args = parser.parse_args(argv)
     if args.mode == "child":
         return child(args)
+    if args.name and args.names:
+        parser.error("give --name or --names, not both")
+    if args.out is None:
+        phase = "n1" if args.names else "n0"
+        args.out = REPO / "experiments" / phase / "reproduce.json"
     missing = [
         flag
         for flag, value in (
             ("--ir-dir", args.ir_dir),
-            ("--name", args.name),
+            ("--name or --names", args.name or args.names),
             ("--selfbuilt-dll", args.selfbuilt_dll),
             ("--work-dir", args.work_dir),
             ("--copies", args.copies),
@@ -567,7 +686,7 @@ def main(argv: list[str] | None = None) -> int:
     ]
     if missing:
         parser.error(f"missing {', '.join(missing)}")
-    return parent(args)
+    return parent_many(args) if args.names else parent(args)
 
 
 if __name__ == "__main__":
