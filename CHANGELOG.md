@@ -28,7 +28,12 @@ is released.
   `info.compiler.hash`, the compiler's commit id. The prediction was
   committed first and is confirmed (`scripts/n0_reproduce.py`,
   `experiments/n0/reproduce.json`). The self-built compiler runs with the
-  NPU hidden from its process, and nothing self-built ran on the NPU.
+  NPU hidden from its process.
+- **The self-built blob on the NPU, once, with the owner's approval**
+  (`scripts/n0_device_run.py`, `experiments/n0/device-run.json`): after a
+  guard that allows only differences inside `info.compiler.hash`, its
+  output equals the installed blob's byte for byte on three seeded
+  inputs, and the prediction, committed first, is confirmed.
 - **`docs/OPTION2.md`**: what Option 2 is, N0's result, the build recipe
   and the device recovery steps for the owner.
 - **Upstream build defects**, worked around and not reported: D-0102

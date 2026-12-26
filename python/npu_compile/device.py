@@ -41,7 +41,7 @@ class DeviceTimeout(RuntimeError):
     """The NPU did not answer within a timeout."""
 
 
-def run_npu_run(
+def npu_run_command(
     blob: Path,
     feed: Mapping[str, Path],
     out: Path,
@@ -49,9 +49,11 @@ def run_npu_run(
     warmup: int = 1,
     iterations: int = 5,
     profile: bool = False,
-) -> tuple[list[np.ndarray], dict[str, Any]]:
-    """The blob through npu-run; its outputs (in order) and its JSON report."""
-    out.mkdir(parents=True, exist_ok=True)
+) -> list[str]:
+    """The npu-run command `run_npu_run` runs, with both of its timeouts.
+
+    Building it touches nothing: a dry run can print exactly what a real run
+    would start."""
     report_path = out / "npu_run.json"
     command = [str(find_tool("npu-run")), str(blob)]
     for key, path in feed.items():
@@ -65,6 +67,24 @@ def run_npu_run(
     ]  # fmt: skip
     if profile:
         command.append("--profile")
+    return command
+
+
+def run_npu_run(
+    blob: Path,
+    feed: Mapping[str, Path],
+    out: Path,
+    *,
+    warmup: int = 1,
+    iterations: int = 5,
+    profile: bool = False,
+) -> tuple[list[np.ndarray], dict[str, Any]]:
+    """The blob through npu-run; its outputs (in order) and its JSON report."""
+    out.mkdir(parents=True, exist_ok=True)
+    report_path = out / "npu_run.json"
+    command = npu_run_command(
+        blob, feed, out, warmup=warmup, iterations=iterations, profile=profile
+    )
     try:
         completed = subprocess.run(
             command,

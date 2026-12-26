@@ -8007,3 +8007,52 @@ here. FASTLINK's DLL was not compared with a full PDB link's.
 **The release line.** The owner decided at N0 (2026-12-25) that Option 2
 releases on the 3.x line: the backend is additive and opt-in, and nothing
 in 3.0.0 breaks.
+
+### N0, continued: the self-built blob on the NPU, once
+
+**Why it ran at all.** N0's rule allowed a self-built blob on the device
+only when byte identical to the installed compiler's, and a self-built
+blob never can be: it carries its compiler's commit in
+`info.compiler.hash`. The owner approved running the one N0 blob
+(`mb_conv_c64_h56_k3_f16` at `-O0`) once, attended, so the spec's N0 gate,
+"a self-built blob runs and matches the driver-built output", could be
+answered on the device and not only by bytes. Branch
+`phase/v3-n0c-device-run` from the N0 merge (113a8fb).
+
+**The prediction first** (3b14266): the self-built outputs byte equal to
+the installed outputs for every input, the two installed runs byte equal,
+the installed outputs within the derived tolerance, no device failure. I
+gave it about 90 percent; the likeliest failure was a driver that reads
+the compiler hash and refuses or treats the blob differently.
+
+**The harness** (de284d7, `scripts/n0_device_run.py`) reuses
+`n0_reproduce`'s section diff and `npu_agreement`'s inputs, tolerance
+check and npu-run invocation. A guard runs before any device contact and
+refuses, with exit 2, unless the installed blob is the one P4 ran
+(`suite_o0.json`), the self-built blob's sha256 is the one given, the
+sizes and section tables match, and every differing byte lies inside
+`info.compiler.hash`; its tests use copies of the committed fixture blob.
+The npu-run command builder moved out of `run_npu_run` into
+`npu_compile.device.npu_run_command`, so the dry run prints exactly the
+commands the real run starts. Part 1 touched nothing on the device; the
+dry run passed the guard.
+
+**The run.** The orchestrator ran it on 2026-12-26 at de284d7, clean tree,
+on AC, the owner at the laptop, nothing else on the NPU: about six
+seconds, exit 0. Nine npu-run calls (installed, self-built, installed;
+seeds 20261223 to 20261225), each with one warmup and two timed runs
+under npu-run's timeouts. For each seed the three outputs have the same
+sha256, every call was deterministic within itself, and the installed
+output's worst ratio to the reference interpreter's bound is 0.187, 0.164
+and 0.186, the first matching P4's 0.187 for the same seed. Device
+medians were 101.8 to 146.0 microseconds, the largest on the first call.
+The driver, `npu_level_zero_umd.dll` 32.0.100.4841, ran the blob naming
+the public commit exactly as it ran Intel's. Prediction confirmed
+(`experiments/n0/device-run.json`, ee01201, committed as written).
+
+**What it settles and what it does not.** N0's open question is closed
+for this blob: the driver did not treat it differently for its compiler
+hash. It does not show that another self-built blob, model or option
+behaves the same, and the approval covered this one blob only; later N
+phase blobs need the owner's approval before they run on the device. No
+defect.

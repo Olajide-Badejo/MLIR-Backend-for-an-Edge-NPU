@@ -264,3 +264,32 @@ released.
   that produced the installed blob.
 - The evidence script and the build record rerun from the clones, so the
   table and the build can be redone for a later OpenVINO release.
+
+## Addendum (2026-12-26): Device run
+
+The owner approved running the self-built blob for
+`mb_conv_c64_h56_k3_f16` on the NPU once, attended, and it ran on
+2026-12-26 (`scripts/n0_device_run.py` at de284d7,
+`experiments/n0/device-run.json`). The prediction
+(`experiments/predictions/n0-device-run.md`, committed at 3b14266 before
+the run) is confirmed on every count:
+
+- the guard passed before any device contact: the installed blob is the
+  one of `experiments/p4/suite_o0.json`, the two blobs have the same size
+  and section table, and the 38 differing bytes all lie in
+  `info.compiler.hash`;
+- npu-run ran the installed blob, the self-built blob and the installed
+  blob again on three seeded inputs (seeds 20261223 to 20261225), nine
+  calls with no timeout or failure;
+- for every input the self-built output is byte equal to the installed
+  output, the two installed runs agree byte for byte, and the installed
+  output is within the derived FP16 tolerance of the reference
+  interpreter (worst ratio 0.187).
+
+So the driver does not treat a blob differently for the commit in
+`info.compiler.hash`, at least for this blob and driver
+(`npu_level_zero_umd.dll` 32.0.100.4841): the N0 gate, "a self-built
+blob runs and matches the driver-built output", is met. The second
+consequence above is answered for this blob only. The approval covered
+this one blob; every later N phase blob needs its own approval before it
+runs on the device.
