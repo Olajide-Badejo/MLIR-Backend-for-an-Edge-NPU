@@ -289,6 +289,160 @@ def ir_diff(a: str, b: str, limit: int = 40) -> dict[str, Any]:
     }
 
 
+_DECLARE = re.compile(
+    r"^\s*(?P<ssa>%\S+) = const\.Declare (?P<final>.+?) = "
+    r"(?P<base>dense<[^>]*>) : (?P<base_type>tensor<[^>]*>)"
+    r"(?:, \[(?P<transformations>.*)\])?$"
+)
+
+
+_ELEMENT = {"f16": "<f2", "f32": "<f4"}
+
+
+def base_array(base: str, base_type: str) -> Any:
+    """A constant's base value as a numpy array (f16 or f32 tensors, in hex
+    or decimal form, as MLIR prints them)."""
+    import numpy as np
+
+    found = re.fullmatch(r"tensor<((?:\d+x)*)(f16|f32)>", base_type)
+    if not found:
+        raise ValueError(f"not a float tensor type: {base_type}")
+    shape = [int(d) for d in found.group(1).split("x") if d]
+    dtype = np.dtype(_ELEMENT[found.group(2)])
+    body = base[len("dense<") : -1]
+    if body.startswith('"0x'):
+        data = np.frombuffer(bytes.fromhex(body[3:-1]), dtype=dtype)
+    else:
+        numbers = [float(x) for x in re.findall(r"[-+0-9.eEinfa]+", body) if x]
+        data = np.array(numbers, dtype=dtype)
+    count = int(np.prod(shape)) if shape else 1
+    if data.size == 1 and count != 1:
+        data = np.full(count, data[0], dtype=dtype)
+    return data.reshape(shape)
+
+
+#: One transformation: a map (whose ``->`` holds a ``>``) or a bracketed list.
+_TRANSFORM = re.compile(
+    r"#const\.(\w+)<("
+    r"affine_map<\([^)]*\) -> \([^)]*\)>"
+    r"|\[[^\]]*\](?:, \[[^\]]*\])*"
+    r"|[^<>]*"
+    r")>"
+)
+
+
+def split_transformations(text: str) -> list[tuple[str, str]]:
+    return [(m.group(1), m.group(2)) for m in _TRANSFORM.finditer(text or "")]
+
+
+def apply_transformations(array: Any, steps: list[tuple[str, str]]) -> Any:
+    """Reshape and Transpose, the two Intel constant transformations the
+    emitter's constants carry before the common suffix."""
+    import numpy as np
+
+    for kind, argument in steps:
+        if kind == "Reshape":
+            array = array.reshape([int(x) for x in re.findall(r"-?\d+", argument)])
+        elif kind == "Transpose":
+            found = re.fullmatch(
+                r"affine_map<\(([^)]*)\) -> \(([^)]*)\)>", argument.strip()
+            )
+            if not found:
+                raise ValueError(f"cannot read the permutation {argument}")
+            dims = [d.strip() for d in found.group(1).split(",")]
+            order = [dims.index(d.strip()) for d in found.group(2).split(",")]
+            array = np.transpose(array, order)
+        else:
+            raise ValueError(f"no evaluator for #const.{kind}")
+    return array
+
+
+def same_constant(pair: dict[str, Any], bases: tuple[str, str]) -> dict[str, Any]:
+    """Whether two lazy constants hold the same value: the transformation
+    lists' common suffix is set aside, the remaining prefixes are applied
+    to each base, and the two results are compared element by element (bit
+    for bit) and by shape."""
+    left = split_transformations(pair["transformations"][0])
+    right = split_transformations(pair["transformations"][1])
+    common = 0
+    while (
+        common < min(len(left), len(right))
+        and left[len(left) - 1 - common] == right[len(right) - 1 - common]
+    ):
+        common += 1
+    try:
+        a = apply_transformations(
+            base_array(bases[0], pair["base_type"][0]), left[: len(left) - common]
+        )
+        b = apply_transformations(
+            base_array(bases[1], pair["base_type"][1]), right[: len(right) - common]
+        )
+    except ValueError as exc:
+        return {"evaluated": False, "reason": str(exc)}
+    return {
+        "evaluated": True,
+        "common_suffix": common,
+        "prefixes": [left[: len(left) - common], right[: len(right) - common]],
+        "shape_after_prefix": [list(a.shape), list(b.shape)],
+        "equal": a.shape == b.shape and a.tobytes() == b.tobytes(),
+    }
+
+
+def constant_differences(a: str, b: str) -> dict[str, Any]:
+    """Two modules' ``const.Declare`` ops, pair by pair in order, and their
+    other lines. Intel's constants are lazy: a base value and a list of
+    transformations applied when the constant is materialised, so two
+    constants of one final type can hold different bases and lists. Returns
+    whether every non-constant line is equal, and for each pair whose text
+    differs: the final type of each and each base's type, data sha256 and
+    transformation list."""
+
+    def split(text: str) -> tuple[list[str], list[re.Match[str]]]:
+        others, declares = [], []
+        for line in normalize_ir(text):
+            found = _DECLARE.match(line)
+            if found:
+                declares.append(found)
+            else:
+                others.append(line)
+        return others, declares
+
+    left_other, left = split(a)
+    right_other, right = split(b)
+    pairs: list[dict[str, Any]] = []
+    for x, y in zip(left, right, strict=False):
+        if x.group(0) == y.group(0):
+            continue
+        pairs.append(
+            {
+                "ssa": [x["ssa"], y["ssa"]],
+                "final_type": [x["final"], y["final"]],
+                "final_type_equal": x["final"] == y["final"],
+                "base_type": [x["base_type"], y["base_type"]],
+                "base_sha256": [
+                    sha256_bytes(x["base"].encode()),
+                    sha256_bytes(y["base"].encode()),
+                ],
+                "transformations": [
+                    x["transformations"] or "",
+                    y["transformations"] or "",
+                ],
+            }
+        )
+        pairs[-1]["same_value"] = same_constant(pairs[-1], (x["base"], y["base"]))
+    return {
+        "constants": [len(left), len(right)],
+        "other_lines_equal": left_other == right_other,
+        "differing_constants": pairs,
+        "only_constant_bases_and_transformations_differ": left_other == right_other
+        and len(left) == len(right)
+        and all(p["final_type_equal"] and p["ssa"][0] == p["ssa"][1] for p in pairs),
+        "every_differing_constant_holds_the_same_value": all(
+            p["same_value"].get("equal") for p in pairs
+        ),
+    }
+
+
 def decode_differences(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
     """Descriptor by descriptor: two ``npu-objdump --json --decode``
     documents' ``decode`` members, compared field by field."""
@@ -683,6 +837,254 @@ def stage_a(args: argparse.Namespace) -> int:
 
 
 # =============================================================================
+# Stage C: compile and compare.
+# =============================================================================
+
+_DUMP_BANNER = re.compile(r"^// -----// IR Dump Before .*$", re.MULTILINE)
+
+
+def printed_module(log: str) -> str:
+    """The module vpux-opt printed before the pass (the text after the one
+    ``IR Dump Before`` banner), or empty."""
+    found = list(_DUMP_BANNER.finditer(log))
+    if not found:
+        return ""
+    return log[found[-1].end() :].strip() + "\n"
+
+
+def verdict(elf: dict[str, Any], packaged: dict[str, Any] | None) -> dict[str, Any]:
+    """Whether the hybrid blob is the installed one apart from the hash."""
+    equal = bool(packaged and packaged["equal_apart_from_compiler_hash"])
+    return {
+        "elf_size_equal": elf["size_equal"],
+        "packaged": packaged is not None,
+        "equal_apart_from_compiler_hash": equal,
+        "code_identical_to_installed": equal,
+    }
+
+
+def compile_member(args: argparse.Namespace, name: str) -> dict[str, Any]:
+    work: Path = args.work_dir.resolve()
+    installed_dir, hybrid_dir, view = work / "installed", work / "hybrid", work / "view"
+    view.mkdir(parents=True, exist_ok=True)
+    installed_run = npu_compile(name, installed_dir)
+    hybrid_run = npu_compile(name, hybrid_dir, "--backend", "hybrid")
+    record: dict[str, Any] = {
+        "installed": {k: v for k, v in installed_run.items() if k != "manifest"},
+        "hybrid": {k: v for k, v in hybrid_run.items() if k != "manifest"},
+    }
+    if installed_run["returncode"] != 0 or hybrid_run["returncode"] != 0:
+        record["ok"] = False
+        return record
+    good = known_good(name)
+    installed_manifest = installed_run["manifest"]
+    hybrid_manifest = hybrid_run["manifest"]
+    installed_path = installed_dir / f"{name}.blob"
+    installed = installed_path.read_bytes()
+    elf_path = hybrid_dir / f"{name}.blob"
+    elf = elf_path.read_bytes()
+    record["installed"].update(
+        {
+            "blob_sha256": installed_manifest["blob"]["sha256"],
+            "blob_bytes": installed_manifest["blob"]["bytes"],
+            "deterministic": installed_manifest["compiles"]["offline"]["deterministic"],
+            "known_good": good,
+            "is_known_good": good is not None
+            and installed_manifest["blob"]["sha256"] == good["sha256"],
+            "npu_device_present": installed_manifest["environment"][
+                "npu_device_present"
+            ],
+            "container": container(installed),
+        }
+    )
+    record["hybrid"].update(
+        {
+            "elf_sha256": hybrid_manifest["blob"]["sha256"],
+            "elf_bytes": hybrid_manifest["blob"]["bytes"],
+            "deterministic": hybrid_manifest["compiles"]["hybrid"]["deterministic"],
+            "backend_ms": hybrid_manifest["compiles"]["hybrid"]["ms"],
+            "ie_mlir_sha256": hybrid_manifest["ir"]["ie_mlir_sha256"],
+            "same_front_half": all(
+                installed_manifest["ir"][key] == hybrid_manifest["ir"][key]
+                for key in ("npu_mlir_sha256", "ovir_mlir_sha256", "xml_sha256")
+            ),
+            "commands": hybrid_manifest["hybrid"]["commands"],
+        }
+    )
+    elf_comparison = compare_elf(installed, elf)
+    record["elf_vs_installed_elf"] = elf_comparison
+    packaged = package(elf, installed)
+    packaged_record: dict[str, Any] | None = None
+    hybrid_blob = elf_path
+    if packaged is not None:
+        hybrid_blob = work / f"{name}.hybrid.blob"
+        hybrid_blob.write_bytes(packaged)
+        comparison = n0_reproduce.compare(
+            installed,
+            packaged,
+            n0_reproduce.objdump(args.objdump, installed_path),
+            n0_reproduce.objdump(args.objdump, hybrid_blob),
+        )
+        packaged_record = {
+            "file": hybrid_blob.name,
+            "sha256": sha256_bytes(packaged),
+            "bytes": len(packaged),
+            "comparison": comparison,
+            "equal_apart_from_compiler_hash": only_compiler_hash(comparison),
+        }
+    else:
+        record["by_section_bare_elf"] = n0_reproduce.compare(
+            installed[: container(installed)["elf_bytes"]],
+            elf,
+            n0_reproduce.objdump(args.objdump, installed_path),
+            n0_reproduce.objdump(args.objdump, elf_path),
+        )
+    record["packaged"] = packaged_record
+    record["decode"] = decode_differences(
+        objdump_json(args.objdump, installed_path, "--decode").get("decode", {}),
+        objdump_json(args.objdump, hybrid_blob, "--decode").get("decode", {}),
+    )
+
+    # The IR level: Intel's import of the same XML and the emitter's text,
+    # each at the IE entry and after every IE pass.
+    imported = view / f"{name}.import.ie.mlir"
+    record["ir"] = {
+        "import": run_tool(
+            import_command(
+                installed_dir / f"{name}.xml", imported, "--mlir-print-debuginfo"
+            )
+        )
+    }
+    emitter_ie = hybrid_dir / f"{name}.ie.mlir"
+    routes = {"import": imported, "emitter": emitter_ie}
+    after: dict[str, str] = {}
+    for route, source in routes.items():
+        stem = view / f"{name}.{route}"
+        result = to_elf(source, stem, print_before=FIRST_IE_TO_VPU_PASS)
+        log = Path(f"{stem}.log").read_text("utf-8", errors="replace")
+        after[route] = printed_module(log)
+        Path(f"{stem}.after_ie.mlir").write_text(
+            after[route], encoding="utf-8", newline="\n"
+        )
+        record["ir"][route] = result
+    record["ir"]["import_route_elf_vs_installed"] = (
+        compare_elf(installed, Path(f"{view / name}.import.elf").read_bytes())
+        if record["ir"]["import"].get("accepted")
+        else None
+    )
+    record["ir"]["emitter_route_elf_equals_hybrid_blob"] = (
+        record["ir"]["emitter"].get("elf_sha256") == hybrid_manifest["blob"]["sha256"]
+    )
+    record["ir"]["at_ie_entry"] = ir_diff(
+        imported.read_text("utf-8"), emitter_ie.read_text("utf-8")
+    )
+    record["ir"]["after_ie_passes"] = ir_diff(after["import"], after["emitter"])
+    record["ir"]["after_ie_passes_constants"] = constant_differences(
+        after["import"], after["emitter"]
+    )
+    record["verdict"] = verdict(elf_comparison, packaged_record)
+    record["approval_candidate"] = {
+        "file": hybrid_blob.name,
+        "sha256": sha256_file(hybrid_blob),
+        "bytes": hybrid_blob.stat().st_size,
+        "form": "packaged" if packaged_record else "bare ELF",
+        "code_identical_to_installed": record["verdict"]["code_identical_to_installed"],
+    }
+    record["ok"] = True
+    return record
+
+
+def compile_models(args: argparse.Namespace) -> int:
+    from npu_bench import predictions
+
+    args.work_dir.mkdir(parents=True, exist_ok=True)
+    members = {}
+    for name in args.names:
+        members[name] = compile_member(args, name)
+        v = members[name].get("verdict", {})
+        print(
+            f"{name}: ok={members[name]['ok']} "
+            f"equal_apart_from_hash={v.get('equal_apart_from_compiler_hash')}"
+        )
+    import openvino
+
+    manifest = base_manifest()
+    manifest["openvino_version"] = openvino.__version__
+    manifest["npu_objdump_sha256"] = sha256_file(args.objdump)
+    equal = [
+        n
+        for n, r in members.items()
+        if r.get("verdict", {}).get("equal_apart_from_compiler_hash")
+    ]
+    document = {
+        "schema": "n2-hybrid/1",
+        "prediction_id": PREDICTION_ID,
+        "prediction_sha": predictions.landing_sha(PREDICTION_ID),
+        "manifest": manifest,
+        "members": members,
+        "summary": {
+            "compiled": [n for n, r in members.items() if r.get("ok")],
+            "equal_apart_from_compiler_hash": equal,
+            "equal_count": len(equal),
+            "prediction_bracket": "2 of 2 equal apart from info.compiler.hash",
+            "prediction_confirmed": len(equal) == len(MODELS)
+            and set(args.names) == set(MODELS),
+            "approval_candidates": {
+                n: r["approval_candidate"]
+                for n, r in members.items()
+                if "approval_candidate" in r
+            },
+        },
+    }
+    write_document(document, args.out or OUT_DIR / "hybrid.json")
+    return 0 if all(r.get("ok") for r in members.values()) else 1
+
+
+def default_path(args: argparse.Namespace) -> int:
+    work: Path = args.work_dir.resolve()
+    members: dict[str, Any] = {}
+    for name in args.names:
+        run = npu_compile(name, work / name)
+        good = known_good(name)
+        entry = {k: v for k, v in run.items() if k != "manifest"}
+        if run["returncode"] == 0:
+            blob = run["manifest"]["blob"]
+            entry.update(
+                {
+                    "blob_sha256": blob["sha256"],
+                    "blob_bytes": blob["bytes"],
+                    "known_good": good,
+                    "unchanged": good is not None and blob["sha256"] == good["sha256"],
+                    "npu_device_present": run["manifest"]["environment"][
+                        "npu_device_present"
+                    ],
+                }
+            )
+        else:
+            entry["unchanged"] = False
+        members[name] = entry
+        print(f"{name}: unchanged={entry['unchanged']}")
+    manifest = base_manifest()
+    manifest["tools"] = {
+        tool: sha256_file(REPO / "build" / "bin" / f"{tool}.exe")
+        for tool in ("npu-opt", "npu-translate")
+    }
+    all_unchanged = all(e["unchanged"] for e in members.values())
+    document: dict[str, Any] = {
+        "schema": "n2-default-path/1",
+        "manifest": manifest,
+        "reference": "experiments/p4/suite_o0.json",
+        "members": members,
+        "summary": {
+            "unchanged": [n for n, e in members.items() if e["unchanged"]],
+            "all_unchanged": all_unchanged,
+        },
+    }
+    write_document(document, args.out or OUT_DIR / "default-path.json")
+    return 0 if all_unchanged else 1
+
+
+# =============================================================================
 # The command line.
 # =============================================================================
 
@@ -698,12 +1100,25 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--objdump", type=Path, default=objdump_default)
     a.add_argument("--out", type=Path)
 
+    c = sub.add_parser("compile", help="Stage C: hybrid against installed")
+    c.add_argument("--work-dir", type=Path, required=True)
+    c.add_argument("--names", nargs="+", default=list(MODELS))
+    c.add_argument("--objdump", type=Path, default=objdump_default)
+    c.add_argument("--out", type=Path)
+
+    d = sub.add_parser("default-path", help="default-path blobs against P4's")
+    d.add_argument("--work-dir", type=Path, required=True)
+    d.add_argument("--names", nargs="+", default=list(DEFAULT_PATH_MEMBERS))
+    d.add_argument("--out", type=Path)
+
     args = parser.parse_args(argv)
     if Path(NO_DRIVER).exists():
         raise SystemExit(f"{NO_DRIVER} must not exist: it hides the NPU")
     if args.command == "stage-a":
         return stage_a(args)
-    return 2
+    if args.command == "compile":
+        return compile_models(args)
+    return default_path(args)
 
 
 if __name__ == "__main__":

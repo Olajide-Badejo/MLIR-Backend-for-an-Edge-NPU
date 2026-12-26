@@ -501,6 +501,8 @@ def compile_onnx(
     repeats: int = DEFAULT_REPEATS,
     quantization: Quantization | None = None,
     optimization: Optimization | None = None,
+    backend: str = "openvino",
+    intel_tools: Path | None = None,
 ) -> dict[str, Any]:
     """The whole pipeline on one ONNX file; writes the files and the manifest.
 
@@ -508,7 +510,24 @@ def compile_onnx(
     ``device`` (the NPU present decides the platform), or ``both``, which
     compiles both ways, keeps the offline blob and records whether the two
     are byte identical (writing the device blob beside it when not).
+
+    ``backend`` is ``openvino`` (the default: OpenVINO's NPU plugin) or
+    ``hybrid`` (N2: this project's IE dialect text through Intel's self-built
+    backend, found in ``intel_tools``; `compile_onnx_hybrid`).
     """
+    if backend == "hybrid":
+        return compile_onnx_hybrid(
+            model_path,
+            out_dir,
+            name=name,
+            mode=mode,
+            repeats=repeats,
+            quantization=quantization,
+            optimization=optimization,
+            intel_tools=intel_tools,
+        )
+    if backend != "openvino":
+        raise CompileError(f"backend must be openvino or hybrid, not {backend!r}")
     import openvino as ov
 
     if mode not in ("offline", "device", "both"):
@@ -601,6 +620,128 @@ def compile_onnx(
             "file": blob_path.name,
             "sha256": kept.sha256,
             "bytes": len(kept.data),
+        },
+    }
+    (out_dir / f"{name}.manifest.json").write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    return manifest
+
+
+# =============================================================================
+# The hybrid backend (N2, ADR 0065).
+# =============================================================================
+
+HYBRID_SCHEMA: Final[str] = "npu-compile-manifest/1+hybrid"
+
+
+def compile_onnx_hybrid(
+    model_path: Path,
+    out_dir: Path,
+    *,
+    name: str | None = None,
+    mode: str = "offline",
+    repeats: int = DEFAULT_REPEATS,
+    quantization: Quantization | None = None,
+    optimization: Optimization | None = None,
+    intel_tools: Path | None = None,
+) -> dict[str, Any]:
+    """The front half as the default path runs it, then the hybrid backend
+    (`npu_compile.hybrid`): the IE dialect text and Intel's self-built
+    backend. Writes ``NAME.ie.mlir``, ``NAME.hybrid.elf.mlir``, the blob and
+    the manifest. No OpenVINO device query is made; only ``offline`` is a
+    mode here, since Intel's tools compile for the 5010 with no device."""
+    import openvino as ov
+
+    from . import hybrid
+
+    if mode != "offline":
+        raise CompileError(
+            f"backend: the hybrid backend compiles offline only, not in mode {mode}"
+        )
+    try:
+        tools = hybrid.IntelTools.locate(intel_tools)
+    except hybrid.HybridUnavailableError as exc:
+        raise CompilerUnavailableError(str(exc)) from exc
+    name = name or model_path.stem
+    model_bytes = model_path.read_bytes()
+    model = onnx.load_from_string(model_bytes)
+    if optimization is None:
+        optimization = Optimization("O0", quantization)
+    elif quantization is not None:
+        raise CompileError("give the quantization inside the optimization")
+    ir = build_ir(model, out_dir, name, optimization=optimization)
+    ie = out_dir / f"{name}.ie.mlir"
+    try:
+        hybrid.emit_ie(ir.ovir, ie)
+        produced = hybrid.compile_ie(tools, ie, out_dir, name, repeats=repeats)
+    except hybrid.HybridError as exc:
+        raise CompileError(str(exc)) from exc
+    blob_path = out_dir / f"{name}.blob"
+    blob_path.write_bytes(produced.data)
+    elf_mlir = out_dir / f"{name}.hybrid.elf.mlir"
+    commands = hybrid.backend_commands(tools, ie, elf_mlir, blob_path)
+    git_sha = _git("rev-parse", "HEAD")
+    dirty = _git("status", "--porcelain", "--untracked-files=no")
+    manifest: dict[str, Any] = {
+        "schema": HYBRID_SCHEMA,
+        "name": name,
+        "timestamp_utc": datetime.datetime.now(datetime.UTC).isoformat(
+            timespec="seconds"
+        ),
+        "git_sha": git_sha,
+        "git_dirty": None if dirty is None else bool(dirty),
+        "pipeline": f"-{optimization.level}",
+        "backend": "hybrid",
+        "quantization": (
+            None
+            if optimization.quantization is None
+            else optimization.quantization.record()
+        ),
+        "optimization": optimization.record(),
+        "model": {"file": model_path.name, "sha256": sha256_bytes(model_bytes)},
+        "interface": {
+            "inputs": list(ir.argument_names),
+            "outputs": list(ir.result_names),
+        },
+        "ir": {
+            "npu_mlir_sha256": sha256_file(ir.npu),
+            "ovir_mlir_sha256": sha256_file(ir.ovir),
+            "xml_sha256": sha256_file(ir.xml),
+            "bin_sha256": sha256_file(ir.bin),
+            "bin_bytes": ir.bin.stat().st_size,
+            "ie_mlir_sha256": sha256_file(ie),
+            "elf_mlir_sha256": sha256_file(elf_mlir),
+        },
+        "tools": [tool_record("npu-opt"), tool_record("npu-translate")],
+        "intel_tools": tools.record(),
+        "hybrid": {
+            "platform": hybrid.PLATFORM,
+            "elf_options": hybrid.ELF_OPTIONS,
+            "commands": [hybrid.display(c) for c in commands],
+            "npu_hidden": hybrid.NO_DRIVER,
+        },
+        "environment": {
+            "openvino_version": ov.__version__,
+            "onnx_version": onnx.__version__,
+            "python": platform.python_version(),
+            "os": platform.platform(),
+            "device_queried": False,
+        },
+        "mode": mode,
+        "compiles": {
+            "hybrid": {
+                "blob_sha256": produced.sha256,
+                "blob_bytes": len(produced.data),
+                "ms": produced.ms,
+                "deterministic": produced.deterministic,
+            }
+        },
+        "offline_equals_device": None,
+        "blob": {
+            "file": blob_path.name,
+            "sha256": produced.sha256,
+            "bytes": len(produced.data),
         },
     }
     (out_dir / f"{name}.manifest.json").write_text(

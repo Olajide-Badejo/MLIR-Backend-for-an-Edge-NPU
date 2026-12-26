@@ -2,4 +2,5 @@
 #
 # SPDX-License-Identifier: MIT
 
+add_subdirectory(IntelIE)
 add_subdirectory(OpenVINOIR)

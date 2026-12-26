@@ -18,10 +18,11 @@ that script's helpers reused, and it fails when anything has no test:
   TableGen class arguments (which the serializer writes), and a
   ``Serves:`` line naming npu ops that exist. Every npu op must be served
   by some ovir op, so no npu op is left without a lowering target.
-- **Rules.** Every diagnostic in OVIROps.cpp, NPUToOVIR.cpp and OVIRToIR.cpp
-  is ``emitOpError() << "<literal>" ...`` with a distinct first literal,
-  which must appear in an expected-error under test/Dialect/OVIR,
-  test/Conversion/NPUToOVIR and test/Target/OpenVINOIR respectively.
+- **Rules.** Every diagnostic in OVIROps.cpp, NPUToOVIR.cpp, OVIRToIR.cpp
+  and OVIRToIE.cpp (the N2 emitter) is ``emitOpError() << "<literal>" ...``
+  with a distinct first literal, which must appear in an expected-error
+  under test/Dialect/OVIR, test/Conversion/NPUToOVIR, test/Target/OpenVINOIR
+  and test/Target/IntelIE respectively.
 - **Lowering.** Every npu op appears in a file under
   test/Conversion/NPUToOVIR whose RUN lines lower it and check the result
   with FileCheck.
@@ -74,6 +75,7 @@ RULE_SOURCES = (
     (Path("lib/Dialect/OVIR/IR/OVIROps.cpp"), Path("test/Dialect/OVIR")),
     (Path("lib/Conversion/NPUToOVIR/NPUToOVIR.cpp"), Path("test/Conversion/NPUToOVIR")),
     (Path("lib/Target/OpenVINOIR/OVIRToIR.cpp"), Path("test/Target/OpenVINOIR")),
+    (Path("lib/Target/IntelIE/OVIRToIE.cpp"), Path("test/Target/IntelIE")),
 )
 
 
