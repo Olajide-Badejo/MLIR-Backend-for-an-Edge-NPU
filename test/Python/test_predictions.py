@@ -146,6 +146,7 @@ OTHER_MEASUREMENTS = (
     "experiments/p8/accuracy/*/*.json",
     "experiments/p8/cpu/*.json",
     "experiments/n0/*.json",
+    "experiments/n2/*.json",
 )
 
 
