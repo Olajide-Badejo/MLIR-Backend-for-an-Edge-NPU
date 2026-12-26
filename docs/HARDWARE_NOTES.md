@@ -1,7 +1,8 @@
 <!--
+SPDX-FileCopyrightText: 2023-2026 Intel Corporation
 SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
 
-SPDX-License-Identifier: MIT
+SPDX-License-Identifier: MIT AND Apache-2.0
 -->
 
 # Hardware notes: the NPU 5010 as Intel's public compiler programs it
@@ -33,11 +34,16 @@ will need, written down and checked before anything is emitted.
   sources" with its location, and nothing more is inferred from it. No
   field meaning is guessed from patterns and no input is varied to see
   which bits move (the owner ruled out reverse engineering).
-- **No Intel text is copied.** The notes are this project's own words. Field
-  and register names match Intel's identifiers so that a reader can find
-  them in the source; offsets, widths and values are restated in this
-  project's tables, each with its citation. ADR 0064 records the licence
-  reading.
+- **No Intel code, comment or declaration is copied.** The notes are this
+  project's own words. Field and register names match Intel's identifiers
+  so that a reader can find them in the source; offsets, widths and values
+  are restated in this project's tables, each with its citation, and the
+  generated tables restate the register map under its licence. ADR 0064
+  records the licence reading.
+- **Two licences.** The prose is this project's own (MIT), and the
+  generated field tables between the `BEGIN GENERATED` and `END GENERATED`
+  markers restate Intel's Apache-2.0 register map, so the file carries both
+  licences.
 - **The eleven files.** The installed compiler was built from a source that
   is not public. ADR 0063 found eleven NC files whose code differs from
   2504676: VPUIP `IR/ops/dma.cpp`, VPUIP `IR/ops/nce_cluster_task.cpp`,

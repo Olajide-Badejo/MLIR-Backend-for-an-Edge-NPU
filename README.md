@@ -320,5 +320,6 @@ The repository was renamed from `MLIR-Backend-for-a-Simulated-Edge-NPU` to
 ## Licence
 
 MIT, see [`LICENSE`](LICENSE). Files derived from the LLVM standalone example
-keep their Apache-2.0 WITH LLVM-exception licence; every file carries SPDX tags
+keep their Apache-2.0 WITH LLVM-exception licence, and files that restate
+Intel's Apache-2.0 sources are marked Apache-2.0 with Intel's notice; every file carries SPDX tags
 and `reuse lint` is clean.

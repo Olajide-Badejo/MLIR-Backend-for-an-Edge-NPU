@@ -20,7 +20,7 @@ is released.
   barriers, DPU invariants and variants and DMA, each with its file and
   line, and 454 generated field rows for the four descriptors
   (`scripts/n1_register_tables.py`). Committed unchecked before any
-  cross-check.
+  cross-check. The generated tables carry Intel's Apache-2.0 notice.
 - **`npu-objdump --decode`** (and `--all-fields`, and under `--json` a
   `decode` member): the descriptors, symbols, relocations (with the field
   each lands in) and CMX layout of a 5010 blob at ELF 2.0.0 and MI

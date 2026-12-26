@@ -130,6 +130,12 @@ descriptor, and on the offset and width of every field row
   on this laptop and is not distributed; this repository holds only its
   source, which contains no Intel text.
 - The LLVM fork's sources are not read for N1.
+- The remedy named under Consequences is applied (the orchestrator's
+  decision, 2026-12-26, out of caution, for a public repository): the two
+  generated outputs are a mechanical, complete extraction of the register
+  map, so `lib/ObjDump/NPU5010Registers.inc` carries Intel's notice and
+  Apache-2.0, and `docs/HARDWARE_NOTES.md` carries both notices and
+  `MIT AND Apache-2.0` for its generated tables. Everything else stays MIT.
 
 ## Consequences
 
