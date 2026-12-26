@@ -2,10 +2,12 @@
 #
 # SPDX-License-Identifier: MIT
 #
-# NPUObjDumpTests: the ELF inventory on ELF images built in memory, so each
-# test states exactly the bytes it feeds the parser.
+# NPUObjDumpTests: the ELF inventory and the descriptor decoder on ELF
+# images built in memory (ElfBuilder.h), so each test states exactly the
+# bytes it feeds the parser.
 
 npu_add_unittest(NPUObjDumpTests
+  DecoderTest.cpp
   ElfInventoryTest.cpp
   )
 

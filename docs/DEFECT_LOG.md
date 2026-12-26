@@ -5273,3 +5273,44 @@ upstream from here (the orchestrator decides).
   Nothing is compiled at link time (no `/LTCG`), so only the debug
   information should differ; that was not checked against a full PDB
   link. The blob comparison used that DLL.
+
+### D-0104 HARDWARE_NOTES ELF-02 left out the flag the ELF writer adds to relocation sections
+
+- **Found:** 2026-12-26, N1, by the cross-check (`scripts/n1_crosscheck.py`)
+  the first time it ran against the notes as committed at 34d1446.
+- **Reproduce:** at 34d1446 with the N1 work under `C:\dev\n0\work\n1`,
+  run `scripts/n1_crosscheck.py --out <file>`: ELF-02 disagrees in 65 of
+  290 sections, every one a `rela.*` section, whose flags in the blob
+  (0x40, 0x300040, 0x500040) carry 0x40 beyond the flags in the
+  ELF-dialect IR (none, or the JIT and USER flags).
+- **What was wrong:** the note listed the vendor section flags and implied
+  that a section's flags are the ones the compiler gives it. The ELF writer
+  of npu_compiler_elf 5f0cf38 adds the standard `SHF_INFO_LINK` (0x40) to
+  every relocation section when it finalizes the file
+  (`core/src/writer/relocation_section.cpp`:54, `Section::maskFlags` in
+  `core/src/writer/section.cpp`:75-77, the constant in
+  `core/include/vpux_elf/types/section_header.hpp`:47). The note was
+  written from the vendor flag table alone.
+- **Resolved:** 2026-12-26, 39c7fe4. The note says what the writer adds and
+  cites it; the cross-check expects the IR flags with 0x40 added for
+  `SHT_RELA` sections and agrees on all 290 sections. The decoder prints
+  flags as they are and did not change.
+
+### D-0105 HARDWARE_NOTES VAR-02 said a group's last variant always has workload_odu_auto_upd set
+
+- **Found:** 2026-12-26, N1, by the cross-check in the same first run.
+- **Reproduce:** as D-0104: VAR-02 disagrees for 38 of the 44 DPU variants,
+  each the only variant of its group, where `workload_odu_auto_upd` is 0
+  and the note said 1.
+- **What was wrong:** the NPUReg50XX lowering writes the field from the
+  VPUIPDPU `DPUGroup` op's `isLastVariant` attribute alone (npu_compiler
+  2504676, `VPUIPDPU2NPUReg50XX/dpu_variant_rewriter.cpp`:66), and the
+  VPUIPDPU lowering sets that attribute only when the invariant has more
+  than one variant (`VPUIPDPU/passes/rewriters/dpu_variant_rewriter.cpp`:69).
+  The note followed the barrier rule (BAR-06), where a one-variant group's
+  variant counts as last; the two rules differ.
+- **Resolved:** 2026-12-26, 2d9bef3. The note says the field follows
+  `isLastVariant` and cites both lines; the cross-check expects the
+  attribute's value and agrees on all 44 variants, the set case on the
+  three multi-variant groups of the depthwise member. The decoder reports
+  the raw field and did not change.

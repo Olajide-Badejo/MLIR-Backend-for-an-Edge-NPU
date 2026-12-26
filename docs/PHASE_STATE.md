@@ -12,61 +12,48 @@ The session handoff. Updated at the end of every session, including one that
 achieved nothing, with four things: the current phase, the status of its gate,
 the open questions, and the exact next command.
 
-**Last updated:** 2026-12-26 (N0, the device run).
+**Last updated:** 2026-12-26 (N1, the hardware notes).
 
 ## Current phase
 
-**N0, Option 2's first phase: done, with the device run.** N0 merged to
-`main` at 113a8fb. Intel's NPU compiler is built from its public sources
-under `C:\dev\n0` (`docs/OPTION2.md` has the recipe), and its blob for
-`mb_conv_c64_h56_k3_f16` at `-O0` is the installed compiler's blob except
-for the 38 bytes of `info.compiler.hash`, the compiler's commit id
-(`experiments/n0/reproduce.json`). ADR 0063 is accepted.
+**N1, Option 2's second phase: done, pending the orchestrator's review.**
+Branch `phase/v3-n1-hardware-notes`, cut from the N0-C merge (6bbd720),
+local commits only. `docs/HARDWARE_NOTES.md` describes how Intel's public
+compiler programs the NPU 5010 for single-layer networks, from the
+Apache-2.0 sources only; `npu-objdump --decode` decodes those structures
+(ADR 0064); the cross-check against seven members' blobs agrees on every
+decoded field, every fact is checked on all seven, and two notes were
+corrected with their evidence (D-0104, D-0105). N1 ran nothing on the
+NPU: it compiled only, and the self-built tools ran with the NPU hidden
+from their process. `docs/OPTION2.md` has the N1 section.
 
-The device run (N0-C) is on branch `phase/v3-n0c-device-run`, cut from
-113a8fb, with local commits only. The owner approved running that one
-self-built blob on the NPU once, attended, and it ran on 2026-12-26
-(`scripts/n0_device_run.py`, `experiments/n0/device-run.json`): on three
-seeded inputs its output is byte equal to the installed blob's, the
-installed blob's two runs agree and pass the reference check, and nothing
-timed out. The prediction (3b14266) is confirmed; ADR 0063 has the
-addendum.
+N0 merged at 113a8fb and N0-C (the self-built blob on the NPU, once,
+attended) at 6bbd720.
 
 **Release line for Option 2: 3.x, decided.** The owner's decision at N0
 (2026-12-25), because the backend is additive and opt-in and nothing in
 3.0.0 breaks. The minor number is assigned when an N phase is released;
-the CHANGELOG keeps N0 under `[Unreleased]`.
+the CHANGELOG keeps N0 and N1 under `[Unreleased]`.
 
-## Gate (the N0 brief)
+## Gate (the N1 brief)
 
 | Clause | Status |
 |---|---|
-| Stage A: the revisions pinned with evidence, before any build | **Done** (67bec63). ADR 0063 and `experiments/n0/pin-evidence.json`. The exact source (npu_compiler a6ffbea) is not public; the public 2504676 is used, with the gap measured (eleven files differ in code). That judgment is the orchestrator's to review. |
-| Stage B: the compiler built | **Done** (42e28fb). `experiments/n0/build.json`: about 75 minutes of building, 44 GB of disk, committed memory up to 33.4 GB of 34.3 GB. Two upstream build defects worked around: D-0102 and D-0103. |
-| Stage C: a prediction committed before the comparison | **Done** (3dfc9eb, `experiments/predictions/n0-blob-reproduction.md`). |
-| Stage C: the blobs compared byte for byte and by section | **Done** (39ca5c5). 38 differing bytes, all in `info.compiler.hash`; the control identical. Prediction confirmed. |
-| Stage C: the self-built blob on the NPU only if byte identical | **Not run under that rule** (the blob is not byte identical, by the commit id); the self-built compiler ran with the NPU hidden from its process. |
-| N0-C: the self-built blob on the NPU, with the owner's approval | **Done** (3b14266 the prediction, de284d7 the harness, ee01201 the record). The guard passed before any device contact; nine npu-run calls (installed, self-built, installed, three inputs each), all completed; the self-built output byte equal to the installed output for every input; worst reference ratio 0.187. Prediction confirmed. |
-| Stage D: OPTION2.md, recovery steps, ADR, PHASE_STATE, CHANGELOG, logs | **Done** (728a7b0 and this commit). |
-| Viable route | **Yes**: the difference is fully explained (the brief's definition). |
-| check-npu in `build` and `build-ci` | **Passes**: 129 of 129 lit tests in each tree (`build`, then `build-ci`), at 728a7b0. |
-| `pytest -m "not npu"` | **Passes**: 779 passed, 8 skipped, 12 deselected (the `npu` tests), 23 minutes. The skips are environmental: five need the optional suite stack or ImageNetV2 (`requirements-suite.txt`), one the suite export stack, and two the dialect reference pages in `build`, which `check-npu` does not regenerate. |
-| Lints: dash lint, reuse, ruff, black, mypy, clang-format | **Clean**: dash lint (and its self test), reuse lint (2064 of 2064 files), ruff, black, mypy (140 files), clang-format 19.1.5. |
+| Stage A: the compiler's own view of a blob, and how to produce it | **Done** (c3394cb the tools, 272b14d the result). `vpux-translate --import-IE`, `vpux-opt --default-hw-mode --lower-VPUIP-to-ELF` (FWLM_V1_PAGES, ALL_BARRIER_DMAS_SCHEDULED) printing the IR before `convert-VPUASM-to-NPUReg50XX`, `vpux-translate --export-ELF`, the NPU hidden; the ELF equals each installed blob apart from the hash and the plugin trailer. `descriptor_view.exe` reads the descriptor hex with Intel's generated classes. |
+| Stage B: a prediction, then the seven members compiled by both compilers | **Done** (e879bf4 the prediction, 2d42f28 `--names`, 20bd7a3 the result). All seven agree apart from `info.compiler.hash`; prediction confirmed 7 of 7. |
+| Stage C: the notes, every fact cited, committed unchecked | **Done** (34d1446). 57 facts, 454 generated field rows; the facts that pass through the eleven files are marked. |
+| Stage D: the decoder in npu-objdump, ADR 0064 | **Done** (5e3fe82). |
+| Stage E: the cross-check, every disagreement resolved, statuses set, tests | **Done** (3c193c4 the script, 39c7fe4 and 2d9bef3 the two corrections, e1a76d7 the result, 37531ef the pytest). 33,999 field values, zero mismatches; 57 facts checked on all seven; 153 field rows checked, 301 not exercised, none not explained. |
+| Stage F: OPTION2.md, PHASE_STATE, CHANGELOG, logs, DESIGN_DECISIONS, README | **Done** (this commit). |
+| check-npu in `build` and `build-ci` | **Passes**: 147 of 147 lit tests in each tree (`build`, then `build-ci`), at 37531ef with the Stage F docs uncommitted (no C++ changed after 5e3fe82). |
+| `pytest -m "not npu"` | **Passes**: 795 passed, 7 skipped, 12 deselected (the `npu` tests), 22 minutes, at 37531ef with the Stage F docs uncommitted. The skips are environmental: five need the optional suite stack of `requirements-suite.txt` and two the dialect reference pages in `build`, which `check-npu` does not regenerate. The N1 tests that need `C:\dev\n0` ran here; in CI they skip with the reason. |
+| Lints: dash lint, reuse, ruff, black, mypy, clang-format | **Clean**: dash lint (and its self test), reuse lint (2088 of 2088 files), ruff, black, mypy and `mypy --platform linux` (146 files), clang-format 19.1.5 over the tracked `.cpp` and `.h` files as CI runs it. |
 
-**Closed: whether a self-built blob may run on the NPU.** The owner
+**Closed: whether a self-built blob may run on the NPU** (N0-C). The owner
 approved one blob, the self-built `mb_conv_c64_h56_k3_f16` at `-O0`, and
-it ran and matched (above). The approval covered that blob only: every
-later N phase blob that is to run on the device needs the owner's own
-approval first, and runs attended.
-
-The N0-C gate (Part 2 of `tasks/v3-N0-C-device-run.md`), at ee01201 with
-this text uncommitted: `pytest -m "not npu"` passes (789 passed, 7
-skipped, 12 deselected, 22 minutes; the skips are environmental: five
-need the optional suite stack of `requirements-suite.txt` and two the
-dialect reference pages in `build`). Dash lint
-(and its self test), reuse lint, ruff, black, mypy and `mypy --platform
-linux` are clean. No C++ changed, so neither clang-format nor check-npu
-was needed.
+it ran and matched. The approval covered that blob only: every later N
+phase blob that is to run on the device needs the owner's own approval
+first, and runs attended. N1 ran none.
 
 ## After the release
 
@@ -75,8 +62,8 @@ The open questions, turned into the post-release list:
 1. **Option 2, N1 to N4**: this project's own code generation for parts
    of a model (spec Section 19). N0 is done, with the device run
    (above); N1, hardware notes from the Apache-2.0 sources reviewed
-   against N0 blobs, is next (brief `tasks/v3-N1-hardware-notes.md`,
-   held by the orchestrator).
+   against blobs, is done on its branch (above). N2, the hybrid path, is
+   next once N1 merges (spec Section 19).
    Option 2 releases on the 3.x line (decided at N0). N3 and N4 need the
    owner present.
 2. **The cost model's second round** (decided 2026-12-24): improving the
@@ -125,16 +112,22 @@ The open questions, turned into the post-release list:
   NPU hidden. `scripts/n0_device_run.py` is the guarded, attended device
   run of a self-built blob beside the installed one; its guard refuses any
   difference outside `info.compiler.hash`.
-- Next free ids: ADR 0064, defect D-0104.
+- `npu-objdump --decode` reads a 5010 blob's descriptors, symbols,
+  relocations and CMX layout; `docs/HARDWARE_NOTES.md` says what each
+  field means and where it comes from. `scripts/n1_compiler_view.py` gives
+  the compiler's own view of a member and `scripts/n1_crosscheck.py`
+  checks the notes and the decoder against it (the N1 work lives in
+  `C:\dev\n0\work\n1`).
+- Next free ids: ADR 0065, defect D-0106.
 
 ## Next command
 
 For the orchestrator, after reviewing the branch: push
-`phase/v3-n0c-device-run` and merge (check `main` first), then N1 from
-`tasks/v3-N1-hardware-notes.md`. Locally, the N0-C checks without the
-device:
+`phase/v3-n1-hardware-notes` and merge (check `main` first). Locally, the
+N1 checks without the device:
 
 ```
-.venv\Scripts\python scripts\n0_device_run.py --dry-run --installed-blob C:\dev\n0\work\reproduce\mb_conv_c64_h56_k3_f16.installed.blob --selfbuilt-blob C:\dev\n0\work\reproduce\mb_conv_c64_h56_k3_f16.selfbuilt.blob --selfbuilt-sha256 000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e --work %TEMP%\n0-device-run
+.venv\Scripts\python scripts\n1_crosscheck.py --out %TEMP%\n1-crosscheck.json
+.venv\Scripts\python scripts\n1_register_tables.py --check
 .venv\Scripts\python -m pytest -m "not npu"
 ```

@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 
 # Option 2: native code generation
 
-*Diataxis type: how-to (with the N0 result as reference).*
+*Diataxis type: how-to (with the N0 and N1 results as reference).*
 
 ## What Option 2 is
 
@@ -90,6 +90,112 @@ computes on the NPU exactly what the installed one computes.**
   another platform or another option is not tested. The toolchain
   differs from Intel's (MSVC 14.44 against 14.51, no OneCore toolchain)
   and did not change this blob either.
+
+## N1: the hardware notes and the decoder
+
+**N1 wrote down how Intel's public compiler programs the NPU 5010 for
+single-layer networks, from the Apache-2.0 sources only, taught
+`npu-objdump` to decode those structures, and checked both against the
+blobs of seven members. Every fact and every decoded field agrees. N1 ran
+nothing on the NPU.**
+
+- **The notes:** [HARDWARE_NOTES.md](HARDWARE_NOTES.md). 57 facts
+  (platform, ELF sections, symbols and relocations, CMX layout, barriers,
+  DPU invariants and variants, DMA), each citing the file and line at
+  npu_compiler 2504676 or npu_compiler_elf 5f0cf38 it restates, and 454
+  field rows for the four descriptors, generated from the register map by
+  `scripts/n1_register_tables.py`. The notes were committed with every
+  status `unchecked` before any cross-check ran (34d1446).
+- **The members:** seven single-layer networks at `-O0`: the 3x3 and 1x1
+  convolutions, depthwise, matmul, elementwise add, max pooling and the
+  INT8 QDQ convolution. For each, the installed and the self-built
+  compiler give the same blob apart from the 38 bytes of
+  `info.compiler.hash` (`experiments/n1/reproduce.json`; the prediction,
+  committed first, is confirmed 7 of 7), so the eleven files that differ
+  from Intel's source (ADR 0063) did not reach these blobs.
+- **The decoder:** `npu-objdump --decode` (ADR 0064, [RUNTIME.md](RUNTIME.md)).
+- **The check:** `scripts/n1_crosscheck.py`, results in
+  `experiments/n1/crosscheck.json`. Two facts were wrong as first written
+  and were corrected in commits that name the evidence: ELF-02 (the ELF
+  writer adds `SHF_INFO_LINK` to every relocation section) and VAR-02
+  (`workload_odu_auto_upd` follows the IR's `isLastVariant` alone).
+
+### How to produce the compiler's view
+
+The view is what the self-built tools print while they compile a member
+from the OpenVINO IR npu-compile handed to the installed compiler. It needs
+the N0 build (above) and the IR in a work directory, and it hides the NPU
+from every tool process as `n0_reproduce.py` does:
+
+```
+.venv\Scripts\python scripts\n1_compiler_view.py --ir-dir C:\dev\n0\work\n1\ir ^
+  --work-dir C:\dev\n0\work\n1\view --names mb_conv_c64_h56_k3_f16 mb_conv_c24_h56_k1_f16 ^
+  mb_depthwise_c144_h56_s2_f16 mb_matmul_m197_k192_n576_f16 mb_elementwise_add_c64_h56_f16 ^
+  mb_pooling_max_c64_h112_k3s2_f16 mb_qdq_conv_per_channel_i8
+```
+
+For each member it runs `vpux-translate --platform=NPU5010 --import-IE`,
+then `vpux-opt --platform=NPU5010 --default-hw-mode --lower-VPUIP-to-ELF`
+with the family's workload management options (`FWLM_V1_PAGES`,
+`ALL_BARRIER_DMAS_SCHEDULED`), printing the IR before
+`convert-VPUASM-to-NPUReg50XX`, then `vpux-translate --export-ELF`. It
+accepts the route for a member only if the exported ELF equals the
+installed blob apart from the compiler hash and the plugin's trailer
+(`experiments/n1/compiler-view.json`: all seven). The work directory gets,
+per member, `<name>.asm.mlir` (the tasks still symbolic) and
+`<name>.elf.mlir` (the final ELF-dialect IR, descriptors as hex).
+
+The descriptor hex is read field by field by `descriptor_view.exe`, built
+against the N0 checkout into `C:\dev\n0\work\n1\viewtool` (outside the
+repository) from a Developer Command Prompt or plain cmd:
+
+```
+scripts\n1_descriptor_view\build.cmd
+```
+
+The Stage B blobs come from the same IR with `n0_reproduce.py --names`
+(the four arms of N0 for several members, one document).
+
+### The decoder's use
+
+```
+build\bin\npu-objdump C:\dev\n0\work\n1\ir\mb_conv_c64_h56_k3_f16.blob --decode
+build\bin\npu-objdump <blob> --decode --all-fields
+build\bin\npu-objdump <blob> --json --decode
+```
+
+`--decode` prints the CMX layout, the symbols, the relocations (each with
+the descriptor field it lands in) and every descriptor's nonzero fields;
+`--all-fields` prints the zero fields too; `--json` puts the same under
+the `decode` member. It decodes only a blob that says platform 5010,
+ELF 2.0.0 and MI 11.13.0 in its compatibility string, and refuses anything
+else with the reason rather than guess. A malformed descriptor section or
+relocation is a named error, not a crash (`test/ObjDump/decode-errors.test`).
+
+### What is checked and what is not
+
+- **Checked, on all seven members:** all 57 facts, and 153 of the 454 field
+  rows (a field row is checked when the field is nonzero in some member's
+  descriptor and npu-objdump reads the value Intel's classes read). The
+  offset and width of all 454 rows agree with Intel's classes. Every set
+  bit of every descriptor lies in some field; nothing is recorded as not
+  explained by the public sources.
+- **Not exercised:** 301 field rows are zero in every descriptor of every
+  member (for example `sp_base`, the palette registers `pallet0` to
+  `pallet7` and the DPU hardware profiling registers `hwp_*`), so their positions are only as good as the tables generated
+  from the register map, which the layout check confirms but no value
+  distinguishes.
+- **Outside the notes** (their section of that name): SHAVE kernel code
+  and data, the driver and the firmware, which are opaque by rule; the
+  weights; and the sections the spec's N1 list leaves out
+  (`MetadataSection`, `program.mapped_inference`, `program.workItem`,
+  `program.nnrt_config`, `meta.PlatformInfo`, `perf.metrics`,
+  `info.compiler.hash`), whose contents `npu-objdump` lists as not
+  decoded. Other platforms and versions are refused.
+- **Only these blobs:** seven single-layer networks at `-O0`, compiler 8.5,
+  register map 11.13.0. A larger network uses more of the same structures
+  in ways these members do not (multi-variant groups appear only in the
+  depthwise member, for instance).
 
 ## The build recipe
 
@@ -282,5 +388,8 @@ NPU answers again:
    driver changes the DRIVER compiler and the device timings every
    committed measurement rests on.
 
-N0 itself ran nothing on the NPU with a self-built blob (see the result
-above), so it needed none of this.
+N0-C ran one self-built blob on the NPU, attended and with the owner's
+approval, and needed none of this. N1 ran nothing on the NPU: it only
+compiled, and the self-built tools ran with the NPU hidden from their
+process. The steps above are unchanged and current for the driver
+32.0.100.4841.

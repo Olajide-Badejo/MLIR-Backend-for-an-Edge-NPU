@@ -8056,3 +8056,77 @@ hash. It does not show that another self-built blob, model or option
 behaves the same, and the approval covered this one blob only; later N
 phase blobs need the owner's approval before they run on the device. No
 defect.
+
+## 2026-12-26 Phase N1: hardware notes from the public sources, and a decoder checked against seven blobs
+
+**What N1 set out to do.** Option 2's second phase (spec Section 19, brief
+`tasks/v3-N1-hardware-notes.md`): write down how Intel's public compiler
+programs the NPU 5010 for single-layer networks, from the Apache-2.0
+sources only (npu_compiler 2504676, npu_compiler_elf 5f0cf38), teach
+`npu-objdump` to decode those structures, and check both against blobs,
+which may confirm a note but never supply one. Branch
+`phase/v3-n1-hardware-notes` from the N0-C merge (6bbd720). Nothing ran
+on the NPU.
+
+**The prediction first** (e879bf4): all seven members (the 3x3 and 1x1
+convolutions, depthwise, matmul, elementwise add, max pooling, the INT8
+QDQ convolution, all at `-O0`) give the installed compiler's blob from
+the self-built compiler apart from `info.compiler.hash`. I gave it 65
+percent, the INT8 member the likeliest to fail because its quantized path
+is nearest to the eleven files that differ from Intel's source.
+`n0_reproduce.py` learned `--names` (2d42f28) and ran its four arms for
+each; all seven agree (20bd7a3, `experiments/n1/reproduce.json`).
+Confirmed, 7 of 7, so for these members the eleven files did not reach
+the blob.
+
+**The compiler's own view** (c3394cb, 272b14d). A release `vpux-opt`
+prints descriptors only as hex, so a reference reader is needed that is
+not this project's decoder. The route: `vpux-translate --import-IE`, then
+`vpux-opt --default-hw-mode --lower-VPUIP-to-ELF` with the family's
+workload management options, printing the IR before
+`convert-VPUASM-to-NPUReg50XX` (the tasks still symbolic), then
+`vpux-translate --export-ELF`. The exported ELF equals each installed blob
+apart from the hash and the plugin's `OVNPU` trailer, so the IR describes
+exactly the installed bytes. `descriptor_view.exe`, this project's source
+built outside the tree against the N0 checkout, reads the IR's hex through
+Intel's generated descriptor classes. The NPU was hidden from every tool
+process.
+
+**The notes before the check** (34d1446). `docs/HARDWARE_NOTES.md`: 57
+facts with file and line citations, and 454 field rows for the DPU
+invariant, DPU variant, DMA and managed barrier descriptors, generated
+from the register map by `scripts/n1_register_tables.py` into the notes
+and into `lib/ObjDump/NPU5010Registers.inc`. Facts whose source chain
+passes through one of the eleven files say so. Every status was
+`unchecked` when committed.
+
+**The decoder** (5e3fe82, ADR 0064). `npu-objdump --decode` reads the
+descriptor sections, symbols, relocations and CMX layout of a blob that
+says 5010, ELF 2.0.0, MI 11.13.0, and refuses anything else. Malformed
+descriptor sections and relocations are named errors; the fuzz test of
+the committed fixture now runs with `--decode` too. A relocation at
+descriptor offset 0 first named `dma_watermark`, the first register at
+that offset; it now names the register at the offset wide enough for the
+relocation (`dma_link_address`), fixed before the commit.
+
+**The check** (3c193c4, `scripts/n1_crosscheck.py`). For each member:
+every decoded field against Intel's classes, the descriptor bytes against
+the IR's hex, set bits outside any field, sections, symbols and
+relocations against the ELF-dialect ops, and every fact against the
+VPUASM and VPUIPDPU IR. Field level: 33,999 field values compared across
+the seven members, zero mismatches, zero layout differences, zero
+uncovered bits. Two facts disagreed, both wrong in the note and both
+corrected with the evidence named: ELF-02 left out the `SHF_INFO_LINK`
+the ELF writer adds to every relocation section (D-0104, 39c7fe4), and
+VAR-02 read `workload_odu_auto_upd` by the barrier rule when the lowering
+writes it from `isLastVariant`, which a one-variant group does not carry
+(D-0105, 2d9bef3). After them every fact is checked on all seven, 153 field
+rows are checked and 301 are not exercised by these members (e1a76d7).
+
+**What it settles and what it does not.** The notes and the decoder agree
+with Intel's compiler on every structure these seven blobs contain. A
+field these members leave at zero is only as good as the generated table;
+the layout check confirms its position against Intel's classes but no
+value distinguishes it. Multi-variant DPU groups appear only in the
+depthwise member. Larger networks, SHAVE kernels, sparsity and other
+platforms are outside N1.

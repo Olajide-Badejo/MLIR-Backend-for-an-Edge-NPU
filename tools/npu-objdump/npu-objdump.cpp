@@ -9,7 +9,9 @@
 // Prints the inventory of a compiled NPU blob (spec Section 10): sections by
 // kind, task sections per tile, barriers, CMX and DDR buffer sizes, the
 // metadata section, the ELF notes and the compatibility string, as text or
-// as JSON (docs/RUNTIME.md has the schema).
+// as JSON (docs/RUNTIME.md has the schema). With --decode it also decodes
+// the NPU 5010 descriptors, symbols, relocations and CMX layout (N1,
+// ADR 0064, docs/HARDWARE_NOTES.md).
 //
 // Exit status: 0 the blob was read; 1 it could not be read or is not a
 // well formed blob, with the reason on stderr. The input is treated as
@@ -19,6 +21,7 @@
 //===----------------------------------------------------------------------===//
 
 #include "NPU/GitVersion.h"
+#include "NPU/ObjDump/Decoder.h"
 #include "NPU/ObjDump/ElfInventory.h"
 
 #include "llvm/ADT/StringExtras.h"
@@ -30,6 +33,8 @@
 #include "llvm/Support/Path.h"
 #include "llvm/Support/SHA256.h"
 #include "llvm/Support/raw_ostream.h"
+
+#include <optional>
 
 using namespace npu::objdump;
 namespace cl = llvm::cl;
@@ -49,6 +54,16 @@ cl::opt<bool> listSections("sections",
                            cl::desc("Also list every section (text output; "
                                     "JSON always has them)"),
                            cl::cat(category));
+cl::opt<bool> decodeBlobOpt(
+    "decode",
+    cl::desc("Also decode the NPU 5010 descriptors, symbols, relocations "
+             "and CMX layout (text, or the JSON member 'decode')"),
+    cl::cat(category));
+cl::opt<bool> allFields("all-fields",
+                        cl::desc("With --decode, list descriptor fields that "
+                                 "are 0 too (text output; JSON always has "
+                                 "them)"),
+                        cl::cat(category));
 
 int failWith(llvm::StringRef file, const llvm::Twine &reason) {
   llvm::errs() << "npu-objdump: error: " << file << ": " << reason << "\n";
@@ -77,6 +92,14 @@ int main(int argc, char **argv) {
   if (!inv)
     return failWith(fileName, llvm::toString(inv.takeError()));
 
+  std::optional<Decode> decoded;
+  if (decodeBlobOpt) {
+    llvm::Expected<Decode> d = decodeBlob(bytes, *inv);
+    if (!d)
+      return failWith(fileName, "decode: " + llvm::toString(d.takeError()));
+    decoded = std::move(*d);
+  }
+
   if (jsonOutput) {
     auto digest = llvm::SHA256::hash(llvm::arrayRefFromStringRef(bytes));
     json::Object root{
@@ -89,6 +112,8 @@ int main(int argc, char **argv) {
                               {"sha256", llvm::toHex(digest, true)}}},
         {"inventory", toJSON(*inv)},
     };
+    if (decoded)
+      root["decode"] = toJSON(*decoded);
     llvm::outs() << llvm::formatv("{0:2}", json::Value(std::move(root)))
                  << "\n";
     return 0;
@@ -96,5 +121,7 @@ int main(int argc, char **argv) {
 
   llvm::outs() << fileName << "\n";
   printInventory(llvm::outs(), *inv, listSections);
+  if (decoded)
+    printDecode(llvm::outs(), *decoded, allFields);
   return 0;
 }
