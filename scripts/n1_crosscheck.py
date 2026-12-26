@@ -72,6 +72,10 @@ SHORT = {
     "mb_qdq_conv_per_channel_i8": "qdq",
 }
 
+# ELF-02: the standard flag the NE writer adds to relocation sections
+# (core/include/vpux_elf/types/section_header.hpp:47).
+SHF_INFO_LINK = 0x40
+
 # ELF-01, ELF-02, ELF-09: the section types, flags and symbol types the
 # ELF dialect prints by name, as numbers (standard ELF and NE
 # vpu_extensions.hpp).
@@ -706,9 +710,14 @@ class Member:
                 blob["type"] == sec.type,
                 f"{name}: type {blob['type']:#x}, IR {sec.type:#x}",
             )
+            # ELF-02: the NE writer ORs SHF_INFO_LINK into every relocation
+            # section's flags (relocation_section.cpp:54).
+            want = sec.flags | (
+                SHF_INFO_LINK if sec.type == SECTION_TYPES["SHT_RELA"] else 0
+            )
             self.facts["ELF-02"].check(
-                blob["flags"] == sec.flags,
-                f"{name}: flags {blob['flags']:#x}, IR {sec.flags:#x}",
+                blob["flags"] == want,
+                f"{name}: flags {blob['flags']:#x}, expected {want:#x} (IR {sec.flags:#x})",
             )
         blob_symbols = {(s["table"], s["name"]): s for s in self.blob.decode["symbols"]}
         for s in self.elf.symbols:
