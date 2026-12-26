@@ -38,7 +38,8 @@ number is assigned when an N phase is actually released.
 ## N0: the result
 
 **The route is viable: the self-built compiler reproduces the installed
-compiler's blob, apart from the compiler's own commit id.**
+compiler's blob, apart from the compiler's own commit id, and that blob
+computes on the NPU exactly what the installed one computes.**
 
 - **Built:** Intel's compiler from its public sources at
   `npu_compiler` 2504676 (the 2026.5.1 content drop), its LLVM fork at
@@ -64,13 +65,25 @@ compiler's blob, apart from the compiler's own commit id.**
   package with the NPU hidden both give the installed blob byte for byte,
   so neither the copy nor hiding the device changes anything. Both
   compilers are deterministic over three compiles each.
-- **On the NPU:** nothing self-built ran. The brief allows a self-built
-  blob on the device only when it is byte identical to the installed
-  compiler's, and this one is not, by those 38 bytes. The self-built
-  compiler ran only with the NPU hidden from its process; the driver
-  library was never loaded there. Whether to run it, for example after
-  checking that the driver ignores `info.compiler.hash`, is for the
-  orchestrator and the owner to decide.
+- **On the NPU:** the self-built blob ran once, on 2026-12-26, with the
+  owner at the laptop and the owner's approval for this one blob
+  (`scripts/n0_device_run.py`, `experiments/n0/device-run.json`,
+  prediction `experiments/predictions/n0-device-run.md`, committed
+  first). Before anything reached the device the script checked that the
+  installed blob is the one P4 ran (`experiments/p4/suite_o0.json`), that
+  the self-built blob has the same size and section table, and that every
+  differing byte lies inside `info.compiler.hash`. Then npu-run ran the
+  installed blob, the self-built blob and the installed blob again, each
+  on the same three seeded inputs: nine calls, each under npu-run's
+  timeouts, about six seconds in all. For every input the self-built
+  blob's output is byte equal to the installed blob's, the two installed
+  runs are byte equal, and the installed output is within the derived
+  FP16 tolerance of the reference interpreter (worst ratios 0.187, 0.164
+  and 0.186). Every call completed and was deterministic within itself.
+  The driver (`npu_level_zero_umd.dll` 32.0.100.4841) ran a blob whose
+  `info.compiler.hash` names a public commit exactly as it ran Intel's.
+  The prediction is confirmed. The approval covered this blob only; any
+  later self-built blob needs its own.
 - **What it does not show:** one convolution at `-O0` on the 5010. The 11
   npu_compiler files whose code differs from Intel's (embargoed code, ADR
   0063) did not change this blob; whether they change another model,

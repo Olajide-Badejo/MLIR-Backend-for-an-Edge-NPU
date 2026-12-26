@@ -12,18 +12,25 @@ The session handoff. Updated at the end of every session, including one that
 achieved nothing, with four things: the current phase, the status of its gate,
 the open questions, and the exact next command.
 
-**Last updated:** 2026-12-25 (N0).
+**Last updated:** 2026-12-26 (N0, the device run).
 
 ## Current phase
 
-**N0, Option 2's first phase: done, pending the orchestrator's review.**
-Branch `phase/v3-n0-intel-compiler`, cut from v3.0.0 (7872ab1), with
-local commits only. Intel's NPU compiler is built from its public sources
+**N0, Option 2's first phase: done, with the device run.** N0 merged to
+`main` at 113a8fb. Intel's NPU compiler is built from its public sources
 under `C:\dev\n0` (`docs/OPTION2.md` has the recipe), and its blob for
 `mb_conv_c64_h56_k3_f16` at `-O0` is the installed compiler's blob except
 for the 38 bytes of `info.compiler.hash`, the compiler's commit id
-(`experiments/n0/reproduce.json`). ADR 0063 is accepted. Nothing
-self-built ran on the NPU.
+(`experiments/n0/reproduce.json`). ADR 0063 is accepted.
+
+The device run (N0-C) is on branch `phase/v3-n0c-device-run`, cut from
+113a8fb, with local commits only. The owner approved running that one
+self-built blob on the NPU once, attended, and it ran on 2026-12-26
+(`scripts/n0_device_run.py`, `experiments/n0/device-run.json`): on three
+seeded inputs its output is byte equal to the installed blob's, the
+installed blob's two runs agree and pass the reference check, and nothing
+timed out. The prediction (3b14266) is confirmed; ADR 0063 has the
+addendum.
 
 **Release line for Option 2: 3.x, decided.** The owner's decision at N0
 (2026-12-25), because the backend is additive and opt-in and nothing in
@@ -38,26 +45,38 @@ the CHANGELOG keeps N0 under `[Unreleased]`.
 | Stage B: the compiler built | **Done** (42e28fb). `experiments/n0/build.json`: about 75 minutes of building, 44 GB of disk, committed memory up to 33.4 GB of 34.3 GB. Two upstream build defects worked around: D-0102 and D-0103. |
 | Stage C: a prediction committed before the comparison | **Done** (3dfc9eb, `experiments/predictions/n0-blob-reproduction.md`). |
 | Stage C: the blobs compared byte for byte and by section | **Done** (39ca5c5). 38 differing bytes, all in `info.compiler.hash`; the control identical. Prediction confirmed. |
-| Stage C: the self-built blob on the NPU only if byte identical | **Not run, as the rule requires.** The blob is not byte identical (the commit id), so it did not run; the self-built compiler ran with the NPU hidden from its process. |
+| Stage C: the self-built blob on the NPU only if byte identical | **Not run under that rule** (the blob is not byte identical, by the commit id); the self-built compiler ran with the NPU hidden from its process. |
+| N0-C: the self-built blob on the NPU, with the owner's approval | **Done** (3b14266 the prediction, de284d7 the harness, ee01201 the record). The guard passed before any device contact; nine npu-run calls (installed, self-built, installed, three inputs each), all completed; the self-built output byte equal to the installed output for every input; worst reference ratio 0.187. Prediction confirmed. |
 | Stage D: OPTION2.md, recovery steps, ADR, PHASE_STATE, CHANGELOG, logs | **Done** (728a7b0 and this commit). |
 | Viable route | **Yes**: the difference is fully explained (the brief's definition). |
 | check-npu in `build` and `build-ci` | **Passes**: 129 of 129 lit tests in each tree (`build`, then `build-ci`), at 728a7b0. |
 | `pytest -m "not npu"` | **Passes**: 779 passed, 8 skipped, 12 deselected (the `npu` tests), 23 minutes. The skips are environmental: five need the optional suite stack or ImageNetV2 (`requirements-suite.txt`), one the suite export stack, and two the dialect reference pages in `build`, which `check-npu` does not regenerate. |
 | Lints: dash lint, reuse, ruff, black, mypy, clang-format | **Clean**: dash lint (and its self test), reuse lint (2064 of 2064 files), ruff, black, mypy (140 files), clang-format 19.1.5. |
 
-**Open for the orchestrator and the owner.** Whether a self-built blob
-may ever run on the NPU, given that one can never be byte identical to an
-installed blob (it carries its compiler's commit). One route would be
-evidence that the driver ignores `info.compiler.hash`; nothing here
-decides it.
+**Closed: whether a self-built blob may run on the NPU.** The owner
+approved one blob, the self-built `mb_conv_c64_h56_k3_f16` at `-O0`, and
+it ran and matched (above). The approval covered that blob only: every
+later N phase blob that is to run on the device needs the owner's own
+approval first, and runs attended.
+
+The N0-C gate (Part 2 of `tasks/v3-N0-C-device-run.md`), at ee01201 with
+this text uncommitted: `pytest -m "not npu"` passes (789 passed, 7
+skipped, 12 deselected, 22 minutes; the skips are environmental: five
+need the optional suite stack of `requirements-suite.txt` and two the
+dialect reference pages in `build`). Dash lint
+(and its self test), reuse lint, ruff, black, mypy and `mypy --platform
+linux` are clean. No C++ changed, so neither clang-format nor check-npu
+was needed.
 
 ## After the release
 
 The open questions, turned into the post-release list:
 
 1. **Option 2, N1 to N4**: this project's own code generation for parts
-   of a model (spec Section 19). N0 is done (above); N1, hardware notes
-   from the Apache-2.0 sources reviewed against N0 blobs, is next.
+   of a model (spec Section 19). N0 is done, with the device run
+   (above); N1, hardware notes from the Apache-2.0 sources reviewed
+   against N0 blobs, is next (brief `tasks/v3-N1-hardware-notes.md`,
+   held by the orchestrator).
    Option 2 releases on the 3.x line (decided at N0). N3 and N4 need the
    owner present.
 2. **The cost model's second round** (decided 2026-12-24): improving the
@@ -103,16 +122,19 @@ The open questions, turned into the post-release list:
 - Intel's compiler, self-built, is in `C:\dev\n0\src\openvino\bin\intel64\Release`
   (`openvino_intel_npu_compiler.dll`, `vpux-opt.exe`, `vpux-translate.exe`);
   `scripts/n0_reproduce.py` runs it beside the installed OpenVINO with the
-  NPU hidden.
+  NPU hidden. `scripts/n0_device_run.py` is the guarded, attended device
+  run of a self-built blob beside the installed one; its guard refuses any
+  difference outside `info.compiler.hash`.
 - Next free ids: ADR 0064, defect D-0104.
 
 ## Next command
 
-For the orchestrator, after reviewing the branch: decide with the owner
-whether a self-built blob may run on the NPU (see the gate above), then
-push `phase/v3-n0-intel-compiler` and merge. Locally, the N0 checks:
+For the orchestrator, after reviewing the branch: push
+`phase/v3-n0c-device-run` and merge (check `main` first), then N1 from
+`tasks/v3-N1-hardware-notes.md`. Locally, the N0-C checks without the
+device:
 
 ```
-.venv\Scripts\python scripts\n0_reproduce.py --ir-dir C:\dev\n0\work\ir --name mb_conv_c64_h56_k3_f16 --selfbuilt-dll C:\dev\n0\src\openvino\bin\intel64\Release\openvino_intel_npu_compiler.dll --work-dir C:\dev\n0\work\reproduce --copies C:\dev\n0\ovcopy --out %TEMP%\reproduce.json
+.venv\Scripts\python scripts\n0_device_run.py --dry-run --installed-blob C:\dev\n0\work\reproduce\mb_conv_c64_h56_k3_f16.installed.blob --selfbuilt-blob C:\dev\n0\work\reproduce\mb_conv_c64_h56_k3_f16.selfbuilt.blob --selfbuilt-sha256 000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e --work %TEMP%\n0-device-run
 .venv\Scripts\python -m pytest -m "not npu"
 ```
