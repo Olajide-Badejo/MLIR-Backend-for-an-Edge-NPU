@@ -1571,7 +1571,9 @@ def main(argv: list[str] | None = None) -> int:
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(
-        json.dumps(document, indent=1, sort_keys=False) + "\n", encoding="utf-8"
+        json.dumps(document, indent=1, sort_keys=False) + "\n",
+        encoding="utf-8",
+        newline="\n",
     )
     print(json.dumps(document["summary"], indent=1))
     if args.update_notes:
