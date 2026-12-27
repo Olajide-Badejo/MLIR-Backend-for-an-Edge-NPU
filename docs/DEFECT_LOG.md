@@ -100,13 +100,6 @@ N4's program writer keeps the same rule for the DMAs between a tile and
 the network's input or output and splits no other DMA; it does not claim
 Intel's split, so D-0109 stays open.
 
-**D-0113 is fixed; that it was the cause of N4-C's device loss is not yet
-shown on the device.** The writer's variants read their output's rows
-where the rule makes them read the input rows the output needs; the fix
-changes three fields of the blob that lost the device, and the second
-attended run, with the fixed blobs, is the test. It waits for the owner's
-approval of two sha256 values (`docs/PHASE_STATE.md`).
-
 ## Resolved
 
 ### D-0001 lit exits nonzero on a genuinely empty test suite
@@ -5620,8 +5613,15 @@ upstream from here (the orchestrator decides).
   output band's width, rows and channels instead. Ours: two different
   tensors' sizes confused, carried from N3's emitter, where for N3's one
   same-padded layer on one tile input and output have the same size.
-- **Which fault lost the device, and why it is that one:** the IDU
-  workload is the only field found that breaks a public rule. Every other
+- **Which fault lost the device, and why it is that one:** the second
+  attended run isolates it. The fixed `mb_conv` blob (ca7f3cfe) differs
+  from 189463a6, which lost the device, in the three `workload_size_y`
+  fields only (`experiments/n4/fixed-blobs.json`: 6 bytes, nothing
+  else), and it ran cleanly on all three seeds with outputs bit for bit
+  the installed blob's (`experiments/n4/device-run-2.json`); so the
+  device loss was caused by those three fields. Before that run, the
+  reasoning was this: the IDU workload is the only field found that
+  breaks a public rule. Every other
   mechanism of the blob was compared with Intel's three-tile `mb_conv`
   blob (b4bea113), which ran in P4 and N4-C: per-tile CMX addresses, DMA
   destinations and tile bits, the broadcast DMA, the DPU tile fields, the
@@ -5631,15 +5631,14 @@ upstream from here (the orchestrator decides).
   consumer counts (the program runs to the end by the validator's
   simulation); all are equal to Intel's or follow the same rules. The
   blobs that ran cleanly in N4-C (Intel's, and the writer's one-tile
-  blob, where input and output coincide) have no such variant. The
-  likely mechanism, which the public sources do not show: a convolution
-  whose IDU supplies fewer input rows than its output subtensor needs
-  never completes, so its barrier is never posted, the program never
-  reaches its final barrier, and the driver, after its own timeout (about
-  61 s, not npu-run's 10 s), reset the device and completed the wait
-  with `ZE_RESULT_ERROR_DEVICE_LOST`. The next attended run tests it: the
-  fixed `mb_conv` blob differs from 189463a6 in these three fields only
-  (`experiments/n4/fixed-blobs.json`).
+  blob, where input and output coincide) have no such variant. How the
+  three fields lost the device is not shown, and the public sources do
+  not say: the likely mechanism is that a convolution whose IDU supplies
+  fewer input rows than its output subtensor needs never completes, so
+  its barrier is never posted, the program never reaches its final
+  barrier, and the driver, after its own timeout (about 61 s, not
+  npu-run's 10 s), reset the device and completed the wait with
+  `ZE_RESULT_ERROR_DEVICE_LOST`.
 - **The same fault in N3's emitter:** `lib/Target/NPUNative/Emitter.cpp`
   wrote the output's size and the layer's pads; for N3's layer
   (`mb_conv_c64_h56_k3_f16`, same padding, stride 1, 64 to 64 channels)
@@ -5668,5 +5667,9 @@ upstream from here (the orchestrator decides).
   `NetworkTest.cpp`, `network.mlir`). The writer's one-tile blob
   (2059872b) and N3's blob (5e0263b9) are unchanged byte for byte. VAR-05
   and VAR-06 are restated and PLAN-22 added in `docs/HARDWARE_NOTES.md`.
-  The fixed blobs (ca7f3cfe, 716b4aa0) wait for the owner's approval and
-  the second attended run.
+  Confirmed on the device in N4-C's second attended run (2026-12-27,
+  `experiments/n4/device-run-2.json`, e4d02ab6, committed unedited), with
+  the owner's approval of the fixed blobs: all 24 calls passed, the fixed
+  `mb_conv` on three tiles (ca7f3cfe) bit for bit the installed blob and
+  the fixed network on three tiles (716b4aa0) bit for bit the writer's
+  one-tile network, on all three seeds.

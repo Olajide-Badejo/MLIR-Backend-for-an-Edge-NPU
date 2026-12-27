@@ -6,14 +6,27 @@ Semantic Versioning once a release is tagged.
 
 ## [Unreleased]
 
-Option 2 (spec Section 19) begins. It releases on the 3.x line, the
-owner's decision at N0 (2026-12-25): the backend is additive and opt-in,
-and nothing in 3.0.0 breaks. The minor number is assigned when an N phase
-is released.
+Option 2 (spec Section 19): its planned phases, N0 to N4, are done, each
+with its attended device run. It releases on the 3.x line, the owner's
+decision at N0 (2026-12-25): the backend is additive and opt-in, and
+nothing in 3.0.0 breaks. The minor number is assigned when an N phase is
+released.
 
-### N4-C: the attended run lost the device, and D-0113
+### N4-C: the device lost, D-0113, and the fixed blobs run on the NPU
 
-- **The attended run** (owner's approval of four sha256 values, owner at
+- **The second attended run passed** (owner's approval of the two fixed
+  blobs, owner present; `experiments/n4/device-run-2.json`, sha256
+  e4d02ab6..., committed unedited): all 24 calls. The writer's `mb_conv`
+  on three tiles (ca7f3cfe) gives the installed blob's outputs bit for bit
+  and its network on three tiles (716b4aa0) its one-tile network's, on
+  all three seeds; every output is within tolerance; the calls that ran
+  in N4-C give the same outputs again; the three time ratios are inside
+  their brackets (0.684, 0.824, 1.219), and the writer's `mb_conv` on
+  three tiles was faster than the installed blob in this run. N4's gate,
+  a small network runs natively, is met. The prediction `n4c-device-run`
+  is answered in full and holds; the items of `n4-multi-tile-network` left
+  open by N4-C are answered with the fixed blobs and hold.
+- **The first attended run** (owner's approval of four sha256 values, owner at
   the laptop): calls 1 to 12 passed (the installed blobs, Intel's one-tile
   network reference and the writer's one-tile network, three seeds each,
   every output within tolerance, the one-tile ratio 0.807 inside its
@@ -33,18 +46,20 @@ is released.
   N3's 5e0263b9) and the default path are unchanged
   (`experiments/n4/default-path-n4c.json`); the three-tile blobs change in
   their `workload_size_y` fields only (`experiments/n4/fixed-blobs.json`).
+  The fixed `mb_conv` blob, differing from the one that lost the device in
+  those three fields only, ran cleanly: they were the cause.
 - **The validator** gains a sixth check, `idu_workloads`: it fails on the
   blob that lost the device and passes on 32 Intel blob files, the fixed
   blobs and N3's (`experiments/n4/validator.json`); two mutation tests and
   one on the failed blob.
-- **The second attended run, prepared** (`scripts/n4c_device_run.py`,
+- **The second run's script** (`scripts/n4c_device_run.py`,
   prediction `experiments/predictions/n4c-device-run.md`, committed before
   the fixed blobs were compared): N4's order and checks with the two fixed
-  three-tile blobs, the record in `experiments/n4/device-run-2.json`. Only
-  its dry run ran; the two fixed blobs wait for the owner's approval
-  (`docs/PHASE_STATE.md`).
+  three-tile blobs, the record in `experiments/n4/device-run-2.json`.
 - **Device recovery** (`docs/OPTION2.md`, `scripts/n2_device_run.py`): the
-  driver may reset the device on its own; check Device Manager first.
+  driver may reset the device on its own; check Device Manager first,
+  where Windows lists the device as "Intel(R) NPU" (called Intel(R) AI
+  Boost by some driver versions).
 
 ### Phase N4: the program writer, a small network and the three tiles
 
