@@ -12,89 +12,84 @@ The session handoff. Updated at the end of every session, including one that
 achieved nothing, with four things: the current phase, the status of its gate,
 the open questions, and the exact next command.
 
-**Last updated:** 2026-12-27 (D-0089 corrected, and the study of
-what the corrected finding touches).
+**Last updated:** 2026-12-27 (N4: the program writer, a small network
+and the three tiles; the device run awaits the owner's approval).
 
 ## Current phase
 
-**N3, Option 2's fourth phase: done, with the device run.** N3 merged to
-`main` at 16b239b (PR #40). `npu-translate --ovir-to-native` and the
-opt-in `npu-compile --backend native` write one FP16 convolution for one
-tile of the 5010 as the ELF the driver loads, every value from a cited
-rule of Intel's public sources (ADR 0066). For `mb_conv_c64_h56_k3_f16`
-the emitter's blob has the 37 sections of Intel's one-tile reference and
-every decoded field, symbol and relocation; the 93 differing bytes are
-the ticks and activity factor in `perf.metrics` (53) and
-`info.compiler.hash` (40), all explained, and none outside them. N3
-itself ran nothing on the NPU.
+**N4, Option 2's fifth phase: compile done, the device run awaits the
+owner's approval.** Branch `phase/v3-n4-network`, cut from c053f4a, local
+commits only (not pushed). `npu-translate --ovir-to-native
+--native-tiles=N` and `npu-compile --backend native --tiles N` write a
+chain of FP16 convolutions with bias, channel scale and ReLU, an optional
+residual add and FP32 at the boundary, on one to three tiles of the 5010,
+every value from a cited rule (ADR 0067). The plans are the program
+writer's own: each tile computes its band of output rows from an
+overlapping band of input rows. The network is `resnet_block`. The
+structure of all three blobs matched the prediction committed before the
+writer existed, every difference from Intel's blobs is explained, and
+N3's blob is unchanged (5e0263b9). N4 ran nothing on the NPU.
 
-The device run (N3-C) merged to `main` at f5c9b6f (PR #41). The owner approved running the two N3
-blobs on the NPU, attended, and they ran on 2026-12-27
-(`scripts/n3_device_run.py` at 16b239b, `experiments/n3/device-run.json`):
-for all three seeded inputs the emitter's output is byte equal to the
-one-tile reference's and the installed blob's, every output passes the
-reference check, and none of the 12 calls failed. Both timing brackets
-held, on thin timing evidence (2 timed runs per call, the installed blob
-itself moving by about a quarter between its passes). The prediction
-(d877ec0) is answered in full; ADR 0066 has the addendum.
-`docs/OPTION2.md` has the N3 section.
-
-N0 merged at 113a8fb, N0-C at 6bbd720, N1 at f85aa02, N2 at 9c2d723,
-N2-C (the hybrid blobs on the NPU) at 2fd65d3 (PR #39), N3 at 16b239b
-(PR #40) and N3-C at f5c9b6f (PR #41).
-
-**Closed: correct D-0089** (branch `phase/v3-d0089-correction`, cut
-from f5c9b6f, local commits only). The record now says what the upstream
-trace found in Intel's source at 2504676: with NNCF's per kernel column
-limits the per channel ranges are lost, and with one range per output
-channel on a float constant SplitFakeQuant's legacy branch drops the
-weight quantizer, so the attribution study's third column ran
-unquantized depthwise weights. The impact study
-(`experiments/p7/nncf/d0089-impact.json`, prediction
-`experiments/predictions/d0089-impact.md`, offline, the NPU hidden)
-finds the branch firing 17, 11 and 16 times in the reduced NNCF models
-and never in NNCF's `resnet18` or the 62 INT8 IRs of this project's own,
-whose quantized contractions all reach the DPU with quantized weights.
-No reported result is affected and no defect is opened; D-0089 stays
-open, upstream, reported. ADR 0055 has the addendum.
+N3 (one convolution on one tile, ADR 0066) merged at 16b239b (PR #40) and
+its device run, N3-C, at f5c9b6f (PR #41): the emitter's output equals
+Intel's byte for byte on the device. The D-0089 correction merged at
+c053f4a (PR #42). N0 merged at 113a8fb, N0-C at 6bbd720, N1 at f85aa02,
+N2 at 9c2d723 and N2-C at 2fd65d3 (PR #39).
 
 **Release line for Option 2: 3.x, decided.** The owner's decision at N0
 (2026-12-25), because the backend is additive and opt-in and nothing in
 3.0.0 breaks. The minor number is assigned when an N phase is released;
-the CHANGELOG keeps N0 to N3 under `[Unreleased]`.
+the CHANGELOG keeps N0 to N4 under `[Unreleased]`.
 
-## Gate (the N3 brief)
+## Gate (the N4 brief)
 
 | Clause | Status |
 |---|---|
-| Stage A: Intel's one-tile reference | **Done** (832257e). The installed compiler with `NPU_TILES=1`, offline, deterministic; the self-built compiler with `num-of-dpu-groups=1` gives the same ELF apart from the hash, and its IR is the plan (`experiments/n3/reference-compile.json`). |
-| Stage B: the ELF writer | **Done** (832257e). `lib/Target/NPUNative/Elf.cpp`; `npu-objdump --round-trip` gives 86 Intel blobs back byte for byte. |
-| Stage C: the prediction, before the emitter | **Done** (d877ec0). |
-| Stage D: the emitter and `--backend native` | **Done** (6a5384d). Every field by register and field name through `NPU5010Registers.inc`, every value traced with its rule; every refusal a lit test. |
-| Stage E: the comparison, the validator, the other layers | **Done** (d8d82a6 the scripts, 61aed94 the records). 93 bytes differ, all explained; 0 outside `perf.metrics` and the hash; 0 field differences. The validator passes on the emitter's blob and 23 Intel blobs, and fails on a blob broken against each of its seven checks. At three other layers Intel's plan differs (D-0109). |
-| Stage F: the attended run prepared, dry run only | **Done** (d8d82a6). The dry run at 61aed94 passed all 12 guard checks and listed the 12 calls; nothing ran on the device. |
-| Stage G: OPTION2.md, ADR 0066, HARDWARE_NOTES, PHASE_STATE, CHANGELOG, logs, DESIGN_DECISIONS, README, PIPELINE, ARCHITECTURE | **Done** (3cabcc0). |
-| N3-C: the device run, with the owner's approval and the owner at the laptop | **Done** (c1009ee the record, unedited; this commit the docs). Run at 16b239b from a clean tree on AC power. All checks pass: `native_equals_one_tile`, `all_within_tolerance` (worst ratio 0.187), `installed_runs_agree`, `no_device_failure`, `deterministic_within_invocation`; recorded, both true: `native_equals_installed`, `one_tile_equals_installed`. Timing: emitter over one-tile 0.995 in [0.95, 1.05], one-tile over installed 1.14 in [1.0, 3.0] (point 1.5), on 2 timed runs per call. Prediction n3-native-emitter answered in full. |
-| Default path unchanged | **Yes** (61aed94, `experiments/n3/default-path.json`): five members give P4's sha256 byte for byte. |
-| check-npu in `build` and `build-ci` | **Passes**: 176 of 176 lit tests in each tree, at 61aed94; no C++ changed after it. |
-| `pytest -m "not npu"` | **Passes**: 877 passed, 7 skipped, 12 deselected (the `npu` tests), 24 minutes, at b5a8bd6 with the Stage G changes uncommitted, under coverage.py and with the NPU hidden from the process. The first run found the ovir coverage test's tree copy missing the native emitter (11 failures in that file), fixed in b5a8bd6, as at N2. Python line coverage 49.5 percent locally, floor 39.0. The skips are environmental; the N3 tests that need `C:\dev\n0` ran here and skip in CI with the reason. |
-| Lints: dash lint, reuse, ruff, black, mypy, clang-format | **Clean** with the Stage G changes: dash lint (and its self test), reuse lint (2134 of 2134 files), ruff, black, mypy and `mypy --platform linux` (159 files), clang-format 19.1.5 over the tracked `.cpp` and `.h` files; the reachability, dialect, ovir coverage, baseline and README checks pass. |
+| Stage A: the network and Intel's references | **Done** (27d23f4). `resnet_block`, the only DPU and DMA network with N3's layers plus a ReLU, a scale and an add; Intel's references compiled offline with the NPU hidden: the network by default (909b8b43) and with `NPU_TILES=1` (12cba852), `mb_conv` by default (b4bea113) (`experiments/n4/reference.json`). |
+| Stage B: the prediction, before any comparison | **Done** (b8477bf, 2026-12-27 13:26:48 UTC; the recorded comparison started at 14:02:31 UTC). |
+| Stage C: several layers on one tile | **Done** (5f893c4 the writer, 78c7b93 the comparison). `resnet_block` on one tile: 36 sections, 4 DPU tasks, 13 DMAs, 8 barriers, as predicted; every difference from Intel's one-tile blob explained (channels, the multiply's place, `NTHW`, CMX layout, extents, barriers, the DMA plan). |
+| Stage D: one layer on three tiles | **Done** (78c7b93). `mb_conv_c64_h56_k3_f16` on three tiles: 45 sections, 2 DPU tasks a tile, 24 DMAs, 11 barriers, as predicted; the installed blob's 45 sections, weights byte for byte, weight table apart from its weight pointers; bands 19, 18, 19 (PLAN-20, Intel's segmented split where the views allow). |
+| Stage E: the network on three tiles | **Done** (78c7b93). 44 sections, 4 DPU tasks a tile, 29 DMAs, 18 barriers, as predicted; every difference from the installed blob explained (halo regions, workload splits, DMA plan, barriers); every task the same as the one-tile blob's on a band of rows. |
+| Every value from a cited rule; refusals by name, each a lit test | **Done**. `--ovir-to-native-trace` gives every value's rule; every refusal an `ovir` module can reach is in `invalid-network.mlir`, `invalid.mlir` or `invalid-tiles*.mlir`, the rest in `NetworkTest.cpp`; `ovir_coverage` passes. |
+| N3's blob unchanged | **Yes**: 5e0263b9 byte for byte, a test through `npu-compile` (`test_n4_native_compile.py`). |
+| New options through `npu-translate` and `npu-compile` | **Done** (73c9d35): `--native-tiles=N`, `--tiles N`. |
+| D-0109 | **Open**: the writer splits only the network's input and output DMAs, by its own rule; no public rule gives Intel's split. |
+| Stage F: the validator | **Done** (78c7b93). Five checks added to N3's seven; passes on the writer's blobs, N3's and 32 Intel blob files of N1 to N4; fails on a blob mutated against each new check (`test_n4_validate.py`). |
+| Stage G: the attended run prepared, dry run only | **Done** (579ace8, f54e9ea). The dry run passed all 18 blob guard checks and listed the 24 calls; nothing ran on the device. |
+| Stage H: the records | **Done** (this commit): OPTION2.md, ADR 0067, HARDWARE_NOTES (PLAN-20 cites `splitSegmentedShape`; PLAN-21), PHASE_STATE, CHANGELOG, ENGINEERING_LOG, DEFECT_LOG (D-0110 to D-0112), DESIGN_DECISIONS, docs/README, PIPELINE, ARCHITECTURE; the new emitter files are in `test_ovir_coverage.py`'s tree copy. |
+| Default path unchanged | **Yes** (78c7b93, `experiments/n4/default-path.json`): five members give P4's sha256 byte for byte. |
+| check-npu in `build` and `build-ci` | **Passes**: 194 of 194 lit tests in each tree (`C:\dev\npu-check.cmd`, the NPU hidden). |
+| `pytest -m "not npu"` | **Passes**: 955 passed, 7 skipped, 12 deselected (the `npu` tests), 25 minutes, with the Stage H changes uncommitted, under coverage.py and with the NPU hidden from the process. Python line coverage 51.2 percent locally, floor 39.0. The skips are environmental; the N4 tests that need `C:\dev\n0` ran here and skip in CI with the reason. |
+| Lints: dash lint, reuse, ruff, black, mypy, clang-format | **Clean**: dash lint, reuse lint (2161 of 2161 files), ruff, black, mypy and `mypy --platform linux` (169 files), clang-format 19.1.5 over the tracked `.cpp` and `.h` files; the reachability, dialect, ovir coverage, baseline and README checks pass. |
 
-**The blobs the owner approved, and that ran** (never committed):
+**The blobs awaiting the owner's approval** (none has run on the device;
+all in `C:\dev\n0\work\n4`, never committed):
 
 | Blob | File | sha256 | Bytes | What differs from an Intel-written blob |
 |---|---|---|---|---|
-| Intel's one-tile reference | `C:\dev\n0\work\n3\ref\conv.tiles1.blob` | `589dcca09742d032760d11168251f2ffc5eaf0c3ff2ed3ddc93b59dc8d5bb7fd` | 110,721 | nothing: the installed compiler wrote it, asked for one tile instead of three |
-| The emitter's blob | `C:\dev\n0\work\n3\emit\mb_conv_c64_h56_k3_f16.blob` | `5e0263b99e7df9f0deb1202bde1631209a32abe5040e4cfb80af86a8078c4436` | 110,592 | no ticks and the default activity factor in the performance hints, the emitter's compiler identity, and no OpenVINO container after the ELF |
+| Intel's one-tile network reference | `ref\resnet_block.tiles1.blob` | `12cba852089d1fe36d75c35bf3bee463ae80c847a87665c4203da4d68b43ed3d` | 36,993 | nothing: the installed compiler wrote it, asked for one tile instead of three |
+| The writer's network on one tile | `emit\resnet_block.t1\resnet_block.blob` | `2059872b068084080e955b7716d0d38b60e7826642db310833cfd9804b67bfca` | 49,152 | the writer's plan: sixteen channels with zero padding where Intel keeps eight in a compressed mode, the multiply in the weight table's scale where Intel folds it into the weights, the output in two halves on both ports (13 DMAs against 10, 8 barriers against 7); and N3's differences: no ticks and the default activity factor in the performance hints, the writer's compiler identity, no OpenVINO container after the ELF |
+| The writer's `mb_conv` on three tiles | `emit\mb_conv_c64_h56_k3_f16.t3\mb_conv_c64_h56_k3_f16.blob` | `189463a60d52ab2d326156728a39f679396169a62b3058bcd434e00bc1eec0e8` | 118,784 | the installed blob's sections, weights and weight table values, but each tile computes its own band of 19, 18 or 19 rows from an overlapping input band, where Intel splits the permute's view, spills to DDR and writes halo regions to the neighbouring tiles (24 DMAs against 26, 11 barriers against 7); and N3's differences |
+| The writer's network on three tiles | `emit\resnet_block.t3\resnet_block.blob` | `7fc840d4345856b3f184b21f70552505039693cf805596510a4dbdc3994dc072` | 57,344 | the one-tile plan on bands of 2, 2 and 4 rows, where Intel's plan has halo regions, DDR spills and several workloads per task (29 DMAs against 41, 18 barriers against 11, 12 variants against 15); and N3's differences |
 
-The installed blob the run started and ended with is P4's known-good
-`mb_conv_c64_h56_k3_f16` at `-O0` (sha256 `b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3`),
-which had run before and needed no new approval.
+The installed blobs the run starts and ends with are P4's known-good
+`resnet_block` (`909b8b4355e7f108f7f10571b8c69a1e5975d8dfcdd631b15693163af586e37c`,
+`ref\resnet_block.default.blob`) and `mb_conv_c64_h56_k3_f16`
+(`b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3`,
+`C:\dev\n0\work\n2\compile\installed`), which have run before and need no
+new approval.
 
-**Closed: whether the N3 blobs may run on the NPU** (N3-C). The owner
-approved the two blobs above, and they ran and matched. The approval
-covered those two blobs only: every later N phase blob that is to run on
-the device needs the owner's own approval first, and runs attended.
+**The attended run (N4-C)**, only after the owner approves the four
+sha256 values above, from a clean tree, on AC power, with the owner at
+the laptop (24 npu-run calls, each under npu-run's timeouts; it stops at
+the first failure and prints the recovery steps):
+
+```
+.venv\Scripts\python scripts\n4_device_run.py --work C:\dev\n0\work\n4\device-run ^
+  --approved 12cba852089d1fe36d75c35bf3bee463ae80c847a87665c4203da4d68b43ed3d 2059872b068084080e955b7716d0d38b60e7826642db310833cfd9804b67bfca 189463a60d52ab2d326156728a39f679396169a62b3058bcd434e00bc1eec0e8 7fc840d4345856b3f184b21f70552505039693cf805596510a4dbdc3994dc072
+```
+
+The N3-C approval covered N3's two blobs only; it grants nothing here.
 
 ## After the release
 
@@ -106,10 +101,10 @@ The open questions, turned into the post-release list:
    against blobs, is merged. N2, the hybrid path, is merged, and its
    device run (N2-C) is merged. N3, this project's own emitter for DMA
    and one DPU convolution on one tile, is merged, and its device run
-   (N3-C) is merged. N4 is next (spec Section 19:
-   several tiles, barriers across them, a small network). Option 2
-   releases on the 3.x line (decided at N0). N4 needs the owner present,
-   and each of its blobs the owner's approval by sha256.
+   (N3-C) is merged. N4 (several tiles, barriers across them, a small
+   network) is compiled and checked on its branch; its device run waits
+   for the owner's approval of four blobs (above). Option 2 releases on
+   the 3.x line (decided at N0).
 2. **The cost model's second round** (decided 2026-12-24): improving the
    convolution predictions needs new held out networks, since the 38 are
    used up as a fair test.
@@ -174,22 +169,26 @@ The open questions, turned into the post-release list:
   `scripts/n3_compare.py` compares a native blob with Intel's, and
   `scripts/n3_device_run.py` is the guarded, attended device run (the N3
   work lives in `C:\dev\n0\work\n3`).
-- Next free ids: ADR 0067, defect D-0110.
+- `npu-compile --backend native --tiles N` and `npu-translate
+  --ovir-to-native --native-tiles=N` write a small network or a split
+  over one to three tiles (ADR 0067); `scripts/n4_validate.py` checks
+  programs over several tiles, `scripts/n4_compare.py` compares with
+  Intel's references, and `scripts/n4_device_run.py` is the guarded,
+  attended device run (the N4 work lives in `C:\dev\n0\work\n4`).
+- Next free ids: ADR 0068, defect D-0113.
 
 ## Next command
 
 For the orchestrator, after reviewing the branch: push
-`phase/v3-d0089-correction` and merge by PR (check `main` first). Next is
-N4 (spec Section 19: several tiles, the barriers between them, a small
-network), which needs a brief, the owner present and the owner's
-approval of each blob's sha256 before it runs. D-0109 stays open: only
-the reference layer has run. Locally, the N3 checks without the device:
+`phase/v3-n4-network` and merge by PR (check `main` first). Then ask the
+owner to approve the four sha256 values above and to be at the laptop,
+and run the attended command above from a clean tree at the merge. D-0109
+stays open. Locally, the N4 checks without the device:
 
 ```
-.venv\Scripts\python scripts\n3_device_run.py --dry-run --work %TEMP%\n3-device-run ^
-  --approved 589dcca09742d032760d11168251f2ffc5eaf0c3ff2ed3ddc93b59dc8d5bb7fd 5e0263b99e7df9f0deb1202bde1631209a32abe5040e4cfb80af86a8078c4436
-.venv\Scripts\python scripts\n3_compare.py compare --native C:\dev\n0\work\n3\emit\mb_conv_c64_h56_k3_f16.blob ^
-  --reference C:\dev\n0\work\n3\ref\conv.tiles1.blob --out %TEMP%\n3-comparison.json
-.venv\Scripts\python scripts\n3_compare.py default-path --work-dir C:\dev\n0\work\n3\default-check --out %TEMP%\n3-default.json
+.venv\Scripts\python scripts\n4_device_run.py --dry-run --work C:\dev\n0\work\n4\device-run ^
+  --approved 12cba852089d1fe36d75c35bf3bee463ae80c847a87665c4203da4d68b43ed3d 2059872b068084080e955b7716d0d38b60e7826642db310833cfd9804b67bfca 189463a60d52ab2d326156728a39f679396169a62b3058bcd434e00bc1eec0e8 7fc840d4345856b3f184b21f70552505039693cf805596510a4dbdc3994dc072
+.venv\Scripts\python scripts\n4_compare.py compare --out %TEMP%\n4-comparison.json
+.venv\Scripts\python scripts\n4_compare.py default-path --work-dir C:\dev\n0\work\n4\default-check --out %TEMP%\n4-default.json
 .venv\Scripts\python -m pytest -m "not npu"
 ```

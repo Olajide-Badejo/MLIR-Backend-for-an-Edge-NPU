@@ -11,6 +11,56 @@ owner's decision at N0 (2026-12-25): the backend is additive and opt-in,
 and nothing in 3.0.0 breaks. The minor number is assigned when an N phase
 is released.
 
+### Phase N4: the program writer, a small network and the three tiles
+
+- **`npu-translate --ovir-to-native --native-tiles=N`** and
+  **`npu-compile --backend native --tiles N`** (N from 1 to 3; ADR 0067):
+  N4's program writer (`lib/Target/NPUNative/Program.cpp`,
+  `include/NPU/Target/NPUNative/Network.h`) writes a chain of FP16
+  convolutions with an optional constant bias, channel scale and ReLU, an
+  optional residual add of the input with a ReLU, FP32 at the boundary,
+  split over height on one to three tiles of the 5010, every value from a
+  cited rule (PLAN-12 to PLAN-21 in `docs/HARDWARE_NOTES.md`) and traced.
+  The plan is the writer's own: each tile computes its band of output rows
+  from an overlapping band of input rows, alone. N3's one convolution on
+  one tile keeps N3's emitter, and its blob is unchanged (5e0263b9, a
+  test through `npu-compile`). Every refusal an `ovir` module can reach is
+  a lit test; `--tiles` with another backend is refused. The shared
+  encoder moved unchanged to `lib/Target/NPUNative/Encoding.h`.
+- **Intel's references** (`scripts/n4_reference.py`,
+  `experiments/n4/reference.json`): `resnet_block` by default and with
+  `NPU_TILES=1`, and `mb_conv_c64_h56_k3_f16` by default, compiled offline
+  with the NPU hidden; why `resnet_block` is the network.
+- **The prediction** (`experiments/predictions/n4-multi-tile-network.md`),
+  committed before the writer's first blob: the structure of all three
+  blobs matched it (sections, DPU tasks per tile, DMAs and barriers).
+- **The comparison** (`scripts/n4_compare.py`,
+  `experiments/n4/comparison.json`): `resnet_block` on one tile against
+  Intel's one-tile blob, `mb_conv` on three tiles and `resnet_block` on
+  three tiles against the installed blobs; every difference falls in a
+  named category of the plan, and the verdict is explained. For `mb_conv`
+  the weights are equal byte for byte and the weight table apart from its
+  weight pointers.
+- **The validator** (`scripts/n4_validate.py`,
+  `experiments/n4/validator.json`): five checks added to N3's seven
+  (barrier order by simulation, per-tile tasks, CMX per tile, DMAs to and
+  from every tile, intermediates); it passes on the writer's blobs, N3's
+  and 32 Intel blob files, and fails on a blob mutated against each new
+  check.
+- **The default path is unchanged**: five members give P4's blobs byte for
+  byte (`experiments/n4/default-path.json`).
+- **The attended run, prepared** (`scripts/n4_device_run.py`): N3's guard
+  with N4's validator; the installed blobs, Intel's one-tile network
+  reference and the writer's three blobs, least new first, then the
+  installed blobs again, on three seeded inputs, with the prediction's
+  rule for the outputs. Only its dry run ran; the four new blobs wait for
+  the owner's approval (`docs/PHASE_STATE.md`). N4 ran nothing on the NPU.
+- **D-0110, D-0111, D-0112**: a refusal that could abort npu-translate
+  through an unchecked `llvm::Expected`, and the validator's stack lookup
+  and halo CMX bound in its first draft; all fixed before they were
+  committed. **D-0109** stays open: the writer splits only the network's
+  input and output DMAs, by its own rule.
+
 ### D-0089 corrected
 
 - **D-0089's record** (`docs/DEFECT_LOG.md`) now says what the upstream

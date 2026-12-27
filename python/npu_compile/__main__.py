@@ -7,7 +7,8 @@
         [--mode offline|device|both] [--compiler-type PLUGIN|DRIVER]
         [--repeats N] [--level O0|O1|O2]
         [--quantize CALIBRATION.json --quantize-config CONFIG [--keep-float A,B]]
-        [--no-fold-hard-sigmoid] [--backend openvino|hybrid|native [--intel-tools DIR]]
+        [--no-fold-hard-sigmoid]
+        [--backend openvino|hybrid|native [--intel-tools DIR] [--tiles 1|2|3]]
 
 Writes NAME.npu.mlir, NAME.ovir.mlir, NAME.xml, NAME.bin, NAME.blob and
 NAME.manifest.json into DIR and prints the manifest's summary.
@@ -27,8 +28,12 @@ build); offline only, and no OpenVINO device query is made.
 emitter (``npu-translate --ovir-to-native``): one FP16 convolution, with an
 optional bias, on one tile of the 5010, at ``-O0`` and offline only; any
 other model is refused by name. It also writes ``NAME.native.trace.tsv``,
-every value the emitter set with the rule it follows. The default,
-``openvino``, is the path of every release.
+every value the emitter set with the rule it follows. With ``--tiles``
+(N4, ADR 0067) or a model that is more than one convolution, it writes
+with the program writer: a chain of FP16 convolutions with bias, channel
+scale and ReLU, an optional residual add, FP32 at the boundary, split over
+height on 1 to 3 tiles. The default, ``openvino``, is the path of every
+release.
 
 Exit status: 0 compiled; 1 a stage failed (the message names it); 3 the
 OpenVINO install has no NPU compiler that loads here (D-0075).
@@ -98,8 +103,14 @@ def main(argv: list[str] | None = None) -> int:
         choices=("openvino", "hybrid", "native"),
         default="openvino",
         help="openvino (the default), hybrid: IE text through Intel's "
-        "self-built backend (N2), or native: this project's own emitter of "
-        "one FP16 convolution on one tile (N3)",
+        "self-built backend (N2), or native: this project's own emitter "
+        "(N3, N4)",
+    )
+    parser.add_argument(
+        "--tiles",
+        type=int,
+        choices=(1, 2, 3),
+        help="with --backend native: the tiles to split over (default 1)",
     )
     parser.add_argument(
         "--intel-tools",
@@ -112,6 +123,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--intel-tools goes with --backend hybrid")
     if args.backend == "hybrid" and args.mode != "offline":
         parser.error("--backend hybrid compiles offline only")
+    if args.tiles is not None and args.backend != "native":
+        parser.error("--tiles goes with --backend native")
     if args.backend == "native" and args.mode != "offline":
         parser.error("--backend native compiles offline only")
     if args.backend == "native" and (args.level != "O0" or args.quantize):
@@ -144,6 +157,7 @@ def main(argv: list[str] | None = None) -> int:
             optimization=optimization,
             backend=args.backend,
             intel_tools=args.intel_tools,
+            tiles=args.tiles,
         )
     except CompilerUnavailableError as exc:
         print(f"npu-compile: {exc}", file=sys.stderr)
@@ -154,7 +168,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.backend == "native":
         record = manifest["compiles"]["native"]
         print(
-            f"{manifest['name']}: native blob {record['blob_bytes']} bytes "
+            f"{manifest['name']}: native blob on {manifest['native']['tiles']} "
+            f"tile(s) {record['blob_bytes']} bytes "
             f"sha256 {record['blob_sha256'][:16]} emit {record['ms']} ms "
             f"deterministic {record['deterministic']}"
         )

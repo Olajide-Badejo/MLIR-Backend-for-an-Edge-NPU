@@ -2,12 +2,13 @@
 //
 // SPDX-License-Identifier: MIT
 
-// The native emitter writes one tile (N3, ADR 0066): asked for a second, it
-// refuses and writes nothing.
+// The native backend writes one to three tiles (N4, ADR 0067), as the NPU
+// 5010 has three (DPU_GROUPS_3): asked for a fourth it refuses and writes
+// nothing (invalid-tiles-zero.mlir asks for none).
 
-// RUN: npu-translate %s --ovir-to-native --native-tiles=2 --verify-diagnostics -o %t.blob
+// RUN: npu-translate %s --ovir-to-native --native-tiles=4 --verify-diagnostics -o %t.blob
 
-// expected-error @+1 {{'builtin.module' op is asked for more tiles than the native emitter writes, which is one: --native-tiles=2}}
+// expected-error @+1 {{'builtin.module' op is asked for 4 tiles, and the NPU 5010 has 3 (DPU_GROUPS_3): --native-tiles=4}}
 module {
   func.func @main(%x: tensor<1x16x4x4xf16>) -> tensor<1x16x4x4xf16> {
     %w = ovir.Constant dense<1.0> : tensor<16x16x1x1xf16>

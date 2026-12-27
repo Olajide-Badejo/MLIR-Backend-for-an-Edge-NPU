@@ -31,6 +31,9 @@ COPIED = (
     Path("lib/Target/OpenVINOIR/OVIRToIR.cpp"),
     Path("lib/Target/IntelIE/OVIRToIE.cpp"),
     Path("lib/Target/NPUNative/OVIRToNative.cpp"),
+    Path("lib/Target/NPUNative/Program.cpp"),
+    Path("lib/Target/NPUNative/Encoding.h"),
+    Path("include/NPU/Target/NPUNative/Network.h"),
     Path("docs/OVIR_REFERENCE.md"),
 )
 TEST_DIRS = (

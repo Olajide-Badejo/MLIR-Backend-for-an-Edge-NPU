@@ -50,7 +50,7 @@ then `$NPU_TOOLS_DIR`, then `build/bin`, then `PATH`.
 | `--quantize-config CONFIG` | The calibration configuration, `<method>-<symmetry>`; goes with `--quantize`. |
 | `--keep-float A,B` | Ops the mixed precision policy keeps float (ADR 0057); needs `--quantize`. |
 | `--no-fold-hard-sigmoid` | At `O2`, leave hard sigmoids alone (the leave one out ablation of ADR 0060). |
-| `--backend` | `openvino` (the default): OpenVINO's NPU plugin compiles the IR, as below. `hybrid` (N2, ADR 0065, offline only): the IE emitter and Intel's self-built backend; see "The hybrid backend". `native` (N3, ADR 0066, offline, `-O0`, no `--quantize`): this project's own emitter of one FP16 convolution for one tile; see "The native backend". |
+| `--backend` | `openvino` (the default): OpenVINO's NPU plugin compiles the IR, as below. `hybrid` (N2, ADR 0065, offline only): the IE emitter and Intel's self-built backend; see "The hybrid backend". `native` (N3 and N4, ADR 0066 and 0067, offline, `-O0`, no `--quantize`): this project's own emitter of one FP16 convolution for one tile (N3) and program writer of a chain of FP16 convolutions with an optional residual add on one to three tiles (N4, `--tiles 1|2|3`); see "The native backend". |
 | `--intel-tools DIR` | With `--backend hybrid`: the directory of the self-built `vpux-opt` and `vpux-translate` (default `$NPU_INTEL_TOOLS_DIR`, then the N0 build). |
 
 Exit status: 0 compiled; 1 a stage failed, and the message names the
@@ -84,17 +84,24 @@ op by name. The default backend is unchanged by it, byte for byte
 then writes the blob with this project's own emitter
 (`npu-translate --ovir-to-native`, `lib/Target/NPUNative`): one FP16
 convolution with a constant filter and an optional constant bias add, for
-one tile of the 5010. `NAME.blob` is the ELF padded with zeros to 4096
+one tile of the 5010 (N3, ADR 0066), or, with N4's program writer (ADR
+0067), a chain of FP16 convolutions from the network's input, each with
+an optional constant bias, channel scale and ReLU, an optional residual
+add of the input (with a ReLU, written FP16 or FP32) and an FP32 input,
+split over height on `--tiles 1|2|3` of the 5010's tiles (each tile
+computes its band of rows alone). `--tiles` defaults to 1, where N3's
+command line is unchanged, and goes with the native backend only. `NAME.blob` is the ELF padded with zeros to 4096
 bytes (what OpenVINO hands the driver; no plugin container), beside
 `NAME.native.trace.tsv`, every value the emitter set with the source rule
 it followed. The emitter runs `--repeats` times and the manifest records
 whether every blob equals the first. The manifest's schema is
 `npu-compile-manifest/1+native`; it adds `backend`, the trace's sha256,
-the platform, the tile count, the emit time and the command, and records
+the platform, the tile count (`native.tiles`), the emit time and the
+command (with `--native-tiles=N` when N is above 1), and records
 that no device was queried. Any other model is refused by the
 emitter's named diagnostic and the compile exits 1 at the `native` stage.
 It needs no Intel tools. The default backend is unchanged by it, byte for
-byte (`experiments/n3/default-path.json`).
+byte (`experiments/n3/default-path.json`, `experiments/n4/default-path.json`).
 
 ### What OpenVINO is told
 
@@ -163,18 +170,20 @@ unique fused location on each. A module it does not cover is refused by
 a named diagnostic and nothing is written.
 
 ```
-npu-translate --ovir-to-native NAME.ovir.mlir -o NAME.blob
-npu-translate --ovir-to-native-trace NAME.ovir.mlir -o NAME.native.trace.tsv
+npu-translate --ovir-to-native NAME.ovir.mlir [--native-tiles=N] -o NAME.blob
+npu-translate --ovir-to-native-trace NAME.ovir.mlir [--native-tiles=N] -o NAME.native.trace.tsv
 ```
 
-Writes the module as an NPU 5010 blob with this project's own emitter
-(N3, ADR 0066), for the one FP16 convolution on one tile it covers; the
-second form writes, instead of the blob, every value the emitter set with
-the rule it followed. `--native-tiles=N` asks for N tiles and is refused
-for anything but 1. Anything else (another op, a second convolution, a
-dilation, a non-constant filter, a plan beyond one tile's CMX, the DPU's
-limits) is refused by a named diagnostic and nothing is written. The
-output is deterministic.
+Writes the module as an NPU 5010 blob with this project's own emitter:
+N3's (ADR 0066) for one FP16 convolution on one tile, N4's program writer
+(ADR 0067) for a chain of convolutions with an optional residual add, or
+for more than one tile; the second form writes, instead of the blob,
+every value set with the rule it followed. `--native-tiles=N` asks for N
+tiles, 1 to 3 (the 5010 has 3). Anything else (another op, a value that
+leaves the chain, a stride above 1, a dilation, a non-constant filter, a
+split the views do not allow, more barriers than the tiles have, a band
+beyond a tile's CMX, the DPU's limits) is refused by a named diagnostic
+and nothing is written. The output is deterministic.
 
 ## Running a model on the NPU and checking it
 

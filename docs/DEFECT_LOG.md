@@ -96,6 +96,9 @@ the reference, Intel's compiler does not split the input and output DMAs
 across the two ports, a choice its cost model makes, and the emitter
 always does. The emitter's blobs for those layers are well formed but not
 Intel's, and only the reference layer's blob is proposed for the device.
+N4's program writer keeps the same rule for the DMAs between a tile and
+the network's input or output and splits no other DMA; it does not claim
+Intel's split, so D-0109 stays open.
 
 ## Resolved
 
@@ -5507,3 +5510,66 @@ upstream from here (the orchestrator decides).
   the reference layer's blob is proposed for the device. Closing it needs
   either the split decision as a rule the emitter can compute or a device
   run showing the emitter's split plan computes correctly at those layers.
+
+### D-0110 A refusal of the native backend's front could abort npu-translate instead of reporting it
+
+- **Found:** 2026-12-27, N4, writing the routing between N3's emitter and
+  the program writer, by the first run of
+  `test/Target/NPUNative/invalid-network.mlir` before 5f893c4.
+- **Reproduce:** in `emitModule` (`lib/Target/NPUNative/OVIRToNative.cpp`),
+  hold the `llvm::Expected<NativeBlob>` of the emitter in a variable on a
+  path that can still return `failure()` for a refusal before the value is
+  checked, build with LLVM's assertions (the pinned LLVM build), and run
+  `npu-translate --ovir-to-native --native-tiles=3 --split-input-file
+  --verify-diagnostics` on the lit file: the first refused case ends the
+  process with status 0x80000003 instead of the expected diagnostic.
+- **What was wrong:** an `llvm::Expected` that is destroyed unchecked,
+  success or error, aborts the process in a build with LLVM's ABI breaking
+  checks. The draft left one path where a refusal returned while an
+  unchecked `Expected` was alive. Ours: an LLVM error handling rule broken
+  in new code.
+- **Resolved:** 2026-12-27, in N4, before 5f893c4. The emitter call is a
+  lambda returning `FailureOr<llvm::Expected<NativeBlob>>`: a refusal is a
+  `failure()` with the diagnostic already emitted and no `Expected` made,
+  and the one `Expected` there is is checked at once (an error past the
+  refusals is a fault and stops the tool). Every case of
+  `invalid-network.mlir`, `invalid.mlir` and `invalid-tiles*.mlir` reports
+  its diagnostic.
+
+### D-0111 The N4 validator's first draft read the NN runtime stacks from the wrong record
+
+- **Found:** 2026-12-27, N4, Stage F, running the first draft of
+  `scripts/n4_validate.py` over Intel's three-tile blobs before it was
+  committed.
+- **Reproduce:** in `check_cmx_per_tile`, read the `NNRTCfg_stack_i`
+  fields from the `mapped_inference` record instead of `nnrt_config`, and
+  run `scripts/n4_validate.py C:\dev\n0\work\n4\ref\resnet_block.default.blob`
+  (or the installed `mb_conv_c64_h56_k3_f16` blob): `cmx_per_tile` reports
+  a stack at 0x0 not below the workspace, on Intel's own blobs.
+- **What was wrong:** the two stacks per tile are in two records under two
+  names, `MiNNRTCfg_stack_i` in the mapped inference and
+  `NNRTCfg_stack_i` in `program.nnrt_config` (PLAN-19); a field a record
+  does not have reads as 0. Ours: a field looked up in the wrong
+  structure.
+- **Resolved:** 2026-12-27, in N4, before 78c7b93: each prefix is read from
+  its own record, and the check fails on a blob whose stack is set to 0
+  (`test_n4_validate.py`, the `cmx_per_tile` mutations).
+
+### D-0112 The N4 validator's first CMX bound counted the tiles a halo region writes to
+
+- **Found:** 2026-12-27, N4, Stage F, in the same corpus run as D-0111.
+- **Reproduce:** in `check_cmx_per_tile`, bound each DPU task's output by
+  the CMX of its own tile and of every tile its halo regions select
+  (`for t in [task.fifo[1], *halo_tiles(task)]`), and run the validator
+  on `C:\dev\n0\work\n4\ref\resnet_block.default.blob`: it reports
+  `task.dpu.invariant.1.0[1]` writing CMX bytes 103040 to 103680 of tiles
+  0 and 2, which allocate 103552 and 103424.
+- **What was wrong:** a halo region writes only its part of the output
+  into the neighbouring tile, at the same offsets as the tile's own
+  tensor; the whole output tensor is bounded by the tile that computes it,
+  and each tile's `buffer.CMX_NN.t` has its own size. Ours: the whole
+  tensor's extent applied to a part of it.
+- **Resolved:** 2026-12-27, in N4, before 78c7b93: the bound uses the
+  task's own tile; the halo targets enter `dma_tiles` and the
+  intermediates check, where a halo write counts as a write of the same
+  range on the selected tile.

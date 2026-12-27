@@ -1,0 +1,885 @@
+{
+ "schema": "npu-mlir/n4-reference/1",
+ "what": "Intel's references for N4, made offline with the NPU hidden: how each was made and what it holds by structure. No blob bytes, IR or weights are recorded.",
+ "started_utc": "2026-12-27T13:25:40+00:00",
+ "network_choice": {
+  "chosen": "resnet_block",
+  "why": "Of the suite's seven networks, conv_bn_relu_stack, dilated_stack and inception_block compile with SHAVE kernels (their installed -O0 blobs hold shave.kernel sections), as does lenet (its N2 blob, equal to the installed one, holds them); lenet_batched is lenet at batch 2 and was not considered further; depthwise_separable and resnet_block are DPU and DMA only. resnet_block was chosen because its layers are the ones N3 already writes (convolutions, the NCE permute's elementwise add) plus a ReLU, a per-channel scale and a residual add, while depthwise_separable needs a depthwise convolution and an average pool, two DPU task types N3 does not write. Its installed blob is known good (P4 ran it: 909b8b43, 44.2 us) and its intermediates are 1 KiB each.",
+  "considered_first": "conv_bn_relu_stack: refused, SHAVE (shave.kernel, task.shave.invocation and task.shave.range sections in its installed blob)"
+ },
+ "references": {
+  "network": {
+   "model": "resnet_block",
+   "how": "installed compiler, offline NPU_PLATFORM=5010, default configuration, NPU hidden (ZE_ENABLE_ALT_DRIVERS names a driver that does not exist)",
+   "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+   "config": {
+    "NPU_COMPILER_TYPE": "PLUGIN",
+    "INFERENCE_PRECISION_HINT": "f16",
+    "PERFORMANCE_HINT": "LATENCY",
+    "NPU_PLATFORM": "5010"
+   },
+   "deterministic": true,
+   "sha256": "909b8b4355e7f108f7f10571b8c69a1e5975d8dfcdd631b15693163af586e37c",
+   "bytes": 53377,
+   "compatibility_string": {
+    "fields": {
+     "compiler": "8.5",
+     "elf": "2.0.0",
+     "mi": "11.13.0",
+     "npu": "5010",
+     "t": "3"
+    },
+    "string": "compiler=8.5;npu=5010;t=3;elf=2.0.0;mi=11.13.0"
+   },
+   "sections": 44,
+   "cmx_sections": [
+    "buffer.CMX_NN.0",
+    "buffer.CMX_NN.1",
+    "buffer.CMX_NN.2"
+   ],
+   "tasks_per_tile": [
+    {
+     "dma": 26,
+     "dpu_invariant": 4,
+     "dpu_variant": 5,
+     "shave_invocation": null,
+     "shave_range": null,
+     "tile": 0
+    },
+    {
+     "dma": 15,
+     "dpu_invariant": 4,
+     "dpu_variant": 5,
+     "shave_invocation": null,
+     "shave_range": null,
+     "tile": 1
+    },
+    {
+     "dma": null,
+     "dpu_invariant": 4,
+     "dpu_variant": 5,
+     "shave_invocation": null,
+     "shave_range": null,
+     "tile": 2
+    }
+   ],
+   "barriers": 11,
+   "dma": {
+    "lists": {
+     "task.dma.0.0": 20,
+     "task.dma.0.1": 6,
+     "task.dma.1.0": 9,
+     "task.dma.1.1": 6
+    },
+    "conversions_fp32_to_fp16": 1,
+    "broadcasts": 2,
+    "strided": 12,
+    "to_tile": {
+     "0": 8,
+     "1": 8,
+     "2": 12
+    },
+    "from_tile": {
+     "0": 3,
+     "1": 3,
+     "2": 6
+    }
+   },
+   "dpu": [
+    {
+     "section": "task.dpu.invariant.0.0",
+     "index": 0,
+     "kernel": [
+      1,
+      1
+     ],
+     "eltwise": true,
+     "input_xyz": [
+      2,
+      8,
+      16
+     ],
+     "odu_permutation": 2,
+     "odu_dtype": 4,
+     "odu_nthw": 2,
+     "superdense": true,
+     "ppe_fp_convert": 1,
+     "relu_clamp_low_zero": false
+    },
+    {
+     "section": "task.dpu.invariant.0.0",
+     "index": 1,
+     "kernel": [
+      3,
+      3
+     ],
+     "eltwise": false,
+     "input_xyz": [
+      8,
+      4,
+      16
+     ],
+     "odu_permutation": 0,
+     "odu_dtype": 4,
+     "odu_nthw": 2,
+     "superdense": true,
+     "ppe_fp_convert": 1,
+     "relu_clamp_low_zero": true
+    },
+    {
+     "section": "task.dpu.invariant.0.0",
+     "index": 2,
+     "kernel": [
+      3,
+      3
+     ],
+     "eltwise": false,
+     "input_xyz": [
+      8,
+      4,
+      16
+     ],
+     "odu_permutation": 5,
+     "odu_dtype": 4,
+     "odu_nthw": 2,
+     "superdense": true,
+     "ppe_fp_convert": 1,
+     "relu_clamp_low_zero": false
+    },
+    {
+     "section": "task.dpu.invariant.0.0",
+     "index": 3,
+     "kernel": [
+      1,
+      1
+     ],
+     "eltwise": true,
+     "input_xyz": [
+      4,
+      3,
+      16
+     ],
+     "odu_permutation": 0,
+     "odu_dtype": 5,
+     "odu_nthw": 2,
+     "superdense": false,
+     "ppe_fp_convert": 0,
+     "relu_clamp_low_zero": true
+    },
+    {
+     "section": "task.dpu.invariant.1.0",
+     "index": 0,
+     "kernel": [
+      1,
+      1
+     ],
+     "eltwise": true,
+     "input_xyz": [
+      1,
+      8,
+      16
+     ],
+     "odu_permutation": 2,
+     "odu_dtype": 4,
+     "odu_nthw": 2,
+     "superdense": true,
+     "ppe_fp_convert": 1,
+     "relu_clamp_low_zero": false
+    },
+    {
+     "section": "task.dpu.invariant.1.0",
+     "index": 1,
+     "kernel": [
+      3,
+      3
+     ],
+     "eltwise": false,
+     "input_xyz": [
+      8,
+      5,
+      16
+     ],
+     "odu_permutation": 0,
+     "odu_dtype": 4,
+     "odu_nthw": 1,
+     "superdense": true,
+     "ppe_fp_convert": 1,
+     "relu_clamp_low_zero": true
+    },
+    {
+     "section": "task.dpu.invariant.1.0",
+     "index": 2,
+     "kernel": [
+      3,
+      3
+     ],
+     "eltwise": false,
+     "input_xyz": [
+      8,
+      5,
+      16
+     ],
+     "odu_permutation": 5,
+     "odu_dtype": 4,
+     "odu_nthw": 1,
+     "superdense": true,
+     "ppe_fp_convert": 1,
+     "relu_clamp_low_zero": false
+    },
+    {
+     "section": "task.dpu.invariant.1.0",
+     "index": 3,
+     "kernel": [
+      1,
+      1
+     ],
+     "eltwise": true,
+     "input_xyz": [
+      4,
+      3,
+      16
+     ],
+     "odu_permutation": 0,
+     "odu_dtype": 5,
+     "odu_nthw": 2,
+     "superdense": false,
+     "ppe_fp_convert": 0,
+     "relu_clamp_low_zero": true
+    },
+    {
+     "section": "task.dpu.invariant.2.0",
+     "index": 0,
+     "kernel": [
+      1,
+      1
+     ],
+     "eltwise": true,
+     "input_xyz": [
+      1,
+      8,
+      16
+     ],
+     "odu_permutation": 2,
+     "odu_dtype": 4,
+     "odu_nthw": 2,
+     "superdense": true,
+     "ppe_fp_convert": 1,
+     "relu_clamp_low_zero": false
+    },
+    {
+     "section": "task.dpu.invariant.2.0",
+     "index": 1,
+     "kernel": [
+      3,
+      3
+     ],
+     "eltwise": false,
+     "input_xyz": [
+      8,
+      3,
+      16
+     ],
+     "odu_permutation": 0,
+     "odu_dtype": 4,
+     "odu_nthw": 2,
+     "superdense": true,
+     "ppe_fp_convert": 1,
+     "relu_clamp_low_zero": true
+    },
+    {
+     "section": "task.dpu.invariant.2.0",
+     "index": 2,
+     "kernel": [
+      3,
+      3
+     ],
+     "eltwise": false,
+     "input_xyz": [
+      8,
+      3,
+      16
+     ],
+     "odu_permutation": 5,
+     "odu_dtype": 4,
+     "odu_nthw": 2,
+     "superdense": true,
+     "ppe_fp_convert": 1,
+     "relu_clamp_low_zero": false
+    },
+    {
+     "section": "task.dpu.invariant.2.0",
+     "index": 3,
+     "kernel": [
+      1,
+      1
+     ],
+     "eltwise": true,
+     "input_xyz": [
+      4,
+      2,
+      16
+     ],
+     "odu_permutation": 0,
+     "odu_dtype": 5,
+     "odu_nthw": 2,
+     "superdense": false,
+     "ppe_fp_convert": 0,
+     "relu_clamp_low_zero": true
+    }
+   ],
+   "program": {
+    "taskReferenceCount_BarrierConfig": 11,
+    "MMI_barrier_configuration_stride": 0,
+    "MMI_dma_from_cmx_used": 3,
+    "MMI_dma_from_ddr_used": 3,
+    "MMI_dpu_used": 7,
+    "MMI_final_barrier": 10,
+    "stacks": [
+     1073748992,
+     1073756160
+    ]
+   },
+   "round_trip": {
+    "returncode": 0,
+    "report": "round trip: 52224 ELF bytes, 1153 bytes after the ELF: identical",
+    "identical": true
+   },
+   "equals_p4_blob": true
+  },
+  "network_tiles1": {
+   "model": "resnet_block",
+   "how": "installed compiler, offline NPU_PLATFORM=5010, NPU_TILES=1, NPU hidden (ZE_ENABLE_ALT_DRIVERS names a driver that does not exist)",
+   "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+   "config": {
+    "NPU_COMPILER_TYPE": "PLUGIN",
+    "INFERENCE_PRECISION_HINT": "f16",
+    "PERFORMANCE_HINT": "LATENCY",
+    "NPU_PLATFORM": "5010",
+    "NPU_TILES": "1"
+   },
+   "deterministic": true,
+   "sha256": "12cba852089d1fe36d75c35bf3bee463ae80c847a87665c4203da4d68b43ed3d",
+   "bytes": 36993,
+   "compatibility_string": {
+    "fields": {
+     "compiler": "8.5",
+     "elf": "2.0.0",
+     "mi": "11.13.0",
+     "npu": "5010",
+     "t": "1"
+    },
+    "string": "compiler=8.5;npu=5010;t=1;elf=2.0.0;mi=11.13.0"
+   },
+   "sections": 34,
+   "cmx_sections": [
+    "buffer.CMX_NN.0"
+   ],
+   "tasks_per_tile": [
+    {
+     "dma": 7,
+     "dpu_invariant": 4,
+     "dpu_variant": 4,
+     "shave_invocation": null,
+     "shave_range": null,
+     "tile": 0
+    },
+    {
+     "dma": 3,
+     "dpu_invariant": null,
+     "dpu_variant": null,
+     "shave_invocation": null,
+     "shave_range": null,
+     "tile": 1
+    }
+   ],
+   "barriers": 7,
+   "dma": {
+    "lists": {
+     "task.dma.0.0": 6,
+     "task.dma.0.1": 1,
+     "task.dma.1.0": 3
+    },
+    "conversions_fp32_to_fp16": 1,
+    "broadcasts": 0,
+    "strided": 2,
+    "to_tile": {
+     "0": 6
+    },
+    "from_tile": {
+     "0": 1
+    }
+   },
+   "dpu": [
+    {
+     "section": "task.dpu.invariant.0.0",
+     "index": 0,
+     "kernel": [
+      1,
+      1
+     ],
+     "eltwise": true,
+     "input_xyz": [
+      4,
+      8,
+      16
+     ],
+     "odu_permutation": 2,
+     "odu_dtype": 4,
+     "odu_nthw": 2,
+     "superdense": true,
+     "ppe_fp_convert": 1,
+     "relu_clamp_low_zero": false
+    },
+    {
+     "section": "task.dpu.invariant.0.0",
+     "index": 1,
+     "kernel": [
+      3,
+      3
+     ],
+     "eltwise": false,
+     "input_xyz": [
+      8,
+      8,
+      16
+     ],
+     "odu_permutation": 0,
+     "odu_dtype": 4,
+     "odu_nthw": 3,
+     "superdense": true,
+     "ppe_fp_convert": 1,
+     "relu_clamp_low_zero": true
+    },
+    {
+     "section": "task.dpu.invariant.0.0",
+     "index": 2,
+     "kernel": [
+      3,
+      3
+     ],
+     "eltwise": false,
+     "input_xyz": [
+      8,
+      8,
+      16
+     ],
+     "odu_permutation": 5,
+     "odu_dtype": 4,
+     "odu_nthw": 3,
+     "superdense": true,
+     "ppe_fp_convert": 1,
+     "relu_clamp_low_zero": false
+    },
+    {
+     "section": "task.dpu.invariant.0.0",
+     "index": 3,
+     "kernel": [
+      1,
+      1
+     ],
+     "eltwise": true,
+     "input_xyz": [
+      4,
+      8,
+      16
+     ],
+     "odu_permutation": 0,
+     "odu_dtype": 5,
+     "odu_nthw": 2,
+     "superdense": false,
+     "ppe_fp_convert": 0,
+     "relu_clamp_low_zero": true
+    }
+   ],
+   "program": {
+    "taskReferenceCount_BarrierConfig": 7,
+    "MMI_barrier_configuration_stride": 0,
+    "MMI_dma_from_cmx_used": 1,
+    "MMI_dma_from_ddr_used": 3,
+    "MMI_dpu_used": 1,
+    "MMI_final_barrier": 6,
+    "stacks": [
+     1073748992,
+     1073756160
+    ]
+   },
+   "round_trip": {
+    "returncode": 0,
+    "report": "round trip: 36304 ELF bytes, 689 bytes after the ELF: identical",
+    "identical": true
+   }
+  },
+  "layer": {
+   "model": "mb_conv_c64_h56_k3_f16",
+   "how": "installed compiler, offline NPU_PLATFORM=5010, default configuration, NPU hidden (ZE_ENABLE_ALT_DRIVERS names a driver that does not exist)",
+   "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+   "config": {
+    "NPU_COMPILER_TYPE": "PLUGIN",
+    "INFERENCE_PRECISION_HINT": "f16",
+    "PERFORMANCE_HINT": "LATENCY",
+    "NPU_PLATFORM": "5010"
+   },
+   "deterministic": true,
+   "sha256": "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+   "bytes": 118913,
+   "compatibility_string": {
+    "fields": {
+     "compiler": "8.5",
+     "elf": "2.0.0",
+     "mi": "11.13.0",
+     "npu": "5010",
+     "t": "3"
+    },
+    "string": "compiler=8.5;npu=5010;t=3;elf=2.0.0;mi=11.13.0"
+   },
+   "sections": 45,
+   "cmx_sections": [
+    "buffer.CMX_NN.0",
+    "buffer.CMX_NN.1",
+    "buffer.CMX_NN.2"
+   ],
+   "tasks_per_tile": [
+    {
+     "dma": 19,
+     "dpu_invariant": 2,
+     "dpu_variant": 2,
+     "shave_invocation": null,
+     "shave_range": null,
+     "tile": 0
+    },
+    {
+     "dma": 7,
+     "dpu_invariant": 2,
+     "dpu_variant": 2,
+     "shave_invocation": null,
+     "shave_range": null,
+     "tile": 1
+    },
+    {
+     "dma": null,
+     "dpu_invariant": 2,
+     "dpu_variant": 2,
+     "shave_invocation": null,
+     "shave_range": null,
+     "tile": 2
+    }
+   ],
+   "barriers": 7,
+   "dma": {
+    "lists": {
+     "task.dma.0.0": 16,
+     "task.dma.0.1": 3,
+     "task.dma.1.0": 4,
+     "task.dma.1.1": 3
+    },
+    "conversions_fp32_to_fp16": 0,
+    "broadcasts": 1,
+    "strided": 8,
+    "to_tile": {
+     "0": 5,
+     "1": 5,
+     "2": 7
+    },
+    "from_tile": {
+     "0": 3,
+     "1": 1,
+     "2": 2
+    }
+   },
+   "dpu": [
+    {
+     "section": "task.dpu.invariant.0.0",
+     "index": 0,
+     "kernel": [
+      1,
+      1
+     ],
+     "eltwise": true,
+     "input_xyz": [
+      66,
+      64,
+      16
+     ],
+     "odu_permutation": 2,
+     "odu_dtype": 4,
+     "odu_nthw": 2,
+     "superdense": false,
+     "ppe_fp_convert": 1,
+     "relu_clamp_low_zero": false
+    },
+    {
+     "section": "task.dpu.invariant.0.0",
+     "index": 1,
+     "kernel": [
+      3,
+      3
+     ],
+     "eltwise": false,
+     "input_xyz": [
+      56,
+      20,
+      64
+     ],
+     "odu_permutation": 5,
+     "odu_dtype": 4,
+     "odu_nthw": 2,
+     "superdense": true,
+     "ppe_fp_convert": 1,
+     "relu_clamp_low_zero": false
+    },
+    {
+     "section": "task.dpu.invariant.1.0",
+     "index": 0,
+     "kernel": [
+      1,
+      1
+     ],
+     "eltwise": true,
+     "input_xyz": [
+      65,
+      64,
+      16
+     ],
+     "odu_permutation": 2,
+     "odu_dtype": 4,
+     "odu_nthw": 2,
+     "superdense": false,
+     "ppe_fp_convert": 1,
+     "relu_clamp_low_zero": false
+    },
+    {
+     "section": "task.dpu.invariant.1.0",
+     "index": 1,
+     "kernel": [
+      3,
+      3
+     ],
+     "eltwise": false,
+     "input_xyz": [
+      56,
+      21,
+      64
+     ],
+     "odu_permutation": 5,
+     "odu_dtype": 4,
+     "odu_nthw": 2,
+     "superdense": true,
+     "ppe_fp_convert": 1,
+     "relu_clamp_low_zero": false
+    },
+    {
+     "section": "task.dpu.invariant.2.0",
+     "index": 0,
+     "kernel": [
+      1,
+      1
+     ],
+     "eltwise": true,
+     "input_xyz": [
+      65,
+      64,
+      16
+     ],
+     "odu_permutation": 2,
+     "odu_dtype": 4,
+     "odu_nthw": 2,
+     "superdense": false,
+     "ppe_fp_convert": 1,
+     "relu_clamp_low_zero": false
+    },
+    {
+     "section": "task.dpu.invariant.2.0",
+     "index": 1,
+     "kernel": [
+      3,
+      3
+     ],
+     "eltwise": false,
+     "input_xyz": [
+      56,
+      19,
+      64
+     ],
+     "odu_permutation": 5,
+     "odu_dtype": 4,
+     "odu_nthw": 2,
+     "superdense": true,
+     "ppe_fp_convert": 1,
+     "relu_clamp_low_zero": false
+    }
+   ],
+   "program": {
+    "taskReferenceCount_BarrierConfig": 7,
+    "MMI_barrier_configuration_stride": 0,
+    "MMI_dma_from_cmx_used": 3,
+    "MMI_dma_from_ddr_used": 3,
+    "MMI_dpu_used": 7,
+    "MMI_final_barrier": 6,
+    "stacks": [
+     1073748992,
+     1073756160
+    ]
+   },
+   "round_trip": {
+    "returncode": 0,
+    "report": "round trip: 115632 ELF bytes, 3281 bytes after the ELF: identical",
+    "identical": true
+   },
+   "equals_n3c_installed_blob": true
+  }
+ },
+ "new_in_n4": [
+  {
+   "what": "several DPU tasks on a tile, chained in one task group",
+   "source": "VC dpu_variant_rewriter.cpp:63-70 (next_sram_job_valid, the link to the next variant); resolve_WLM_task_locations.cpp (slots at the end of the group's half)",
+   "facts": [
+    "PLAN-04",
+    "PLAN-12"
+   ]
+  },
+  {
+   "what": "a convolution with ReLU (the PPE's leaky ReLU with slope -0.0 and low clamp 0)",
+   "source": "VC src/NPU50XX/dialect/VPU/impl/ppe_factory.cpp:295-316; lower_to_registers.hpp (PPEFpPreluMult, PPEFpClamp)",
+   "facts": [
+    "PLAN-13"
+   ]
+  },
+  {
+   "what": "a per-channel multiply after the bias, as the weight table's scale (the PPE adds the bias before it scales)",
+   "source": "VC src/NPU50XX/dialect/VPU/impl/ppe_factory.cpp:105",
+   "facts": [
+    "PLAN-14"
+   ]
+  },
+  {
+   "what": "an elementwise add of two tensors, writing FP32",
+   "source": "VC src/NPU50XX/dialect/NPUReg50XX/ops/dpu.cpp (relocations); src/dialect/VPUIPDPU/passes/rewriters/utils.cpp:186-202 (ODU_DTYPE_32BIT for f32); lower_to_registers.hpp:515-519 (PPEFpConvert NONE writes no clamp)",
+   "facts": [
+    "PLAN-15"
+   ]
+  },
+  {
+   "what": "an FP32 input converted to FP16 by a DMA",
+   "source": "VC src/NPU50XX/dialect/NPUReg50XX/composers/dma_composer.cpp:43-58 (DMA_DATA_CONV_FP32_FP16, destination half the source)",
+   "facts": [
+    "PLAN-16"
+   ]
+  },
+  {
+   "what": "strided DMAs (one row band of every channel)",
+   "source": "VC src/utils/dma_transaction_utils.cpp:115-175 (reduceDimsForDma); src/dialect/VPUASM/dma_transaction.cpp:84-138",
+   "facts": [
+    "PLAN-17"
+   ]
+  },
+  {
+   "what": "tiles 1 and 2: tile bits, broadcast DMAs, per-tile task lists, fetches and enqueues",
+   "source": "CMX-07, DMA-04, DMA-05, PLAN-01, PLAN-04, PLAN-05",
+   "facts": [
+    "CMX-07",
+    "DMA-05",
+    "PLAN-01"
+   ]
+  },
+  {
+   "what": "the program for several tiles: barriers available, MMI masks, NN runtime stacks per tile, slices in the metadata, t=3",
+   "source": "VC src/dialect/VPUIP/utils/utils.cpp:105-113; src/conversion/rewriters/VPUMI40XX2VPUASM/mapped_inference_rewriter.cpp:228-250; src/dialect/VPUASM/utils.cpp (getCMXStackFrames); src/dialect/ELF/transforms/passes/add_compatibility_string.cpp",
+   "facts": [
+    "PLAN-18",
+    "PLAN-19"
+   ]
+  },
+  {
+   "what": "a height split with overlapping input bands, each tile independent",
+   "source": "VC src/dialect/VPU/utils/multi_cluster_strategy_utils.cpp (SplitOverHeight); the overlap of a kernel's halo (src/dialect/VPU/utils/overlap_distribution_utils.cpp)",
+   "facts": [
+    "PLAN-20"
+   ]
+  }
+ ],
+ "network_tiles1_view": {
+  "how": "N0's self-built compiler, --init-compiler with one DPU group and --mlir-print-debuginfo, the IR printed before convert-VPUASM-to-NPUReg50XX",
+  "ok": true,
+  "comparison": {
+   "exported_bytes": 39920,
+   "installed_bytes": 36993,
+   "differing_bytes": 6525,
+   "differing_outside_compiler_hash": 6482,
+   "first_outside": [
+    60,
+    152,
+    153,
+    160,
+    216,
+    280,
+    344,
+    353
+   ],
+   "trailer_bytes": 0,
+   "trailer_zero_padding": 0,
+   "trailer_ends_with_ovnpu": false,
+   "elf_equal_apart_from_compiler_hash": false
+  },
+  "asm_ops": {
+   "ELF.ABIVersion": 1,
+   "ELF.CreateLogicalSection": 6,
+   "ELF.CreateMetadataSection": 1,
+   "ELF.CreateSection": 16,
+   "ELF.CreateSymbolTableSection": 3,
+   "ELF.Main": 1,
+   "ELF.PerformanceMetricsSection": 1,
+   "ELF.Symbol": 22,
+   "VPUASM.CompilerHash": 1,
+   "VPUASM.ConstBuffer": 5,
+   "VPUASM.DeclareBuffer": 40,
+   "VPUASM.DeclareTaskBuffer": 192,
+   "VPUASM.DpuPVP": 1,
+   "VPUASM.InputBindings": 1,
+   "VPUASM.ManagedBarrier": 10,
+   "VPUASM.ManagedMappedInference": 1,
+   "VPUASM.MappedInference": 1,
+   "VPUASM.MappedInferenceVersion": 1,
+   "VPUASM.NNDMA": 13,
+   "VPUASM.NetworkMetadata": 1,
+   "VPUASM.OutputBindings": 1,
+   "VPUASM.PlatformInfo": 1,
+   "VPUASM.ProfilingBindings": 1,
+   "VPUASM.WorkItem": 3,
+   "VPUASM.nnrtConfig": 1,
+   "VPUIPDPU.BarrierCfg": 10,
+   "VPUIPDPU.DPUGroup": 10,
+   "VPUIPDPU.DPUInvariant": 5,
+   "VPUIPDPU.DPUVariant": 5,
+   "VPUIPDPU.IDUCfg": 5,
+   "VPUIPDPU.IDUEltWiseCfg": 2,
+   "VPUIPDPU.IDUEltWiseMode": 2,
+   "VPUIPDPU.IDUInActivations": 5,
+   "VPUIPDPU.IDUKernel": 5,
+   "VPUIPDPU.IDUNthwNtk": 3,
+   "VPUIPDPU.IDUPadding": 5,
+   "VPUIPDPU.IDUSEDense": 5,
+   "VPUIPDPU.IDUStride": 5,
+   "VPUIPDPU.IDUWeightSet": 5,
+   "VPUIPDPU.IDUWeights": 5,
+   "VPUIPDPU.IDUWorkloadCfg": 5,
+   "VPUIPDPU.IDUWorkloadSet": 5,
+   "VPUIPDPU.MPECfg": 5,
+   "VPUIPDPU.ODUCfg": 5,
+   "VPUIPDPU.ODUDataReuse": 5,
+   "VPUIPDPU.ODUMemoryMode": 1,
+   "VPUIPDPU.ODUOutActivations": 5,
+   "VPUIPDPU.ODUOutSubtensor": 5,
+   "VPUIPDPU.ODUOutTensorSize": 5,
+   "VPUIPDPU.ODUPermuteData": 2,
+   "VPUIPDPU.PPECfg": 5,
+   "VPUIPDPU.PPEFpAddMultBypass": 5,
+   "VPUIPDPU.PPEFpBiasAdd": 5,
+   "VPUIPDPU.PPEFpClamp": 5,
+   "VPUIPDPU.PPEFpConvert": 5,
+   "VPUIPDPU.PPEFpPreluMult": 5,
+   "VPUIPDPU.PPEFpScaleMult": 5,
+   "VPUIPDPU.PPEFpSprLUTMode": 5,
+   "VPUIPDPU.PPEIntZeroPointOffset": 5
+  }
+ }
+}

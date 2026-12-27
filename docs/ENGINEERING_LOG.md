@@ -8469,3 +8469,88 @@ result is affected, so no defect is opened; the next free ids stay ADR
 0067 and D-0110. Separately, a local path in this log now reads
 `C:/dev/npu-mlir`, and no tracked file names a user directory. Next is
 N4.
+
+## 2026-12-27 Phase N4: a small network and the three tiles, on the writer's own plans
+
+**What N4 set out to do.** Option 2's fifth phase (spec Section 19,
+brief `tasks/v3-N4-multi-tile-network.md`): extend the native backend
+from one layer on one tile to several layers, several tiles and a small
+network; compare each blob with Intel's; validate programs over several
+tiles; and prepare, but not run, the attended device run. Branch
+`phase/v3-n4-network` from c053f4a. Nothing ran on the NPU: every tool and
+test ran with the NPU hidden from its process.
+
+**The network and the references** (27d23f4). Of the suite's seven
+networks, four compile with SHAVE kernels (`conv_bn_relu_stack`, the
+first considered, among them) and `lenet_batched` is `lenet` at batch 2,
+so the choice was between `depthwise_separable` and `resnet_block`; `resnet_block` needs only N3's layers plus a ReLU, a
+channel multiply and an elementwise add, and its installed blob ran in P4.
+`scripts/n4_reference.py` compiled Intel's references offline with the
+NPU hidden: the network by default (909b8b43, P4's blob), with
+`NPU_TILES=1` (12cba852) and `mb_conv` by default (b4bea113). Unlike N3,
+the self-built compiler does not reproduce the one-tile network blob (it
+plans five tasks, the installed compiler four), so there was no compiler
+IR to read a plan from: N4's plans had to be the writer's own, and
+HARDWARE_NOTES gained PLAN-12 to PLAN-20 for the rules they need.
+
+**The prediction before the writer** (b8477bf, 13:26:48 UTC): the
+twelve structure counts of the three blobs, and for the device run
+bitwise and tolerance outcomes and three time ratios.
+
+**The writer** (92ceaa7, 5f893c4, 73c9d35). The shared encoder moved to
+`Encoding.h` unchanged, N3's blob checked unchanged after the move. The
+program writer computes a height split in which each tile computes its
+band of rows from an overlapping input band: no halo regions, no DDR
+spills, no barrier reuse, which keeps every rule it needs public and
+every barrier countable. Two things were learned on the way. The band
+sizes were at first the writer's own search; Intel's
+`splitSegmentedShape` (`attributes.cpp:600-627`) is a public rule for the
+same question, so the writer now takes it where the permute's and the
+add's views allow and searches only where they do not (`mb_conv`'s
+segmented 19, 19, 18 does not fit; 19, 18, 19 does). And the front's
+routing could abort the tool on a refusal through an unchecked
+`llvm::Expected` (D-0110), found by the first run of the new lit file.
+
+**The comparison** (78c7b93, `experiments/n4/comparison.json`). All twelve
+structure counts were as predicted. Stage C (`resnet_block`, one tile,
+against Intel's one-tile blob): Intel keeps the input's eight channels in
+a compressed mode, folds the channel multiply into the weights, uses
+`NTHW_16` for the convolutions and writes the output from one port; the
+writer pads to sixteen channels, puts the multiply in the weight table's
+scale and splits the output over both ports, so it has three DMAs, one
+barrier and one work item more. Stage D (`mb_conv`, three tiles, against
+the installed blob): the same 45 sections, the weights byte for byte, the
+weight table apart from its weight pointers (one CMX offset), the
+enqueue words equal; Intel's halo regions and its split of the permute's
+flat view are the plan's differences. Stage E (`resnet_block`, three
+tiles): Intel has 15 variants and halo regions; against the writer's
+one-tile blob every task is the same task on a band of rows. Every
+differing field is in a named category of the plan; nothing is
+unexplained.
+
+**The validator** (78c7b93, `experiments/n4/validator.json`). Five checks
+added to N3's seven, the first of them a simulation of the barriers that
+gives the order every other check uses. Its first draft failed on Intel's
+own three-tile blobs twice: it read the NN runtime stacks from a record
+that does not hold them (D-0111) and bounded a task's whole output by the
+CMX of the tiles its halo regions write to (D-0112). Both were fixed
+before it was committed. It passes on the writer's three blobs, N3's and
+32 Intel blob files from N1 to N4 (the four `lenet` blobs with SHAVE
+tasks skip the two order checks, with a note), and a test mutates a blob
+against each new check.
+
+**The attended run, prepared** (579ace8, f54e9ea).
+`scripts/n4_device_run.py` reuses N3's guard and record with N4's
+validator, for two installed blobs and four new ones, and requires the
+prediction's output rule. Its dry run passed every blob check; nothing
+ran on the device.
+
+**What it settles and what it does not.** This project can write, from
+public rules, programs for a small network and for the 5010's three
+tiles that are well formed by every static check it has and whose
+differences from Intel's are all differences of plan. It does not show
+that they run or compute the right outputs; that is the attended run's,
+and waits for the owner's approval of four sha256 values. Intel's own
+multi-tile plans (halo regions, spills, workload splits, the DMA split of
+D-0109) are not reproduced, and INT8, SHAVE tasks, depthwise
+convolutions, pooling and strides above 1 are out of scope.

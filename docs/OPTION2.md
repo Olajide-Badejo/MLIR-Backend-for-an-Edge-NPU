@@ -508,6 +508,155 @@ the device times are recorded. It stops at the first failure, prints the
 recovery steps below and writes the partial record to
 `experiments/n3/device-run.json`.
 
+## N4: a small network and the three tiles
+
+**N4 extends the native backend from one layer on one tile to a small
+network and to the 5010's three tiles: `npu-translate --ovir-to-native
+--native-tiles=N` and `npu-compile --backend native --tiles N` write a
+chain of FP16 convolutions (bias, channel scale, ReLU), an optional
+residual add and FP32 at the boundary on one to three tiles, every value
+from a cited rule (ADR 0067). The plans are the program writer's own, not
+Intel's: each tile computes its own band of output rows from an
+overlapping band of input rows. The structure of all three blobs matched
+the prediction committed before the writer existed, and every difference
+from Intel's blobs is explained. N4 ran nothing on the NPU: the four new
+blobs wait for the owner's approval (below).**
+
+- **The network and the references** (Stage A,
+  `experiments/n4/reference.json`, `scripts/n4_reference.py`):
+  `resnet_block` (1x8x8x8, FP32 at the boundary: two 3x3 convolutions,
+  the first with ReLU, a channel multiply, a residual add and a ReLU),
+  because of the suite's networks only it and `depthwise_separable` have
+  no SHAVE kernels and its layers are N3's plus a ReLU, a scale and an
+  add. Intel's references, made offline with the NPU hidden by the
+  installed compiler: the network by default (909b8b43, P4's blob, three
+  tiles), the network with `NPU_TILES=1` (12cba852, 36,993 bytes, four DPU
+  tasks, ten DMAs, seven barriers), and `mb_conv_c64_h56_k3_f16` by
+  default (b4bea113, the installed blob). The self-built compiler plans
+  the one-tile network differently (five tasks), so unlike N3 there is no
+  compiler IR to follow; the plan is the writer's.
+- **The prediction** (Stage B,
+  `experiments/predictions/n4-multi-tile-network.md`, b8477bf, committed
+  2026-12-27 13:26:48 UTC, before the writer's first blob; the recorded
+  comparison started at 14:02:31 UTC): sections 36, 45 and 44; DPU tasks per tile
+  4, 2 and 4; DMAs 13, 24 and 29; barriers 8, 11 and 18 for Stages C, D
+  and E; for the device run `mb_conv` on three tiles bit for bit equal to
+  the installed blob, `resnet_block` within tolerance of Intel's one-tile
+  reference and bit for bit equal between the writer's one-tile and
+  three-tile blobs, and three time ratios bracketed. The structure half is
+  answered: all twelve counts as predicted.
+- **The program writer** (`lib/Target/NPUNative/Program.cpp`,
+  `include/NPU/Target/NPUNative/Network.h`): a height split with each
+  tile's input band widened by the convolutions' halos (PLAN-20; the band
+  sizes are Intel's segmented split where the permute's and the add's
+  views allow, else the writer's search), zero channels up to 16, N3's NCE
+  permute, the convolutions with the multiply as the weight table's scale
+  (PLAN-14), the add writing FP32 (PLAN-15), one conversion DMA for the
+  FP32 input (PLAN-16), constants broadcast once, no barrier or CMX reuse.
+  N3's single convolution keeps N3's emitter: its blob is still 5e0263b9.
+- **Stage C, `resnet_block` on one tile** against Intel's `NPU_TILES=1`
+  blob: 36 sections against 34, 4 DPU tasks each, 13 DMAs against 10, 8
+  barriers against 7, 4 work items against 3. 1,668 decoded fields equal;
+  the rest differ by the plan: Intel keeps eight channels in a compressed
+  mode where the writer pads to sixteen, folds the multiply into the
+  weights, uses `NTHW_16`, writes the output from one port; the CMX layout,
+  extents and barriers follow.
+- **Stage D, `mb_conv_c64_h56_k3_f16` on three tiles** against the
+  installed blob: 45 sections each, 2 DPU tasks a tile each, 24 DMAs
+  against 26, 11 barriers against 7. The weights are byte for byte equal
+  and the weight table differs only in its weight pointers (one CMX
+  offset); 2,371 fields equal. The bands are 19, 18 and 19 rows; Intel's
+  plan splits the permute's flat view, spills to DDR and writes halo
+  regions into the neighbouring tiles.
+- **Stage E, `resnet_block` on three tiles** against the installed blob:
+  44 sections each, 4 DPU tasks a tile each, 29 DMAs against 41, 18
+  barriers against 11, 12 variants against 15 (Intel splits some tasks
+  into several workloads). 2,564 fields equal. Against the writer's
+  one-tile blob, every DPU task is the same task on a band of rows (2, 2
+  and 4): only CMX addresses, barriers, extents and pads, and tile bits
+  differ.
+- **The validator** (`scripts/n4_validate.py`,
+  `experiments/n4/validator.json`): N3's seven checks and five more
+  (barrier order by simulation, per-tile task lists, CMX per tile, DMAs to
+  and from every tile, intermediates). It passes on the writer's three
+  blobs, N3's, and the 32 Intel blob files of N1 to N4 (blobs with SHAVE
+  tasks skip the two checks that need every task decoded, with a note),
+  and fails on a blob mutated against each new check
+  (`test/Python/test_n4_validate.py`).
+- **The default path is unchanged:** P4's blobs byte for byte for the five
+  members (`experiments/n4/default-path.json`).
+- **What it does not show:** whether the blobs run and compute the right
+  outputs (the attended run); Intel's plans for several tiles (halo
+  regions, DDR spills, workload splits, the cost model's DMA split,
+  D-0109); INT8, SHAVE tasks, depthwise convolutions, pooling, strides
+  above 1, barrier and CMX reuse.
+
+### How to write the network's blobs
+
+From the repository root, with the NPU hidden as always for compiles:
+
+```
+cd python
+..\.venv\Scripts\python -m npu_compile ..\.suite-cache\onnx\synthetic\resnet_block.onnx ^
+  --out-dir C:\dev\n0\work\n4\emit\resnet_block.t3 --backend native --tiles 3
+```
+
+`scripts/n4_compare.py emit` writes all three into `C:\dev\n0\work\n4\emit`;
+then the comparison, the validator and the default path check:
+
+```
+.venv\Scripts\python scripts\n4_compare.py compare
+.venv\Scripts\python scripts\n4_validate.py C:\dev\n0\work\n4\emit\resnet_block.t3\resnet_block.blob ^
+  --input 1x8x8x8:f32:input --output 1x8x8x8:f32:output
+.venv\Scripts\python scripts\n4_compare.py default-path --work-dir C:\dev\n0\work\n4\default
+```
+
+### The attended run (N4-C, awaiting the owner's approval)
+
+The blobs that need the owner's approval by sha256 (none has run on the
+device; all are in `C:\dev\n0\work\n4`, never committed):
+
+| Blob | File | sha256 | Bytes | What differs from an Intel-written blob |
+|---|---|---|---|---|
+| Intel's one-tile network reference | `ref\resnet_block.tiles1.blob` | `12cba852089d1fe36d75c35bf3bee463ae80c847a87665c4203da4d68b43ed3d` | 36,993 | nothing: the installed compiler wrote it, asked for one tile instead of three |
+| The writer's network on one tile | `emit\resnet_block.t1\resnet_block.blob` | `2059872b068084080e955b7716d0d38b60e7826642db310833cfd9804b67bfca` | 49,152 | the writer's plan: the input padded to sixteen channels with zeros where Intel keeps eight in a compressed mode, the multiply in the weight table's scale where Intel folds it into the weights, the output in two halves on both ports, three more DMAs and one more barrier; and N3's differences (no ticks and the default activity factor in the performance hints, the writer's compiler identity, no OpenVINO container after the ELF) |
+| The writer's `mb_conv` on three tiles | `emit\mb_conv_c64_h56_k3_f16.t3\mb_conv_c64_h56_k3_f16.blob` | `189463a60d52ab2d326156728a39f679396169a62b3058bcd434e00bc1eec0e8` | 118,784 | the same sections, weights and weight table values as the installed blob, but each tile computes its own band of 19, 18 or 19 rows from an overlapping input band, where Intel splits the permute's view, spills to DDR and writes halo regions to the neighbouring tiles; two DMAs fewer, four barriers more; and N3's differences |
+| The writer's network on three tiles | `emit\resnet_block.t3\resnet_block.blob` | `7fc840d4345856b3f184b21f70552505039693cf805596510a4dbdc3994dc072` | 57,344 | the one-tile plan on bands of 2, 2 and 4 rows per tile, where Intel's plan has halo regions, DDR spills and several workloads per task: 29 DMAs against 41, 18 barriers against 11, 12 variants against 15; and N3's differences |
+
+The installed blobs the run starts and ends with are P4's known-good
+`resnet_block` (`909b8b4355e7f108f7f10571b8c69a1e5975d8dfcdd631b15693163af586e37c`,
+here Intel's default compile, `ref\resnet_block.default.blob`) and
+`mb_conv_c64_h56_k3_f16` (`b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3`),
+which have run before and need no new approval.
+
+The dry run (no device; prints the guard and the 24 npu-run commands):
+
+```
+.venv\Scripts\python scripts\n4_device_run.py --dry-run --work C:\dev\n0\work\n4\device-run ^
+  --approved 12cba852089d1fe36d75c35bf3bee463ae80c847a87665c4203da4d68b43ed3d 2059872b068084080e955b7716d0d38b60e7826642db310833cfd9804b67bfca 189463a60d52ab2d326156728a39f679396169a62b3058bcd434e00bc1eec0e8 7fc840d4345856b3f184b21f70552505039693cf805596510a4dbdc3994dc072
+```
+
+The real run is the same command without `--dry-run`, from a clean tree,
+on AC power, with the owner at the laptop, and only after the owner has
+approved the four sha256 values. The guard refuses unless both installed
+blobs are P4's known-good blobs at `-O0`, the four other blobs' sha256
+are in `--approved`, every blob decodes whole and passes N4's validator
+with its member's input and output, the tree is clean, the laptop is on
+AC power and the work directory has no `runs`. Then npu-run runs, on
+three seeded inputs each, the two installed blobs, Intel's one-tile
+reference, the writer's blobs from the least new to the most new (the
+network on one tile, `mb_conv` on three, the network on three) and the
+installed blobs again: 24 calls, each under npu-run's timeouts and a
+process timeout. A pass needs every output within the derived FP16
+tolerance of the reference interpreter, the installed runs equal, and the
+prediction's rule: `mb_conv` on three tiles bit for bit equal to the
+installed blob, the network on three tiles bit for bit equal to the
+writer's one-tile blob, and the network's blobs within tolerance. The
+comparisons with Intel's one-tile reference bit for bit and the device
+times with the three ratios are recorded. It stops at the first failure,
+prints the recovery steps below and writes the partial record to
+`experiments/n4/device-run.json`.
+
 ## The build recipe
 
 This is the sequence N0 ran, on Windows 11 with 16 logical processors,
@@ -706,5 +855,6 @@ process. N2-C ran the two hybrid blobs and N3-C the one-tile reference
 and the emitter's blob, attended and with the owner's approval, and
 needed none of this either; their scripts (`scripts/n2_device_run.py`,
 `scripts/n3_device_run.py`) print these steps when they stop at a
-failure. The steps above are unchanged and current for the driver
-32.0.100.4841.
+failure. N4 ran nothing on the NPU; `scripts/n4_device_run.py` prints the
+same steps if its attended run stops at a failure. The steps above are
+unchanged and current for the driver 32.0.100.4841.
