@@ -140,8 +140,8 @@ function ConvertTo-RedactedText([string]$text) {
     if (-not $text -or -not $env:USERPROFILE) { return $text }
     $parts = $env:USERPROFILE -split '[\\/]+' | Where-Object { $_ }
     $pattern = ($parts | ForEach-Object { [regex]::Escape($_) }) -join '[\\/]+'
-    # Stop at a component boundary, so a profile C:\Users\ab does not eat the
-    # start of C:\Users\abc.
+    # Stop at a component boundary, so a profile directory named ab does not
+    # eat the start of a sibling named abc.
     $pattern += '(?=$|[\\/;"''\s])'
     return [regex]::Replace($text, $pattern, '%USERPROFILE%',
         [System.Text.RegularExpressions.RegexOptions]::IgnoreCase)

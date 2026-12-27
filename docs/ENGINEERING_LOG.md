@@ -1303,7 +1303,7 @@ to the real path, so a space-free symlink over the spaced directory did not help
 
 1. Keep the repo in the Windows folder and patch lit substitutions to quote `%s`. Rejected:
    fights the framework, fragile, and would have to be re-done for every future config.
-2. Put the repo at a space-free Windows path such as `C:/Users/jidro/npu-mlir`. Space-free
+2. Put the repo at a space-free Windows path such as `C:/dev/npu-mlir`. Space-free
    and my editing tools stay native, but WSL builds and lit still run over the slow 9p
    `/mnt/c` mount for the whole 12 phase project.
 3. Host the canonical repo in WSL native storage at `/home/elijah/npu-mlir`. Space-free,
