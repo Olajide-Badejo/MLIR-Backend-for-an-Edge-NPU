@@ -73,8 +73,13 @@ constexpr uint64_t kVariantBytes = 224;
 constexpr uint64_t kDmaBytes = 224;
 constexpr uint64_t kMaxInvariants = 64;
 constexpr uint64_t kMaxVariants = 128;
-constexpr uint32_t kDpuFifo = 788529152;     // DpuFIFOAddrs[0], 0x2F000000
-constexpr uint32_t kBarrierFifo = 788594688; // BarrierFIFOAddr, 0x2F010000
+/// Tile 0's DPU FIFO and the barrier FIFO (VC src/NPU50XX/dialect/VPU/impl/
+/// wlm_register_config.cpp:12, 24; the pipeline's DpuFIFOAddrs[0] and
+/// BarrierFIFOAddr).
+constexpr uint32_t kDpuFifo = 0x2F000000;
+constexpr uint32_t kBarrierFifo = 0x2F010000;
+/// The barrier FIFO depth the 5010 uses (wlm_register_config.cpp:13-15)
+/// and its barriers per tile (VC src/dialect/VPU/IR/attributes.cpp:55-56).
 constexpr uint64_t kBarrierFifoDepth = 4;
 constexpr uint64_t kBarriersPerTile = 16;
 
