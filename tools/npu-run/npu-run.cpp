@@ -387,7 +387,7 @@ int deviceFailure(Report &report, llvm::Error err) {
 
 int run(Report &report) {
   json::Object manifest{
-      {"tool", "npu-run"},         {"tool_version", "3.0.0-dev"},
+      {"tool", "npu-run"},         {"tool_version", "3.1.0"},
       {"git_sha", NPU_GIT_SHA},    {"git_dirty", NPU_GIT_DIRTY},
       {"timestamp_utc", utcNow()}, {"power_source", powerSource()},
   };

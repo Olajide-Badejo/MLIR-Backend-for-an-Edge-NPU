@@ -14,7 +14,7 @@
 #         -DPython3_EXECUTABLE=C:/dev/npu-mlir/.venv/Scripts/python.exe
 
 cmake_minimum_required(VERSION 3.28)
-project(npu-mlir VERSION 3.0.0 LANGUAGES CXX C)
+project(npu-mlir VERSION 3.1.0 LANGUAGES CXX C)
 
 # LLVM 23 builds as C++17. This project builds as C++20 against it, which is
 # safe in one direction only: our headers may use C++20, LLVM's never require
