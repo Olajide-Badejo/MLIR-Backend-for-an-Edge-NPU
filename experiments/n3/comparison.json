@@ -1,0 +1,310 @@
+{
+  "schema": "n3-comparison/1",
+  "manifest": {
+    "git_sha": "d8d82a6544012e484d177df7d0cf4422cdb3c498",
+    "git_dirty": false,
+    "timestamp_utc": "2026-12-27T03:52:08+00:00",
+    "python": "3.12.10",
+    "os": "Windows-11-10.0.26300-SP0",
+    "npu_objdump_sha256": "9623c8c16c28ad98c8e76cb33067d8d36304e0d013a2b49a9296f8bef3c1f77d",
+    "npu_translate_sha256": "766bd325777b66dd29131e9cc95924ed2ea74dbf2ce7ca47b9708557eee80941",
+    "no_driver_path": "C:\\dev\\n0\\no-driver\\ze_no_driver.dll",
+    "reference_record": "experiments/n3/reference-compile.json"
+  },
+  "layer": "mb_conv_c64_h56_k3_f16",
+  "main": {
+    "native": {
+      "file": "mb_conv_c64_h56_k3_f16.blob",
+      "sha256": "5e0263b99e7df9f0deb1202bde1631209a32abe5040e4cfb80af86a8078c4436",
+      "bytes": 110592
+    },
+    "reference": {
+      "file": "conv.tiles1.blob",
+      "sha256": "589dcca09742d032760d11168251f2ffc5eaf0c3ff2ed3ddc93b59dc8d5bb7fd",
+      "bytes": 110721
+    },
+    "section_table_equal": true,
+    "sections": 37,
+    "reference_sections": 37,
+    "section_names_equal": true,
+    "header_and_section_table_differing_bytes": 0,
+    "differing_sections": [
+      {
+        "section": "perf.metrics",
+        "bytes": 320,
+        "differing": 53,
+        "first_offsets": [
+          16,
+          17,
+          24,
+          25,
+          32,
+          33,
+          40,
+          41,
+          48,
+          49,
+          56,
+          57,
+          64,
+          65,
+          72,
+          73
+        ],
+        "explained": true,
+        "explanation": "50 bytes of ticks (Intel: from its cost model's inference time; the emitter: none) and 3 of activity_factor (Intel: its estimate; the emitter: the default); the frequency, bandwidth and scalability tables are equal"
+      },
+      {
+        "section": "info.compiler.hash",
+        "bytes": 72,
+        "differing": 40,
+        "first_offsets": [
+          16,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46
+        ],
+        "explained": true,
+        "explanation": "Intel's compiler writes its source revision, the emitter its own identity string"
+      }
+    ],
+    "differing_bytes_total": 93,
+    "differing_bytes_outside_hash_and_perf": 0,
+    "field_differences": [],
+    "field_difference_count": 0,
+    "after_elf": {
+      "native_elf_bytes": 107200,
+      "reference_elf_bytes": 107200,
+      "native_after_elf": 3392,
+      "reference_after_elf": 3521,
+      "native_padding_is_zero_to_page": true,
+      "elf_parts_equal_length": true,
+      "explanation": "OpenVINO's export appends its container record after the ELF padded to 4096 bytes; the driver is given the padded ELF (ELFW-06), which is what the emitter writes"
+    },
+    "unexplained": []
+  },
+  "verdict": {
+    "section_table_equal": true,
+    "sections": 37,
+    "all_differences_explained": true,
+    "prediction": {
+      "id": "n3-native-emitter",
+      "section_table": "equal, 37 sections",
+      "section_table_outcome": true,
+      "bytes_bracket": [
+        0,
+        2000
+      ],
+      "bytes_point": 0,
+      "bytes_outcome": 0,
+      "bytes_in_bracket": true
+    }
+  },
+  "other_layers": {
+    "g1_c32_h28_k3": {
+      "native": {
+        "sha256": "ea4c95a5a71f8b81d5ccd6d69518547e38635813fccd1f14bade9c3b97a32fb5",
+        "bytes": 53248
+      },
+      "reference": {
+        "sha256": "cc7df9086b2580832a760eac4930d76e90652ba1cff1321d054661541f9bf8ae",
+        "bytes": 53377
+      },
+      "same_section_names": false,
+      "native_structure": {
+        "sections": 37,
+        "dma_lists": [
+          "task.dma.0.0",
+          "task.dma.0.1",
+          "task.dma.1.0",
+          "task.dma.1.1"
+        ],
+        "tasks_per_tile": [
+          {
+            "dma": 7,
+            "dpu_invariant": 2,
+            "dpu_variant": 2,
+            "shave_invocation": null,
+            "shave_range": null,
+            "tile": 0
+          },
+          {
+            "dma": 3,
+            "dpu_invariant": null,
+            "dpu_variant": null,
+            "shave_invocation": null,
+            "shave_range": null,
+            "tile": 1
+          }
+        ]
+      },
+      "reference_structure": {
+        "sections": 34,
+        "dma_lists": [
+          "task.dma.0.0",
+          "task.dma.0.1",
+          "task.dma.1.0"
+        ],
+        "tasks_per_tile": [
+          {
+            "dma": 7,
+            "dpu_invariant": 2,
+            "dpu_variant": 2,
+            "shave_invocation": null,
+            "shave_range": null,
+            "tile": 0
+          },
+          {
+            "dma": 1,
+            "dpu_invariant": null,
+            "dpu_variant": null,
+            "shave_invocation": null,
+            "shave_range": null,
+            "tile": 1
+          }
+        ]
+      }
+    },
+    "g2_c16_h16_k1_o32": {
+      "native": {
+        "sha256": "e8643a8870a2d9062c99f4de51ac8d47f5429458c02e7c5ebaca189114fa4d7c",
+        "bytes": 36864
+      },
+      "reference": {
+        "sha256": "9965a6a15d4e5af9eaa45e51cd90601447fbf63b217aa6078fdd1248e82326ff",
+        "bytes": 36993
+      },
+      "same_section_names": false,
+      "native_structure": {
+        "sections": 37,
+        "dma_lists": [
+          "task.dma.0.0",
+          "task.dma.0.1",
+          "task.dma.1.0",
+          "task.dma.1.1"
+        ],
+        "tasks_per_tile": [
+          {
+            "dma": 7,
+            "dpu_invariant": 2,
+            "dpu_variant": 2,
+            "shave_invocation": null,
+            "shave_range": null,
+            "tile": 0
+          },
+          {
+            "dma": 3,
+            "dpu_invariant": null,
+            "dpu_variant": null,
+            "shave_invocation": null,
+            "shave_range": null,
+            "tile": 1
+          }
+        ]
+      },
+      "reference_structure": {
+        "sections": 34,
+        "dma_lists": [
+          "task.dma.0.0",
+          "task.dma.0.1",
+          "task.dma.1.0"
+        ],
+        "tasks_per_tile": [
+          {
+            "dma": 7,
+            "dpu_invariant": 2,
+            "dpu_variant": 2,
+            "shave_invocation": null,
+            "shave_range": null,
+            "tile": 0
+          },
+          {
+            "dma": 1,
+            "dpu_invariant": null,
+            "dpu_variant": null,
+            "shave_invocation": null,
+            "shave_range": null,
+            "tile": 1
+          }
+        ]
+      }
+    },
+    "g3_c32_h32_k3_s2": {
+      "native": {
+        "sha256": "bf21e13ccd05147d036d69ad2f5ca6f17e9cf3593c21cf28f8a3e26ac7275071",
+        "bytes": 45056
+      },
+      "reference": {
+        "sha256": "577337585f793ed76d9039f4e85b74dd89a3f89f2abf704947a50f800902f08a",
+        "bytes": 41089
+      },
+      "same_section_names": false,
+      "native_structure": {
+        "sections": 37,
+        "dma_lists": [
+          "task.dma.0.0",
+          "task.dma.0.1",
+          "task.dma.1.0",
+          "task.dma.1.1"
+        ],
+        "tasks_per_tile": [
+          {
+            "dma": 7,
+            "dpu_invariant": 2,
+            "dpu_variant": 2,
+            "shave_invocation": null,
+            "shave_range": null,
+            "tile": 0
+          },
+          {
+            "dma": 3,
+            "dpu_invariant": null,
+            "dpu_variant": null,
+            "shave_invocation": null,
+            "shave_range": null,
+            "tile": 1
+          }
+        ]
+      },
+      "reference_structure": {
+        "sections": 34,
+        "dma_lists": [
+          "task.dma.0.0",
+          "task.dma.0.1",
+          "task.dma.1.0"
+        ],
+        "tasks_per_tile": [
+          {
+            "dma": 7,
+            "dpu_invariant": 2,
+            "dpu_variant": 2,
+            "shave_invocation": null,
+            "shave_range": null,
+            "tile": 0
+          },
+          {
+            "dma": 1,
+            "dpu_invariant": null,
+            "dpu_variant": null,
+            "shave_invocation": null,
+            "shave_range": null,
+            "tile": 1
+          }
+        ]
+      }
+    }
+  },
+  "other_layers_note": "Layers beyond the reference are emitted by the same rules, but their plan is the emitter's, not necessarily Intel's: the emitter always splits the input and output DMAs in two, one per DMA port, as the reference plan does, while Intel's compiler splits a DMA only when its cost model (VPUNN, through src/vpux_compiler/src/dialect/VPUIP/transforms/passes/detect_dma_split_candidate.cpp) finds idle time on the other port. Where the two plans differ the blobs differ in structure, and the emitter's blob for such a layer is checked only statically (n3_validate.py), not against Intel's and not on the device."
+}
