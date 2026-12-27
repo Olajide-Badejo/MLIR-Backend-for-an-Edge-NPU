@@ -1,0 +1,1058 @@
+{
+  "schema": "n4-comparison/1",
+  "what": "N4, Stages C to E: the program writer's blobs against Intel's references.",
+  "started_utc": "2026-12-27T14:02:31+00:00",
+  "git_sha": "5f893c439927c7e16c70cc4467b32ebf02e4148d",
+  "prediction": {
+    "id": "n4-multi-tile-network",
+    "committed": "2026-12-27T14:26:48+01:00",
+    "comparison_started_utc": "2026-12-27T14:02:31+00:00",
+    "structure_matches": {
+      "C": true,
+      "D": true,
+      "E": true
+    },
+    "device_items": "open: they wait for the attended run (scripts/n4_device_run.py)"
+  },
+  "blobs": {
+    "resnet_block.t1": {
+      "member": "resnet_block",
+      "tiles": 1,
+      "sha256": "2059872b068084080e955b7716d0d38b60e7826642db310833cfd9804b67bfca",
+      "bytes": 49152,
+      "command": "npu-compile --backend native --tiles 1 (-O0, offline)",
+      "translate": "npu-translate resnet_block.ovir.mlir --ovir-to-native -o resnet_block.blob",
+      "deterministic": true
+    },
+    "mb_conv_c64_h56_k3_f16.t3": {
+      "member": "mb_conv_c64_h56_k3_f16",
+      "tiles": 3,
+      "sha256": "189463a60d52ab2d326156728a39f679396169a62b3058bcd434e00bc1eec0e8",
+      "bytes": 118784,
+      "command": "npu-compile --backend native --tiles 3 (-O0, offline)",
+      "translate": "npu-translate mb_conv_c64_h56_k3_f16.ovir.mlir --ovir-to-native --native-tiles=3 -o mb_conv_c64_h56_k3_f16.blob",
+      "deterministic": true
+    },
+    "resnet_block.t3": {
+      "member": "resnet_block",
+      "tiles": 3,
+      "sha256": "7fc840d4345856b3f184b21f70552505039693cf805596510a4dbdc3994dc072",
+      "bytes": 57344,
+      "command": "npu-compile --backend native --tiles 3 (-O0, offline)",
+      "translate": "npu-translate resnet_block.ovir.mlir --ovir-to-native --native-tiles=3 -o resnet_block.blob",
+      "deterministic": true
+    }
+  },
+  "categories": {
+    "cmx-layout": "a CMX address: each plan lays out its own buffers; the writer puts the constants first at the same offsets on every tile and gives every tensor its own range, Intel's allocator reuses ranges (the program writer's plan (lib/Target/NPUNative/Program.cpp, ADR 0067); the relocations of PLAN-15 and DPU-03)",
+    "barriers": "a barrier id, mask or count: the writer has one barrier per tensor a tile produces plus the start, conversion and final barriers and reuses none (PLAN-18); Intel's scheduler merges and reuses barriers",
+    "extents": "the extent, start or pads of a task's tensors or workload: on three tiles the band plan, the writer computing each tile's rows alone from a band widened by the halos (PLAN-20) and permuting each tile's band, Intel splitting the permute's flat view, spilling to DDR and exchanging halos between tiles; on one tile the permute's view of the input, sixteen channels with the zero channels where Intel permutes eight",
+    "halo": "an ODU halo region: Intel's convolutions write their halo rows into the neighbouring tiles' CMX; the writer recomputes the halo rows on each tile (PLAN-20) and writes no halo region",
+    "channels": "the channel handling of an eight channel tensor: Intel reads eight channels with the compressed channel pattern and writes them super-dense; the writer pads every tensor to sixteen channels with zero channels and writes it dense, super-dense only for the NCHW output (PLAN-08)",
+    "activation-reuse": "the MPE mode: Intel's cost model picks it per workload (NTHW_16 for the network's convolutions, VC src/NPU40XX/dialect/VPUIPDPU/transforms/passes/expand_dpu_config/expand_dpu_config_invariant_odu.cpp:84-96); the writer keeps N3's CUBOID_8x16 (NTHW_8)",
+    "dma-plan": "a count of DMAs, DMA lists or work items: the writer's DMAs are its own (bands in and out per tile in two channel halves, one per port, weights broadcast once, a zero channel DMA); Intel's include DDR spills and halo copies; the masks are the fill of the ports used (PLAN-19)",
+    "variants": "the variants of a DPU task: Intel's cost model splits some tasks into several workloads; the writer gives each task one workload"
+  },
+  "stages": {
+    "C": {
+      "native": {
+        "file": "resnet_block.blob",
+        "sha256": "2059872b068084080e955b7716d0d38b60e7826642db310833cfd9804b67bfca",
+        "bytes": 49152
+      },
+      "reference": {
+        "file": "resnet_block.tiles1.blob",
+        "sha256": "12cba852089d1fe36d75c35bf3bee463ae80c847a87665c4203da4d68b43ed3d",
+        "bytes": 36993
+      },
+      "structure": {
+        "native": {
+          "sections": 36,
+          "dpu_tasks_per_tile": {
+            "0": 4
+          },
+          "dpu_variants": 4,
+          "dmas": 13,
+          "dma_lists": {
+            "task.dma.0.0": 8,
+            "task.dma.0.1": 1,
+            "task.dma.1.0": 3,
+            "task.dma.1.1": 1
+          },
+          "barriers": 8,
+          "work_items": 4
+        },
+        "reference": {
+          "sections": 34,
+          "dpu_tasks_per_tile": {
+            "0": 4
+          },
+          "dpu_variants": 4,
+          "dmas": 10,
+          "dma_lists": {
+            "task.dma.0.0": 6,
+            "task.dma.0.1": 1,
+            "task.dma.1.0": 3
+          },
+          "barriers": 7,
+          "work_items": 3
+        }
+      },
+      "prediction": {
+        "predicted": {
+          "sections": 36,
+          "dpu_tasks_per_tile": 4,
+          "dmas": 13,
+          "barriers": 8
+        },
+        "got": {
+          "sections": 36,
+          "dpu_tasks_per_tile": [
+            4
+          ],
+          "dmas": 13,
+          "barriers": 8
+        },
+        "matches": true
+      },
+      "dma_roles": {
+        "native": {
+          "conversion": 1,
+          "other": 12
+        },
+        "reference": {
+          "conversion": 1,
+          "other": 9
+        }
+      },
+      "sections": {
+        "equal": [
+          "",
+          "MetadataSection",
+          "meta.PlatformInfo",
+          "note.MappedInferenceVersion",
+          "program.nnrt_config",
+          "note.LoaderABIVersion",
+          "compatibility_string",
+          "io.NetworkInput.0",
+          "io.NetworkOutput.0",
+          "program.metadata.cmx",
+          "buffer.DDR.0",
+          "rela.task.dma.0.1.symtab.io.NetworkOutput"
+        ],
+        "differing": [
+          {
+            "section": ".strtab",
+            "native_bytes": 747,
+            "reference_bytes": 692,
+            "reason": "the string tables follow the section and symbol sets and their order"
+          },
+          {
+            "section": ".symstrtab",
+            "native_bytes": 523,
+            "reference_bytes": 503,
+            "reason": "the string tables follow the section and symbol sets and their order"
+          },
+          {
+            "section": "buffer.Constant.0.constant",
+            "native_bytes": 11072,
+            "reference_bytes": 3392,
+            "reason": "the constants: the barrier configuration words follow the plan's barriers and the weight table's weight pointers its CMX layout (checked below where both plans hold the same weights); for the network, Intel folds the channel multiply into the weights and keeps eight channels, the writer zero-pads to sixteen and puts the multiply in the table's scale (PLAN-14)"
+          },
+          {
+            "section": "program.managedBarrier",
+            "native_bytes": 192,
+            "reference_bytes": 168,
+            "reason": "the plan's barriers (PLAN-18)"
+          },
+          {
+            "section": "task.dpu.invariant.0.0",
+            "native_bytes": 1408,
+            "reference_bytes": 1408,
+            "reason": "the fields listed by category"
+          },
+          {
+            "section": "task.dpu.variant.0.0",
+            "native_bytes": 896,
+            "reference_bytes": 896,
+            "reason": "the fields listed by category"
+          },
+          {
+            "section": "task.dma.0.0",
+            "native_bytes": 1792,
+            "reference_bytes": 1344,
+            "reason": "the plan's DMAs (see the DMA summaries)"
+          },
+          {
+            "section": "task.dma.0.1",
+            "native_bytes": 224,
+            "reference_bytes": 224,
+            "reason": "the plan's DMAs (see the DMA summaries)"
+          },
+          {
+            "section": "task.dma.1.0",
+            "native_bytes": 672,
+            "reference_bytes": 672,
+            "reason": "the plan's DMAs (see the DMA summaries)"
+          },
+          {
+            "section": "task.dma.1.1",
+            "native_bytes": 224,
+            "reference_bytes": null,
+            "reason": "the plan's DMAs (see the DMA summaries)"
+          },
+          {
+            "section": "program.workItem",
+            "native_bytes": 256,
+            "reference_bytes": 192,
+            "reason": "the counts of the plan's tasks and DMA lists (fields listed by category)"
+          },
+          {
+            "section": "program.mapped_inference",
+            "native_bytes": 2432,
+            "reference_bytes": 2432,
+            "reason": "the counts of the plan's tasks and DMA lists (fields listed by category)"
+          },
+          {
+            "section": "perf.metrics",
+            "native_bytes": 320,
+            "reference_bytes": 320,
+            "reason": "see n3_compare: ticks and activity factor (N3's reason)"
+          },
+          {
+            "section": "info.compiler.hash",
+            "native_bytes": 72,
+            "reference_bytes": 72,
+            "reason": "Intel's compiler writes its source revision, the writer its own identity (N3's reason)"
+          },
+          {
+            "section": "buffer.CMX_NN.0",
+            "native_bytes": 119296,
+            "reference_bytes": 104448,
+            "reason": "the allocated sizes: each plan's buffers (Intel's DDR spills; the writer's FP16 copy of an FP32 input only)"
+          },
+          {
+            "section": "symtab.io.NetworkInput",
+            "native_bytes": 48,
+            "reference_bytes": 48,
+            "reason": "the symbols name the sections by index, which shift with the plan's section set"
+          },
+          {
+            "section": "symtab.io.NetworkOutput",
+            "native_bytes": 48,
+            "reference_bytes": 48,
+            "reason": "the symbols name the sections by index, which shift with the plan's section set"
+          },
+          {
+            "section": "symtab",
+            "native_bytes": 480,
+            "reference_bytes": 456,
+            "reason": "the symbols name the sections by index, which shift with the plan's section set"
+          },
+          {
+            "section": "rela.task.dma.0.0.symtab",
+            "native_bytes": 384,
+            "reference_bytes": 264,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          },
+          {
+            "section": "rela.task.dma.0.0.symtab.io.NetworkInput",
+            "native_bytes": 24,
+            "reference_bytes": 24,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          },
+          {
+            "section": "rela.task.dma.1.0.symtab",
+            "native_bytes": 120,
+            "reference_bytes": 120,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          },
+          {
+            "section": "rela.task.dma.1.1.symtab.io.NetworkOutput",
+            "native_bytes": 24,
+            "reference_bytes": null,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          },
+          {
+            "section": "rela.program.workItem.symtab",
+            "native_bytes": 96,
+            "reference_bytes": 72,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          },
+          {
+            "section": "rela.program.mapped_inference.symtab",
+            "native_bytes": 264,
+            "reference_bytes": 240,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          }
+        ],
+        "unexplained": [],
+        "names_equal_as_sets": false,
+        "order_equal": false
+      },
+      "fields": {
+        "equal_fields": 1668,
+        "differing_by_category": {
+          "activation-reuse": {
+            "odu_cfg.nthw": 2,
+            "offset_addr.nthw_ntk": 2
+          },
+          "barriers": {
+            "MMI_final_barrier.MMI_final_barrier": 1,
+            "barriers_group_mask_.mask_": 4,
+            "barriers_post_mask_lo_.barriers_post_mask_lo_": 4,
+            "barriers_wait_mask_lo_.barriers_wait_mask_lo_": 4,
+            "cbarrier_lo.cbarrier_lo": 4,
+            "pbarrier_lo.pbarrier_lo": 4,
+            "taskReferenceCount_BarrierConfig.taskReferenceCount_BarrierConfig": 1,
+            "taskReferenceCount_MMI_task_configs.taskReferenceCount_MMI_task_configs": 1
+          },
+          "channels": {
+            "kernel_pad_cfg.layer1_wt_sp_ins": 2,
+            "odu_cfg.mode": 2,
+            "te_dim0.te_dim_z": 2,
+            "te_end0.te_end_z": 2,
+            "tensor_size1.tensor_cmp_size": 2,
+            "z_config.cm_sp_pattern": 2
+          },
+          "cmx-layout": {
+            "act_offset0.act_offset0": 2,
+            "act_offset1.act_offset1": 4,
+            "act_offset2.act_offset2": 4,
+            "act_offset3.act_offset3": 4,
+            "odu_ac_base.ac_base": 4,
+            "tensor_start.tensor_start": 2,
+            "weight_start.weight_start": 3
+          },
+          "dma-plan": {
+            "MMI_bootstrap_workitems_count.MMI_bootstrap_workitems_count": 1,
+            "MMI_dma_from_cmx_used.MMI_dma_from_cmx_used": 1,
+            "taskReferenceCount_DMA_CMX_1.taskReferenceCount_DMA_CMX_1": 1,
+            "taskReferenceCount_DMA_DDR_0.taskReferenceCount_DMA_DDR_0": 1,
+            "taskReferenceCount_MMI_work_item.taskReferenceCount_MMI_work_item": 1
+          },
+          "extents": {
+            "te_dim0.te_dim_y": 1,
+            "te_end0.te_end_y": 1,
+            "tensor_size0.tensor_size_y": 1,
+            "weight_size.weight_size": 1,
+            "workload_size0.workload_size_y": 1
+          }
+        },
+        "records_in_different_numbers": {
+          "dma": {
+            "native": 13,
+            "reference": 10,
+            "reason": "the plans' DMAs (see dma_roles and the dma-plan category)"
+          },
+          "managed_barrier": {
+            "native": 8,
+            "reference": 7,
+            "reason": "the plans' barriers (the barriers category, PLAN-18)"
+          },
+          "work_item": {
+            "native": 4,
+            "reference": 3,
+            "reason": "one work item per DMA list the plan uses and per tile's DPU group; Intel's one-tile plan leaves the second port's output list empty, the writer's writes the output in two halves, one per port"
+          }
+        },
+        "unexplained": []
+      },
+      "constants": null,
+      "unexplained": [],
+      "verdict": "explained",
+      "what": "resnet_block on one tile against Intel's NPU_TILES=1 blob"
+    },
+    "D": {
+      "native": {
+        "file": "mb_conv_c64_h56_k3_f16.blob",
+        "sha256": "189463a60d52ab2d326156728a39f679396169a62b3058bcd434e00bc1eec0e8",
+        "bytes": 118784
+      },
+      "reference": {
+        "file": "mb_conv_c64_h56_k3_f16.default.blob",
+        "sha256": "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+        "bytes": 118913
+      },
+      "structure": {
+        "native": {
+          "sections": 45,
+          "dpu_tasks_per_tile": {
+            "0": 2,
+            "1": 2,
+            "2": 2
+          },
+          "dpu_variants": 6,
+          "dmas": 24,
+          "dma_lists": {
+            "task.dma.0.0": 14,
+            "task.dma.0.1": 3,
+            "task.dma.1.0": 4,
+            "task.dma.1.1": 3
+          },
+          "barriers": 11,
+          "work_items": 4
+        },
+        "reference": {
+          "sections": 45,
+          "dpu_tasks_per_tile": {
+            "0": 2,
+            "1": 2,
+            "2": 2
+          },
+          "dpu_variants": 6,
+          "dmas": 26,
+          "dma_lists": {
+            "task.dma.0.0": 16,
+            "task.dma.0.1": 3,
+            "task.dma.1.0": 4,
+            "task.dma.1.1": 3
+          },
+          "barriers": 7,
+          "work_items": 4
+        }
+      },
+      "prediction": {
+        "predicted": {
+          "sections": 45,
+          "dpu_tasks_per_tile": 2,
+          "dmas": 24,
+          "barriers": 11
+        },
+        "got": {
+          "sections": 45,
+          "dpu_tasks_per_tile": [
+            2
+          ],
+          "dmas": 24,
+          "barriers": 11
+        },
+        "matches": true
+      },
+      "dma_roles": {
+        "native": {
+          "broadcast": 1,
+          "other": 23
+        },
+        "reference": {
+          "broadcast": 1,
+          "other": 25
+        }
+      },
+      "sections": {
+        "equal": [
+          "",
+          ".symstrtab",
+          "MetadataSection",
+          "meta.PlatformInfo",
+          "program.workItem",
+          "note.MappedInferenceVersion",
+          "program.nnrt_config",
+          "note.LoaderABIVersion",
+          "compatibility_string",
+          "io.NetworkInput.0",
+          "io.NetworkOutput.0",
+          "program.metadata.cmx",
+          "symtab.io.NetworkInput",
+          "symtab.io.NetworkOutput",
+          "symtab",
+          "rela.program.workItem.symtab",
+          "rela.program.mapped_inference.symtab"
+        ],
+        "differing": [
+          {
+            "section": ".strtab",
+            "native_bytes": 958,
+            "reference_bytes": 958,
+            "reason": "the string tables follow the section and symbol sets and their order"
+          },
+          {
+            "section": "buffer.Constant.0.constant",
+            "native_bytes": 75712,
+            "reference_bytes": 75712,
+            "reason": "the constants: the barrier configuration words follow the plan's barriers and the weight table's weight pointers its CMX layout (checked below where both plans hold the same weights); for the network, Intel folds the channel multiply into the weights and keeps eight channels, the writer zero-pads to sixteen and puts the multiply in the table's scale (PLAN-14)"
+          },
+          {
+            "section": "program.managedBarrier",
+            "native_bytes": 264,
+            "reference_bytes": 168,
+            "reason": "the plan's barriers (PLAN-18)"
+          },
+          {
+            "section": "task.dpu.invariant.0.0",
+            "native_bytes": 704,
+            "reference_bytes": 704,
+            "reason": "the fields listed by category"
+          },
+          {
+            "section": "task.dpu.invariant.1.0",
+            "native_bytes": 704,
+            "reference_bytes": 704,
+            "reason": "the fields listed by category"
+          },
+          {
+            "section": "task.dpu.invariant.2.0",
+            "native_bytes": 704,
+            "reference_bytes": 704,
+            "reason": "the fields listed by category"
+          },
+          {
+            "section": "task.dpu.variant.0.0",
+            "native_bytes": 448,
+            "reference_bytes": 448,
+            "reason": "the fields listed by category"
+          },
+          {
+            "section": "task.dpu.variant.1.0",
+            "native_bytes": 448,
+            "reference_bytes": 448,
+            "reason": "the fields listed by category"
+          },
+          {
+            "section": "task.dpu.variant.2.0",
+            "native_bytes": 448,
+            "reference_bytes": 448,
+            "reason": "the fields listed by category"
+          },
+          {
+            "section": "task.dma.0.0",
+            "native_bytes": 3136,
+            "reference_bytes": 3584,
+            "reason": "the plan's DMAs (see the DMA summaries)"
+          },
+          {
+            "section": "task.dma.0.1",
+            "native_bytes": 672,
+            "reference_bytes": 672,
+            "reason": "the plan's DMAs (see the DMA summaries)"
+          },
+          {
+            "section": "task.dma.1.0",
+            "native_bytes": 896,
+            "reference_bytes": 896,
+            "reason": "the plan's DMAs (see the DMA summaries)"
+          },
+          {
+            "section": "task.dma.1.1",
+            "native_bytes": 672,
+            "reference_bytes": 672,
+            "reason": "the plan's DMAs (see the DMA summaries)"
+          },
+          {
+            "section": "program.mapped_inference",
+            "native_bytes": 2432,
+            "reference_bytes": 2432,
+            "reason": "the counts of the plan's tasks and DMA lists (fields listed by category)"
+          },
+          {
+            "section": "perf.metrics",
+            "native_bytes": 320,
+            "reference_bytes": 320,
+            "reason": "see n3_compare: ticks and activity factor (N3's reason)"
+          },
+          {
+            "section": "info.compiler.hash",
+            "native_bytes": 72,
+            "reference_bytes": 72,
+            "reason": "Intel's compiler writes its source revision, the writer its own identity (N3's reason)"
+          },
+          {
+            "section": "buffer.DDR.0",
+            "native_bytes": 0,
+            "reference_bytes": 401408,
+            "reason": "the allocated sizes: each plan's buffers (Intel's DDR spills; the writer's FP16 copy of an FP32 input only)"
+          },
+          {
+            "section": "buffer.CMX_NN.0",
+            "native_bytes": 595968,
+            "reference_bytes": 844800,
+            "reason": "the allocated sizes: each plan's buffers (Intel's DDR spills; the writer's FP16 copy of an FP32 input only)"
+          },
+          {
+            "section": "buffer.CMX_NN.1",
+            "native_bytes": 588800,
+            "reference_bytes": 844800,
+            "reason": "the allocated sizes: each plan's buffers (Intel's DDR spills; the writer's FP16 copy of an FP32 input only)"
+          },
+          {
+            "section": "buffer.CMX_NN.2",
+            "native_bytes": 595968,
+            "reference_bytes": 844800,
+            "reason": "the allocated sizes: each plan's buffers (Intel's DDR spills; the writer's FP16 copy of an FP32 input only)"
+          },
+          {
+            "section": "rela.task.dma.0.0.symtab",
+            "native_bytes": 600,
+            "reference_bytes": 720,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          },
+          {
+            "section": "rela.task.dma.0.0.symtab.io.NetworkInput",
+            "native_bytes": 72,
+            "reference_bytes": 48,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          },
+          {
+            "section": "rela.task.dma.0.1.symtab.io.NetworkOutput",
+            "native_bytes": 72,
+            "reference_bytes": 24,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          },
+          {
+            "section": "rela.task.dma.0.1.symtab",
+            "native_bytes": 48,
+            "reference_bytes": 96,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          },
+          {
+            "section": "rela.task.dma.1.0.symtab",
+            "native_bytes": 96,
+            "reference_bytes": 120,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          },
+          {
+            "section": "rela.task.dma.1.0.symtab.io.NetworkInput",
+            "native_bytes": 72,
+            "reference_bytes": 48,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          },
+          {
+            "section": "rela.task.dma.1.1.symtab.io.NetworkOutput",
+            "native_bytes": 72,
+            "reference_bytes": 24,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          },
+          {
+            "section": "rela.task.dma.1.1.symtab",
+            "native_bytes": 48,
+            "reference_bytes": 96,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          }
+        ],
+        "unexplained": [],
+        "names_equal_as_sets": true,
+        "order_equal": false
+      },
+      "fields": {
+        "equal_fields": 2371,
+        "differing_by_category": {
+          "barriers": {
+            "MMI_final_barrier.MMI_final_barrier": 1,
+            "barriers_group_mask_.group_": 1,
+            "barriers_group_mask_.mask_": 5,
+            "barriers_post_mask_lo_.barriers_post_mask_lo_": 5,
+            "barriers_wait_mask_lo_.barriers_wait_mask_lo_": 5,
+            "cbarrier_lo.cbarrier_lo": 5,
+            "pbarrier_lo.pbarrier_lo": 5,
+            "taskReferenceCount_BarrierConfig.taskReferenceCount_BarrierConfig": 1,
+            "taskReferenceCount_MMI_task_configs.taskReferenceCount_MMI_task_configs": 1
+          },
+          "cmx-layout": {
+            "act_offset0.act_offset0": 3,
+            "act_offset1.act_offset1": 6,
+            "act_offset2.act_offset2": 6,
+            "act_offset3.act_offset3": 6,
+            "odu_ac_base.ac_base": 6,
+            "tensor_start.tensor_start": 3,
+            "weight_start.weight_start": 6
+          },
+          "dma-plan": {
+            "taskReferenceCount_DMA_DDR_0.taskReferenceCount_DMA_DDR_0": 1
+          },
+          "extents": {
+            "te_beg0.te_beg_y": 2,
+            "te_dim0.te_dim_y": 3,
+            "te_dim1.te_dim_x": 3,
+            "te_end0.te_end_y": 2,
+            "te_end1.te_end_x": 3,
+            "tensor_size0.tensor_size_x": 3,
+            "tensor_size0.tensor_size_y": 2,
+            "weight_size.weight_size": 3,
+            "workload_size0.workload_size_x": 3,
+            "workload_size0.workload_size_y": 2
+          },
+          "halo": {
+            "halo_region0A.enable": 3,
+            "halo_region0A.tile_select": 3,
+            "halo_region0B.target_width_lsb": 3,
+            "halo_region0C.begin_x": 2,
+            "halo_region0D.end_x": 3,
+            "halo_region0D.end_y": 3
+          }
+        },
+        "records_in_different_numbers": {
+          "dma": {
+            "native": 24,
+            "reference": 26,
+            "reason": "the plans' DMAs (see dma_roles and the dma-plan category)"
+          },
+          "managed_barrier": {
+            "native": 11,
+            "reference": 7,
+            "reason": "the plans' barriers (the barriers category, PLAN-18)"
+          }
+        },
+        "unexplained": []
+      },
+      "constants": {
+        "channels": 64,
+        "weights_equal": true,
+        "table_equal_but_weight_pointers": true,
+        "weight_pointer_offsets": [
+          -270336
+        ],
+        "enqueue_words_equal": true
+      },
+      "unexplained": [],
+      "verdict": "explained",
+      "what": "mb_conv_c64_h56_k3_f16 on three tiles against the installed blob"
+    },
+    "E": {
+      "native": {
+        "file": "resnet_block.blob",
+        "sha256": "7fc840d4345856b3f184b21f70552505039693cf805596510a4dbdc3994dc072",
+        "bytes": 57344
+      },
+      "reference": {
+        "file": "resnet_block.default.blob",
+        "sha256": "909b8b4355e7f108f7f10571b8c69a1e5975d8dfcdd631b15693163af586e37c",
+        "bytes": 53377
+      },
+      "structure": {
+        "native": {
+          "sections": 44,
+          "dpu_tasks_per_tile": {
+            "0": 4,
+            "1": 4,
+            "2": 4
+          },
+          "dpu_variants": 12,
+          "dmas": 29,
+          "dma_lists": {
+            "task.dma.0.0": 18,
+            "task.dma.0.1": 3,
+            "task.dma.1.0": 5,
+            "task.dma.1.1": 3
+          },
+          "barriers": 18,
+          "work_items": 4
+        },
+        "reference": {
+          "sections": 44,
+          "dpu_tasks_per_tile": {
+            "0": 4,
+            "1": 4,
+            "2": 4
+          },
+          "dpu_variants": 15,
+          "dmas": 41,
+          "dma_lists": {
+            "task.dma.0.0": 20,
+            "task.dma.0.1": 6,
+            "task.dma.1.0": 9,
+            "task.dma.1.1": 6
+          },
+          "barriers": 11,
+          "work_items": 4
+        }
+      },
+      "prediction": {
+        "predicted": {
+          "sections": 44,
+          "dpu_tasks_per_tile": 4,
+          "dmas": 29,
+          "barriers": 18
+        },
+        "got": {
+          "sections": 44,
+          "dpu_tasks_per_tile": [
+            4
+          ],
+          "dmas": 29,
+          "barriers": 18
+        },
+        "matches": true
+      },
+      "dma_roles": {
+        "native": {
+          "broadcast": 2,
+          "conversion": 1,
+          "other": 26
+        },
+        "reference": {
+          "broadcast": 2,
+          "conversion": 1,
+          "other": 38
+        }
+      },
+      "sections": {
+        "equal": [
+          "",
+          ".symstrtab",
+          "MetadataSection",
+          "meta.PlatformInfo",
+          "program.workItem",
+          "note.MappedInferenceVersion",
+          "program.nnrt_config",
+          "note.LoaderABIVersion",
+          "compatibility_string",
+          "io.NetworkInput.0",
+          "io.NetworkOutput.0",
+          "program.metadata.cmx",
+          "symtab.io.NetworkInput",
+          "symtab.io.NetworkOutput",
+          "symtab",
+          "rela.program.workItem.symtab",
+          "rela.program.mapped_inference.symtab"
+        ],
+        "differing": [
+          {
+            "section": ".strtab",
+            "native_bytes": 917,
+            "reference_bytes": 917,
+            "reason": "the string tables follow the section and symbol sets and their order"
+          },
+          {
+            "section": "buffer.Constant.0.constant",
+            "native_bytes": 11456,
+            "reference_bytes": 4032,
+            "reason": "the constants: the barrier configuration words follow the plan's barriers and the weight table's weight pointers its CMX layout (checked below where both plans hold the same weights); for the network, Intel folds the channel multiply into the weights and keeps eight channels, the writer zero-pads to sixteen and puts the multiply in the table's scale (PLAN-14)"
+          },
+          {
+            "section": "program.managedBarrier",
+            "native_bytes": 432,
+            "reference_bytes": 264,
+            "reason": "the plan's barriers (PLAN-18)"
+          },
+          {
+            "section": "task.dpu.invariant.0.0",
+            "native_bytes": 1408,
+            "reference_bytes": 1408,
+            "reason": "the fields listed by category"
+          },
+          {
+            "section": "task.dpu.invariant.1.0",
+            "native_bytes": 1408,
+            "reference_bytes": 1408,
+            "reason": "the fields listed by category"
+          },
+          {
+            "section": "task.dpu.invariant.2.0",
+            "native_bytes": 1408,
+            "reference_bytes": 1408,
+            "reason": "the fields listed by category"
+          },
+          {
+            "section": "task.dpu.variant.0.0",
+            "native_bytes": 896,
+            "reference_bytes": 1120,
+            "reason": "the fields listed by category"
+          },
+          {
+            "section": "task.dpu.variant.1.0",
+            "native_bytes": 896,
+            "reference_bytes": 1120,
+            "reason": "the fields listed by category"
+          },
+          {
+            "section": "task.dpu.variant.2.0",
+            "native_bytes": 896,
+            "reference_bytes": 1120,
+            "reason": "the fields listed by category"
+          },
+          {
+            "section": "task.dma.0.0",
+            "native_bytes": 4032,
+            "reference_bytes": 4480,
+            "reason": "the plan's DMAs (see the DMA summaries)"
+          },
+          {
+            "section": "task.dma.0.1",
+            "native_bytes": 672,
+            "reference_bytes": 1344,
+            "reason": "the plan's DMAs (see the DMA summaries)"
+          },
+          {
+            "section": "task.dma.1.0",
+            "native_bytes": 1120,
+            "reference_bytes": 2016,
+            "reason": "the plan's DMAs (see the DMA summaries)"
+          },
+          {
+            "section": "task.dma.1.1",
+            "native_bytes": 672,
+            "reference_bytes": 1344,
+            "reason": "the plan's DMAs (see the DMA summaries)"
+          },
+          {
+            "section": "program.mapped_inference",
+            "native_bytes": 2432,
+            "reference_bytes": 2432,
+            "reason": "the counts of the plan's tasks and DMA lists (fields listed by category)"
+          },
+          {
+            "section": "perf.metrics",
+            "native_bytes": 320,
+            "reference_bytes": 320,
+            "reason": "see n3_compare: ticks and activity factor (N3's reason)"
+          },
+          {
+            "section": "info.compiler.hash",
+            "native_bytes": 72,
+            "reference_bytes": 72,
+            "reason": "Intel's compiler writes its source revision, the writer its own identity (N3's reason)"
+          },
+          {
+            "section": "buffer.DDR.0",
+            "native_bytes": 1024,
+            "reference_bytes": 2048,
+            "reason": "the allocated sizes: each plan's buffers (Intel's DDR spills; the writer's FP16 copy of an FP32 input only)"
+          },
+          {
+            "section": "buffer.CMX_NN.0",
+            "native_bytes": 112128,
+            "reference_bytes": 103552,
+            "reason": "the allocated sizes: each plan's buffers (Intel's DDR spills; the writer's FP16 copy of an FP32 input only)"
+          },
+          {
+            "section": "buffer.CMX_NN.1",
+            "native_bytes": 113408,
+            "reference_bytes": 103680,
+            "reason": "the allocated sizes: each plan's buffers (Intel's DDR spills; the writer's FP16 copy of an FP32 input only)"
+          },
+          {
+            "section": "buffer.CMX_NN.2",
+            "native_bytes": 114944,
+            "reference_bytes": 103424,
+            "reason": "the allocated sizes: each plan's buffers (Intel's DDR spills; the writer's FP16 copy of an FP32 input only)"
+          },
+          {
+            "section": "rela.task.dma.0.0.symtab",
+            "native_bytes": 864,
+            "reference_bytes": 936,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          },
+          {
+            "section": "rela.task.dma.0.0.symtab.io.NetworkInput",
+            "native_bytes": 24,
+            "reference_bytes": 24,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          },
+          {
+            "section": "rela.task.dma.0.1.symtab.io.NetworkOutput",
+            "native_bytes": 72,
+            "reference_bytes": 48,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          },
+          {
+            "section": "rela.task.dma.0.1.symtab",
+            "native_bytes": 48,
+            "reference_bytes": 216,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          },
+          {
+            "section": "rela.task.dma.1.0.symtab",
+            "native_bytes": 216,
+            "reference_bytes": 408,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          },
+          {
+            "section": "rela.task.dma.1.1.symtab.io.NetworkOutput",
+            "native_bytes": 72,
+            "reference_bytes": 48,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          },
+          {
+            "section": "rela.task.dma.1.1.symtab",
+            "native_bytes": 48,
+            "reference_bytes": 216,
+            "reason": "the relocations follow the plan's DMAs; the relocation sections are in order of first use (VC src/dialect/ELF/utils/reloc_manager.cpp:41-75, src/NPU50XX/dialect/NPUReg50XX/ops/dma.cpp:90-125), and Intel's first output-list DMA writes a DDR spill where the writer's writes the output"
+          }
+        ],
+        "unexplained": [],
+        "names_equal_as_sets": true,
+        "order_equal": false
+      },
+      "fields": {
+        "equal_fields": 2564,
+        "differing_by_category": {
+          "activation-reuse": {
+            "odu_cfg.nthw": 2
+          },
+          "barriers": {
+            "MMI_final_barrier.MMI_final_barrier": 1,
+            "barriers_group_mask_.group_": 6,
+            "barriers_group_mask_.mask_": 12,
+            "barriers_post_mask_lo_.barriers_post_mask_lo_": 12,
+            "barriers_wait_mask_lo_.barriers_wait_mask_lo_": 12,
+            "taskReferenceCount_BarrierConfig.taskReferenceCount_BarrierConfig": 1,
+            "taskReferenceCount_MMI_task_configs.taskReferenceCount_MMI_task_configs": 1
+          },
+          "channels": {
+            "kernel_pad_cfg.layer1_wt_sp_ins": 6,
+            "odu_cfg.mode": 6,
+            "te_dim0.te_dim_z": 6,
+            "tensor_size1.tensor_cmp_size": 6,
+            "z_config.cm_sp_pattern": 6
+          },
+          "cmx-layout": {
+            "act_offset0.act_offset0": 6,
+            "act_offset1.act_offset1": 12,
+            "act_offset2.act_offset2": 12,
+            "act_offset3.act_offset3": 12,
+            "odu_ac_base.ac_base": 12,
+            "tensor_start.tensor_start": 6
+          },
+          "dma-plan": {
+            "taskReferenceCount_DMA_CMX_0.taskReferenceCount_DMA_CMX_0": 1,
+            "taskReferenceCount_DMA_CMX_1.taskReferenceCount_DMA_CMX_1": 1,
+            "taskReferenceCount_DMA_DDR_0.taskReferenceCount_DMA_DDR_0": 1,
+            "taskReferenceCount_DMA_DDR_1.taskReferenceCount_DMA_DDR_1": 1
+          },
+          "extents": {
+            "te_dim0.te_dim_y": 12,
+            "te_dim1.te_dim_x": 5,
+            "tensor_size0.tensor_size_x": 5,
+            "tensor_size0.tensor_size_y": 11
+          },
+          "variants": {
+            "taskReferenceCount_DPU_var_0.taskReferenceCount_DPU_var_0": 1,
+            "taskReferenceCount_DPU_var_1.taskReferenceCount_DPU_var_1": 1,
+            "taskReferenceCount_DPU_var_2.taskReferenceCount_DPU_var_2": 1,
+            "variant_count_.variant_count_": 3
+          }
+        },
+        "records_in_different_numbers": {
+          "dma": {
+            "native": 29,
+            "reference": 41,
+            "reason": "the plans' DMAs (see dma_roles and the dma-plan category)"
+          },
+          "dpu_variant": {
+            "native": 12,
+            "reference": 15,
+            "reason": "the variants category: Intel splits some tasks into workloads"
+          },
+          "managed_barrier": {
+            "native": 18,
+            "reference": 11,
+            "reason": "the plans' barriers (the barriers category, PLAN-18)"
+          }
+        },
+        "unexplained": []
+      },
+      "constants": null,
+      "unexplained": [],
+      "verdict": "explained",
+      "what": "resnet_block on three tiles against the installed blob",
+      "against_stage_c": {
+        "what": "every DPU task of the three-tile blob against the same task of the one-tile blob: only CMX addresses, barriers, band sizes and pads, and the tile bits of a tile-local address may differ",
+        "other_differences": [],
+        "same_tasks": true
+      }
+    }
+  },
+  "d_0109": "open: the writer splits only the DMAs between a tile and the network's input or output into channel halves, by its own rule; it does not claim Intel's cost model's split",
+  "unexplained": {},
+  "verdict": "explained"
+}
