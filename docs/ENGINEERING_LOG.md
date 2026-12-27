@@ -8240,3 +8240,97 @@ on the device as well as in the bytes. It says nothing about a hybrid
 blob that is new code, which none of these is. The approval covered these
 two blobs only; every later N phase blob needs the owner's own approval
 and runs attended. Next is N3, which needs the owner present.
+
+## 2026-12-27 Phase N3: this project's own emitter writes one convolution for one tile
+
+**What N3 set out to do.** Option 2's fourth phase (spec Section 19, brief
+`tasks/v3-N3-native-emitter.md`): write, with this project's own code,
+the blob for one DPU layer on one tile of the NPU 5010, every value from
+a rule in Intel's public Apache-2.0 sources at the pinned revisions;
+compare it with Intel's own one-tile blob of the same layer; check it
+statically; and prepare, but not run, the attended device run. Branch
+`phase/v3-n3-native` from 2fd65d3. Nothing ran on the NPU: every tool and
+test ran with the NPU hidden from its process.
+
+**The reference first** (832257e). Intel's default blob for
+`mb_conv_c64_h56_k3_f16` uses all three tiles, so the installed compiler
+compiled it offline with `NPU_TILES=1`, the documented property: 110,721
+bytes, sha256 589dcca0..., the same on a second compile. The self-built
+compiler with `num-of-dpu-groups=1` gives the same ELF apart from the
+hash, and its IR before `convert-VPUASM-to-NPUReg50XX` is the plan: the
+input in two halves on the two DMA ports, an NCE permute turning NCHW
+into NHWC, the convolution, the output in two halves, five barriers, and
+the barrier configuration, task descriptors and DPU enqueue programmed by
+DMAs under FWLM. The layer was chosen because N0-C and N2-C already ran
+it, so its installed blob and outputs are known.
+
+**The ELF writer** (832257e). `lib/Target/NPUNative/Elf.cpp` writes the
+ELF by the rules of Intel's ELF library; `npu-objdump --round-trip` reads
+and writes back each of the 86 Intel blobs in the N0 to N3 work
+directories byte for byte, so the writer's layout rules are right before
+any value is computed.
+
+**The prediction before the emitter** (d877ec0): section table equal,
+bytes outside `info.compiler.hash` and `perf.metrics` in [0, 2000] with
+point 0, and for the device run outputs bitwise equal to the reference's
+and the two time ratios bracketed.
+
+**The emitter** (6a5384d, ADR 0066). `lib/Target/NPUNative/Emitter.cpp`
+computes each field from a cited rule (the memory plan, the task slots,
+the barrier configuration words, the weight table, the relocations;
+PLAN-01 to PLAN-11 in `docs/HARDWARE_NOTES.md`) and writes it by register
+and field name through `lib/ObjDump/NPU5010Registers.inc`, so the encoder
+and the decoder cannot disagree on a field's place. Every value is traced
+with its rule (525 for the reference layer). `OVIRToNative.cpp` refuses
+everything else by name, each refusal a lit test; `npu-compile --backend
+native` runs it offline at `-O0`.
+
+**The result** (d8d82a6, 61aed94, `experiments/n3/comparison.json`). The
+emitter's blob (110,592 bytes, 5e0263b9..., deterministic, about 40 ms)
+decodes to the reference's decode in every field, symbol and relocation;
+the ELF header and section header table are equal, 35 of 37 sections
+byte for byte. The 93 differing bytes are the 50 bytes of ticks and 3 of
+activity factor in `perf.metrics`, which Intel fills from its cost model
+and the emitter, having none, leaves at no ticks and the default factor,
+and the 40 bytes of `info.compiler.hash`, where the emitter writes its own
+identity. After the ELF, Intel's file has the plugin's container; the
+emitter's is padded to 4096 bytes. Bytes outside the two sections: 0, the
+prediction's point. The default backend gives P4's blobs byte for byte for
+five members.
+
+**Three more layers** (32 channels at 28x28 3x3; 16 to 32 channels at
+16x16 1x1; 32 to 16 channels at 32x32 3x3 stride 2; ONNX FP16 with bias,
+seeded weights). Intel's one-tile blobs for them have three DMA lists, not
+four: it does not split the input and output across the ports, because its
+cost model decides the split (`detect_dma_split_candidate.cpp`) and finds
+no gain there. The emitter always splits, so its blobs differ in
+structure. They pass the validator; they are not Intel's and are not
+proposed for the device (D-0109).
+
+**The validator** (d8d82a6, `experiments/n3/validator.json`). Seven
+checks over `npu-objdump --decode --json`, each a cited rule: decodes
+whole, CMX layout, DMA and DPU addresses, barrier counts, task lists, I/O
+against the model. Its first draft failed on Intel's own blobs twice: it
+took the final barrier's extra runtime consumer to be in the
+configuration descriptor (D-0107) and gave the barrier FIFO one tile's
+window (D-0108); both were fixed before it was committed. It passes on
+the emitter's blob and on all 23 blobs Intel's compilers wrote in N1, N2
+and N3, and a test breaks a blob against each check.
+
+**The attended run, prepared** (d8d82a6). `scripts/n3_device_run.py`
+guards on the installed blob being P4's known-good blob, both other
+blobs' sha256 being approved on the command line, every blob passing the
+validator with the layer's input and output, a clean tree, AC power and
+no earlier outputs, then runs installed, one-tile reference, emitter and
+installed again on three seeds, stopping at the first failure with the
+recovery steps. Its dry run at 61aed94 passed all 12 guard checks and
+listed the 12 calls; nothing ran.
+
+**What it settles and what it does not.** This project can write, from
+public rules alone, the blob Intel's compiler writes for one FP16
+convolution on one tile, apart from the cost model's performance hints
+and the compiler's identity. It does not show that the blob runs or
+computes the right output; that is the attended run's question and waits
+for the owner. It covers one layer shape's plan: at other layers Intel
+plans differently. INT8, several layers, several tiles and SHAVE tasks
+are out of scope.

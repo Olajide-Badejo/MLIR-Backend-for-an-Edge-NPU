@@ -50,13 +50,14 @@ then `$NPU_TOOLS_DIR`, then `build/bin`, then `PATH`.
 | `--quantize-config CONFIG` | The calibration configuration, `<method>-<symmetry>`; goes with `--quantize`. |
 | `--keep-float A,B` | Ops the mixed precision policy keeps float (ADR 0057); needs `--quantize`. |
 | `--no-fold-hard-sigmoid` | At `O2`, leave hard sigmoids alone (the leave one out ablation of ADR 0060). |
-| `--backend` | `openvino` (the default): OpenVINO's NPU plugin compiles the IR, as below. `hybrid` (N2, ADR 0065, offline only): the IE emitter and Intel's self-built backend; see "The hybrid backend". |
+| `--backend` | `openvino` (the default): OpenVINO's NPU plugin compiles the IR, as below. `hybrid` (N2, ADR 0065, offline only): the IE emitter and Intel's self-built backend; see "The hybrid backend". `native` (N3, ADR 0066, offline, `-O0`, no `--quantize`): this project's own emitter of one FP16 convolution for one tile; see "The native backend". |
 | `--intel-tools DIR` | With `--backend hybrid`: the directory of the self-built `vpux-opt` and `vpux-translate` (default `$NPU_INTEL_TOOLS_DIR`, then the N0 build). |
 
 Exit status: 0 compiled; 1 a stage failed, and the message names the
 stage (`name`, `lower`, `serialize`, `compile`); 2 a usage error (for
-example `--intel-tools` without `--backend hybrid`, or `hybrid` with a
-mode other than `offline`); 3 the OpenVINO install has no NPU compiler
+example `--intel-tools` without `--backend hybrid`, `hybrid` or `native`
+with a mode other than `offline`, or `native` at a level other than
+`O0`); 3 the OpenVINO install has no NPU compiler
 that loads (the Linux wheel, D-0075), or, with `--backend hybrid`, the
 self-built tools are not found.
 
@@ -76,6 +77,24 @@ the N0 build (`docs/OPTION2.md`); the emitter covers Constant, Convert,
 Convolution, Add, Relu, MaxPool, Reshape and MatMul and refuses any other
 op by name. The default backend is unchanged by it, byte for byte
 (`experiments/n2/default-path.json`).
+
+### The native backend
+
+`--backend native` lowers exactly as the default backend does at `-O0`,
+then writes the blob with this project's own emitter
+(`npu-translate --ovir-to-native`, `lib/Target/NPUNative`): one FP16
+convolution with a constant filter and an optional constant bias add, for
+one tile of the 5010. `NAME.blob` is the ELF padded with zeros to 4096
+bytes (what OpenVINO hands the driver; no plugin container), beside
+`NAME.native.trace.tsv`, every value the emitter set with the source rule
+it followed. The emitter runs `--repeats` times and the manifest records
+whether every blob equals the first. The manifest's schema is
+`npu-compile-manifest/1+native`; it adds `backend`, the trace's sha256,
+the platform, the tile count, the emit time and the command, and records
+that no device was queried. Any other model is refused by the
+emitter's named diagnostic and the compile exits 1 at the `native` stage.
+It needs no Intel tools. The default backend is unchanged by it, byte for
+byte (`experiments/n3/default-path.json`).
 
 ### What OpenVINO is told
 
@@ -142,6 +161,20 @@ Writes the same module as Intel's IE dialect text for the hybrid backend
 `const.Declare` per `ovir` op, with the serializer's layer names and a
 unique fused location on each. A module it does not cover is refused by
 a named diagnostic and nothing is written.
+
+```
+npu-translate --ovir-to-native NAME.ovir.mlir -o NAME.blob
+npu-translate --ovir-to-native-trace NAME.ovir.mlir -o NAME.native.trace.tsv
+```
+
+Writes the module as an NPU 5010 blob with this project's own emitter
+(N3, ADR 0066), for the one FP16 convolution on one tile it covers; the
+second form writes, instead of the blob, every value the emitter set with
+the rule it followed. `--native-tiles=N` asks for N tiles and is refused
+for anything but 1. Anything else (another op, a second convolution, a
+dilation, a non-constant filter, a plan beyond one tile's CMX, the DPU's
+limits) is refused by a named diagnostic and nothing is written. The
+output is deterministic.
 
 ## Running a model on the NPU and checking it
 

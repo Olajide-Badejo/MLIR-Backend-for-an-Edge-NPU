@@ -87,6 +87,12 @@ and the compiler's embedded cost model data and its full PDB link need
 more memory than a 31.5 GB laptop has free. Neither touches code
 generation; the orchestrator decides whether to report them.
 
+**D-0109 is open, a known limit of the N3 emitter.** At layers other than
+the reference, Intel's compiler does not split the input and output DMAs
+across the two ports, a choice its cost model makes, and the emitter
+always does. The emitter's blobs for those layers are well formed but not
+Intel's, and only the reference layer's blob is proposed for the device.
+
 ## Resolved
 
 ### D-0001 lit exits nonzero on a genuinely empty test suite
@@ -5345,3 +5351,73 @@ upstream from here (the orchestrator decides).
   unchanged for its seven single-layer members, where it was checked; the
   OPTION2.md N1 section now notes that a multi-layer network needs the
   locations.
+
+### D-0107 The N3 validator's first barrier check took one consumer off the final barrier
+
+- **Found:** 2026-12-27, N3, Stage E, running the first draft of
+  `scripts/n3_validate.py` over the Intel blobs of N1 and N2 before it was
+  committed.
+- **Reproduce:** in `check_barrier_counts`, subtract 1 from the declared
+  consumer count of the configuration the managed mapped inference names
+  as `MMI_final_barrier`, and run
+  `scripts/n3_validate.py C:\dev\n0\work\n3\ref\conv.tiles1.blob`:
+  the check reports the final barrier with one consumer fewer declared
+  than the decoded tasks that wait on it, on an Intel blob.
+- **What was wrong:** the draft took the extra consumer the final barrier
+  carries for the runtime (`config_option_utils.cpp:284-292`) to be in the
+  barrier configuration descriptor. It is added only to the words the
+  barrier programming DMAs write to the FIFO; `program.managedBarrier`'s
+  `tb_consumer_count` for the final barrier counts the tasks alone (0 in
+  every blob checked). Ours: a rule applied to the wrong structure. The
+  same corpus run found that `lenet`'s barriers count more tasks than the
+  decoded ones: npu-objdump does not decode SHAVE invocations, so a blob
+  with them cannot be counted exactly.
+- **Resolved:** 2026-12-27, in N3, before the first commit of the
+  validator (d8d82a6). The check compares the configurations with the
+  decoded tasks per physical barrier as they are, and in a blob with SHAVE
+  invocations allows up to that many tasks more than decoded, with a note.
+  It passes on all 23 Intel blobs and fails on a blob whose barrier count
+  is changed by one (`test_barrier_counts_fails_on_a_wrong_producer_count`).
+
+### D-0108 The N3 validator's barrier FIFO window covered one tile's barriers
+
+- **Found:** 2026-12-27, N3, Stage E, in the same corpus run as D-0107.
+- **Reproduce:** set the barrier FIFO window in `REGISTER_WINDOWS` to
+  `BARRIERS_PER_TILE * FIFO_WINDOW` (512 bytes) and run the validator on
+  `C:\dev\n0\work\n3\ref\conv.default.blob`, Intel's three-tile blob:
+  `dma_addresses` reports the destination of the barrier programming DMA,
+  1,520 bytes from 0x2F010000, as in no declared buffer, CMX tile or
+  hardware FIFO.
+- **What was wrong:** the window assumed the barrier FIFO holds one tile's
+  16 barriers. The 5010 has 16 barriers on each of 3 tiles
+  (`attributes.cpp:55-56`, PLAT-04) behind one FIFO address, one 32 byte
+  slot per physical barrier. Ours: one tile's figure used for the
+  platform's. The one-tile blobs never reached past 512 bytes, so only the
+  three-tile corpus showed it.
+- **Resolved:** 2026-12-27, in N3, before d8d82a6: the window is
+  `PLATFORM_TILES * BARRIERS_PER_TILE * FIFO_WINDOW`, with the citations
+  beside it.
+
+### D-0109 At layers other than the reference, the emitter's plan is not Intel's
+
+- **Found:** 2026-12-27, N3, Stage E, compiling three more convolutions
+  with the emitter and with the installed compiler at one tile
+  (`experiments/n3/comparison.json`, `other_layers`).
+- **Reproduce:** write an ONNX FP16 convolution with bias of 32 channels
+  at 28x28 3x3 (or 16 to 32 channels at 16x16 1x1, or 32 to 16 channels at
+  32x32 3x3 stride 2), compile it with `npu-compile --backend native` and
+  with `scripts/n3_reference.py child --extra '{"NPU_TILES": "1"}'`, and
+  compare with `scripts/n3_compare.py compare`: Intel's blob has three DMA
+  lists, the emitter's four, and the sections differ in size.
+- **What was wrong:** the emitter always splits the input and output DMAs
+  across the two DMA ports, as Intel's compiler does for the reference
+  layer. Intel splits a DMA only when its cost model (VPUNN, through
+  `detect_dma_split_candidate.cpp:290-296`) predicts idle time on the other
+  port, which no public rule reproduces without the cost model and its
+  data. Ours: the plan of one layer applied to all layers the refusals let
+  through. The emitter's blobs for the three layers pass the validator, so
+  they are well formed, but they are not Intel's and have not run.
+- **Status:** open, a known limit recorded in ADR 0066 and PLAN-11. Only
+  the reference layer's blob is proposed for the device. Closing it needs
+  either the split decision as a rule the emitter can compute or a device
+  run showing the emitter's split plan computes correctly at those layers.
