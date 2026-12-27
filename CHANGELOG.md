@@ -38,14 +38,18 @@ is released.
   apart from the 38 bytes of `info.compiler.hash`, every decoded
   descriptor field equal; every IR difference from Intel's importer is
   explained. The prediction, committed first, is confirmed 2 of 2.
-- **The attended run, prepared and dry run only**
-  (`scripts/n2_device_run.py`, prediction
+- **The attended run** (`scripts/n2_device_run.py`, prediction
   `experiments/predictions/n2-device-run.md`): guarded by the installed
   blob being known good, the hybrid sha256 being approved on the command
   line and npu-objdump reading the blob whole; installed, hybrid,
   installed again on three seeded inputs; it stops at the first failure
-  and prints the recovery steps. Two blobs await the owner's approval. N2
-  ran nothing on the NPU.
+  and prints the recovery steps. N2 itself ran nothing on the NPU.
+- **The two hybrid blobs on the NPU, once, with the owner's approval**
+  (N2-C, `experiments/n2/device-run.json`): for `mb_conv_c64_h56_k3_f16`
+  and `lenet` the hybrid blob's output equals the installed blob's byte
+  for byte on three seeded inputs, the installed runs agree and pass the
+  reference check, and none of the 18 calls failed. The prediction,
+  committed first, is confirmed.
 - **D-0106**: an IE module without locations is not a valid hand-off for
   a multi-layer network; the N1 route's note says so.
 

@@ -12,25 +12,31 @@ The session handoff. Updated at the end of every session, including one that
 achieved nothing, with four things: the current phase, the status of its gate,
 the open questions, and the exact next command.
 
-**Last updated:** 2026-12-27 (N2, the hybrid path).
+**Last updated:** 2026-12-27 (N2-C, the hybrid blobs on the NPU).
 
 ## Current phase
 
-**N2, Option 2's third phase: hybrid compile done; the device run is
-pending the owner's approval.** Branch `phase/v3-n2-hybrid`, cut from the
-N1 merge (f85aa02), local commits only. `npu-translate
---ovir-to-intel-ie` writes this project's `ovir` module as Intel's IE
-dialect text, and `npu-compile --backend hybrid` has the self-built Intel
-backend finish the blob (ADR 0065). For `mb_conv_c64_h56_k3_f16` and
-`lenet` at `-O0` the hybrid blob is the installed compiler's apart from
-the 38 bytes of `info.compiler.hash`. N2 ran nothing on the NPU: the
-self-built tools ran with the NPU hidden from their process, and the
-attended run is prepared and dry run only. N2 merges without it; the
-device run follows as N2-C, from `main` after the merge, as N0-C followed
-N0. `docs/OPTION2.md` has the N2 section.
+**N2, Option 2's third phase: done, with the device run.** N2 merged to
+`main` at 9c2d723 (PR #38). `npu-translate --ovir-to-intel-ie` writes
+this project's `ovir` module as Intel's IE dialect text, and
+`npu-compile --backend hybrid` has the self-built Intel backend finish
+the blob (ADR 0065). For `mb_conv_c64_h56_k3_f16` and `lenet` at `-O0`
+the hybrid blob is the installed compiler's apart from the 38 bytes of
+`info.compiler.hash`. N2 itself ran nothing on the NPU: the self-built
+tools ran with the NPU hidden from their process.
+
+The device run (N2-C) is on branch `phase/v3-n2c-device-run`, cut from
+9c2d723, with local commits only. The owner approved running the two
+hybrid blobs on the NPU, attended, and they ran on 2026-12-27
+(`scripts/n2_device_run.py` at 9c2d723, `experiments/n2/device-run.json`):
+for both members and all three seeded inputs the hybrid output is byte
+equal to the installed blob's, the installed blob's two runs agree and
+pass the reference check, and none of the 18 calls failed. The
+prediction (df7237f) is confirmed; ADR 0065 has the addendum.
+`docs/OPTION2.md` has the N2 section.
 
 N0 merged at 113a8fb, N0-C (the self-built blob on the NPU, once,
-attended) at 6bbd720, and N1 at f85aa02.
+attended) at 6bbd720, N1 at f85aa02, and N2 at 9c2d723.
 
 **Release line for Option 2: 3.x, decided.** The owner's decision at N0
 (2026-12-25), because the backend is additive and opt-in and nothing in
@@ -44,15 +50,16 @@ the CHANGELOG keeps N0, N1 and N2 under `[Unreleased]`.
 | Stage A: the hand-off level and form, proved with Intel's own IE text | **Done** (7f6281a the script, 5b10feb the result). IE, as text in the custom op form with the network info; the generic form and bytecode are refused, a module without network info crashes `vpux-opt`. |
 | Stage B: the prediction, then the emitter and `--backend hybrid` | **Done** (3b87d34 the prediction, 16f89d0 the emitter and backend). Eight ops covered, everything else refused by name; lit tests for every op and refusal. |
 | Stage C: both models compiled and compared, every difference explained | **Done** (c3822d9). Both equal to the installed blob apart from `info.compiler.hash`; decoded fields all equal; the IR differences at the IE entry and after the IE passes explained (`lenet`'s six fully connected constants hold the same values). Prediction confirmed 2 of 2. |
-| Stage D: whether a run is needed, and the blobs | **Done**. Both blobs are code identical to installed blobs; a run would confirm on the device, and is the owner's call. |
-| Stage E: the attended run prepared, dry run only | **Done** (7b469c0 the script and its tests, df7237f the prediction). The dry run passed the guard for both members and listed the 18 calls; nothing ran. **The device run is pending the owner's approval.** |
-| Stage F: OPTION2.md, ADR 0065, PHASE_STATE, CHANGELOG, logs, DESIGN_DECISIONS, README, PIPELINE, ARCHITECTURE | **Done** (this commit). |
+| Stage D: whether a run is needed, and the blobs | **Done**. Both blobs are code identical to installed blobs; a run would confirm on the device, and was the owner's call. |
+| Stage E: the attended run prepared, dry run only | **Done** (7b469c0 the script and its tests, df7237f the prediction). The dry run passed the guard for both members and listed the 18 calls; nothing ran in N2. |
+| Stage F: OPTION2.md, ADR 0065, PHASE_STATE, CHANGELOG, logs, DESIGN_DECISIONS, README, PIPELINE, ARCHITECTURE | **Done** (782728b). |
+| N2-C: the device run, with the owner's approval and the owner at the laptop | **Done** (a2f3620 the record, unedited; this commit the docs). Run at 9c2d723 from a clean tree on AC power, dry run first. All checks pass: `no_device_failure`, `deterministic_within_invocation`, and for both members `hybrid_passed` (bitwise, maximum absolute difference 0), `installed_runs_agree` and `installed_within_tolerance` (worst ratio 0.256). Prediction n2-device-run confirmed. |
 | Default path unchanged | **Yes** (434e8b1): five members give P4's sha256 byte for byte. |
 | check-npu in `build` and `build-ci` | **Passes**: 150 of 150 lit tests in each tree (`build`, then `build-ci`), at 7b469c0; no C++ changed after it. |
 | `pytest -m "not npu"` | **Passes**: 833 passed, 7 skipped, 12 deselected (the `npu` tests), 23 minutes, at 434e8b1 with the Stage F changes uncommitted, run with the NPU hidden from the process so that no test could query it. The first run found the ovir coverage test's tree copy missing the IE emitter (10 failures in that file), fixed in ccd53c7; the rerun above includes the fix. The skips are environmental, as at N1. The N2 tests that need `C:\dev\n0` ran here; in CI they skip with the reason. |
 | Lints: dash lint, reuse, ruff, black, mypy, clang-format | **Clean**: dash lint (and its self test), reuse lint (2105 of 2105 files), ruff, black, mypy and `mypy --platform linux` (151 files), clang-format 19.1.5 over the tracked `.cpp` and `.h` files as CI runs it; the reachability, dialect, ovir coverage, baseline and README checks pass. |
 
-**The blobs awaiting the owner's approval** (in
+**The blobs the owner approved, and that ran** (in
 `C:\dev\n0\work\n2\compile`, never committed):
 
 | Member | File | sha256 | Bytes | Code equals installed |
@@ -60,10 +67,10 @@ the CHANGELOG keeps N0, N1 and N2 under `[Unreleased]`.
 | `mb_conv_c64_h56_k3_f16` | `mb_conv_c64_h56_k3_f16.hybrid.blob` | `000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e` | 118,913 | yes: byte for byte the N0 blob that ran on 2026-12-26 |
 | `lenet` | `lenet.hybrid.blob` | `f25b7aadba9dea33dd733e67beda539f9b45edc10dd59dd98740532c4796088b` | 213,121 | yes, apart from the 38 bytes of `info.compiler.hash` |
 
-**Open: whether the hybrid blobs may run on the NPU.** Every N phase blob
-that is to run on the device needs the owner's own approval first, and
-runs attended. N0-C's approval covered its one blob; the `lenet` blob is
-new to the device. The run is N2-C, after the N2 merge (Next command).
+**Closed: whether the hybrid blobs may run on the NPU** (N2-C). The owner
+approved the two blobs above, and they ran and matched. The approval
+covered those two blobs only: every later N phase blob that is to run on
+the device needs the owner's own approval first, and runs attended.
 
 ## After the release
 
@@ -72,8 +79,9 @@ The open questions, turned into the post-release list:
 1. **Option 2, N1 to N4**: this project's own code generation for parts
    of a model (spec Section 19). N0 is done, with the device run
    (above); N1, hardware notes from the Apache-2.0 sources reviewed
-   against blobs, is merged. N2, the hybrid path, is done apart from the
-   device run, which follows the merge as N2-C (above); N3 follows (spec
+   against blobs, is merged. N2, the hybrid path, is merged, and its
+   device run (N2-C) is done on its branch (above). N3, this project's own
+   emitter for DMA and one DPU convolution on one tile, is next (spec
    Section 19).
    Option 2 releases on the 3.x line (decided at N0). N3 and N4 need the
    owner present.
@@ -138,24 +146,16 @@ The open questions, turned into the post-release list:
 
 ## Next command
 
-For the orchestrator, after the N2 merge: ask the owner whether the two
-blobs above may run. Only with the owner's approval and the owner at the
-laptop, the run is N2-C: from `main` after the N2 merge, on a new branch
-`phase/v3-n2c-device-run`, from a clean tree on AC power, dry run first
-(the command below with `--dry-run`, which touches no device and prints
-the guard and the 18 calls), then the command as it stands:
+For the orchestrator, after reviewing the branch: push
+`phase/v3-n2c-device-run` and merge by PR (check `main` first). Next is
+N3 (spec Section 19: this project's own emitter for DMA plus one DPU
+convolution on one tile, output matching the reference), which needs a
+brief and the owner present. Locally, the N2 checks without the device:
 
 ```
-.venv\Scripts\python scripts\n2_device_run.py --blobs C:\dev\n0\work\n2\compile ^
-  --work C:\dev\n0\work\n2\device ^
-  --approved 000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e f25b7aadba9dea33dd733e67beda539f9b45edc10dd59dd98740532c4796088b
-```
-
-`experiments/n2/device-run.json` is committed unedited on that branch
-and merged by PR (check `main` first). Locally, the N2 checks without the
-device:
-
-```
+.venv\Scripts\python scripts\n2_device_run.py --blobs C:\dev\n0\work\n2\compile --work %TEMP%\n2-device-run ^
+  --approved 000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e f25b7aadba9dea33dd733e67beda539f9b45edc10dd59dd98740532c4796088b ^
+  --dry-run
 .venv\Scripts\python scripts\n2_hybrid.py compile --work-dir C:\dev\n0\work\n2\compile-check --out %TEMP%\n2-hybrid.json
 .venv\Scripts\python scripts\n2_hybrid.py default-path --work-dir C:\dev\n0\work\n2\default-check --out %TEMP%\n2-default.json
 .venv\Scripts\python -m pytest -m "not npu"

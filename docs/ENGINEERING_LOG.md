@@ -8203,3 +8203,40 @@ to Intel's backend as text at the IE level and give exactly the installed
 compiler's blob, for one convolution and one small network. It does not
 cover INT8, the `-O1` and `-O2` IR, ops outside the eight, or another
 platform; and the hybrid blobs have not run on the device.
+
+## 2026-12-27 Phase N2-C: the two hybrid blobs on the NPU, once, attended
+
+**What N2-C did.** N2 merged at 9c2d723 (PR #38) with its device run
+prepared and dry run only. On 2026-12-27 the owner approved the two
+hybrid blobs, `mb_conv_c64_h56_k3_f16` (000c7d6b..., byte for byte the N0
+blob that ran in N0-C) and `lenet` (f25b7aad..., new to the device), and
+was at the laptop. With no other process using the NPU, the orchestrator
+ran `scripts/n2_device_run.py` from a clean tree at 9c2d723 on AC power:
+the dry run first (guard passed, 18 calls listed), then the run itself,
+which exited 0 at 01:47:47 UTC. Branch `phase/v3-n2c-device-run` from
+9c2d723; the record is committed unedited (a2f3620).
+
+**The guard before any device contact.** For each member the installed
+blob is P4's known-good blob, the hybrid sha256 was on the command line,
+npu-objdump read the hybrid blob whole, and the 38 differing bytes all lie
+in `info.compiler.hash`, so the outputs were checked bit for bit.
+
+**The result** (`experiments/n2/device-run.json`). npu-run ran, per
+member, the installed blob, the hybrid blob and the installed blob again,
+each on seeds 20261223 to 20261225: 18 calls, none failing, each
+deterministic within itself, the driver 32.0.100.4841 in every call. For
+every member and seed the hybrid output is byte equal to the installed
+output (maximum absolute difference 0), the two installed runs agree, and
+the installed output is within the derived FP16 tolerance of the reference
+interpreter (worst ratios 0.187, 0.164 and 0.186 for the convolution,
+0.193, 0.256 and 0.151 for `lenet`). The convolution's output hashes
+(6fb5925bd643, 4a444240276b, f372cc757d72) are N0-C's. The prediction
+n2-device-run (df7237f) is confirmed on every count.
+
+**What it settles and what it does not.** The hybrid path's blobs compute
+on the device exactly what the installed compiler's blobs compute, for
+one convolution and one small network at FP16 `-O0`, so N2's gate is met
+on the device as well as in the bytes. It says nothing about a hybrid
+blob that is new code, which none of these is. The approval covered these
+two blobs only; every later N phase blob needs the owner's own approval
+and runs attended. Next is N3, which needs the owner present.

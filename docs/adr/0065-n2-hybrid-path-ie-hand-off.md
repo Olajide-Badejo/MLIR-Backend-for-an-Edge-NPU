@@ -173,3 +173,36 @@ commits (npu_compiler 2504676, Apache-2.0, no NOTICE file), plus OpenVINO
 - **Repeat the importer's nGraph passes in the emitter.** Not needed for
   the blob (Intel's IE passes do the same), and it would copy behaviour
   rather than write the ops as they are.
+
+## Addendum (2026-12-27): Device run
+
+The owner approved running the two hybrid blobs on the NPU,
+`mb_conv_c64_h56_k3_f16` (sha256 000c7d6b...) and `lenet` (sha256
+f25b7aad...), attended, and they ran on 2026-12-27 as N2-C, after N2
+merged (`scripts/n2_device_run.py` at 9c2d723,
+`experiments/n2/device-run.json`). The prediction
+(`experiments/predictions/n2-device-run.md`, committed at df7237f before
+the run) is confirmed on every count:
+
+- the guard passed before any device contact: each installed blob is the
+  known-good blob of `experiments/p4/suite_o0.json`, each hybrid sha256 was
+  on the command line, npu-objdump read each hybrid blob whole, and the 38
+  differing bytes all lie in `info.compiler.hash`, so the check was
+  bitwise;
+- npu-run ran, per member, the installed blob, the hybrid blob and the
+  installed blob again on three seeded inputs (seeds 20261223 to
+  20261225): 18 calls with no timeout or failure, each deterministic
+  within itself, the driver `npu_level_zero_umd.dll` 32.0.100.4841 in
+  every call;
+- for every member and input the hybrid output is byte equal to the
+  installed output (maximum absolute difference 0), the two installed
+  runs agree byte for byte, and the installed output is within the
+  derived FP16 tolerance of the reference interpreter (worst ratios
+  0.187, 0.164 and 0.186 for the convolution, 0.193, 0.256 and 0.151 for
+  `lenet`). The convolution's output hashes are N0-C's.
+
+So the hybrid path's blobs compute on the device exactly what the
+installed compiler's blobs compute, for these two models: N2's gate, one
+suite model running through the hybrid path, is met. The approval
+covered these two blobs only; every later N phase blob needs the owner's
+own approval before it runs on the device, and runs attended.
