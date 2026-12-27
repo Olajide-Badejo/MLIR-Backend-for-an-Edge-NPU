@@ -78,6 +78,8 @@ struct Parts {
   uint32_t relaInfo = 3;
   uint64_t relaEntsize = 24;
   uint32_t dmaType = llvm::ELF::SHT_PROGBITS;
+  /// When not empty, a program.mapped_inference section (index 10).
+  std::string mappedInference;
 
   Parts() {
     // DMA 1: barrier_en (bit 29) and atp_en (bit 31) of dma_cfg_fields at
@@ -106,6 +108,9 @@ struct Parts {
     b.add({"rela.task.dma.0.0.symtab", llvm::ELF::SHT_RELA, relocs, 0, 8,
            relaLink, relaInfo, relaEntsize});                        // 8
     b.add({"MetadataSection", kMetadataType, std::string(16, 'm')}); // 9
+    if (!mappedInference.empty())
+      b.add({"program.mapped_inference", llvm::ELF::SHT_PROGBITS,
+             mappedInference}); // 10
     return b.build();
   }
 };
@@ -132,7 +137,11 @@ TEST(Decoder, TablesMatchTheirDescriptors) {
   } expect[] = {{DescriptorKind::DpuInvariant, 352, 195},
                 {DescriptorKind::DpuVariant, 224, 151},
                 {DescriptorKind::Dma, 224, 100},
-                {DescriptorKind::ManagedBarrier, 24, 8}};
+                {DescriptorKind::ManagedBarrier, 24, 8},
+                {DescriptorKind::WorkItem, 64, 12},
+                {DescriptorKind::MappedInference, 1728, 232},
+                {DescriptorKind::ManagedMappedInference, 704, 100},
+                {DescriptorKind::NnrtConfig, 112, 24}};
   for (const Expect &e : expect) {
     const DescriptorTable &t = descriptorTable(e.kind);
     EXPECT_EQ(t.kind, e.kind);
@@ -347,3 +356,48 @@ TEST(Decoder, AnUnknownRelocationTypeIsReportedNotGuessed) {
 }
 
 } // namespace
+
+// N3 (ADR 0066): the mapped inference section holds the 1728 byte mapped
+// inference and, when the blob has one, the 704 byte managed mapped
+// inference right after it; any other size is listed, not decoded.
+TEST(Decoder, SplitsTheMappedInferenceSection) {
+  Parts p;
+  p.mappedInference = std::string(1728 + 704, '\0');
+  // miVpuNNRTApiVer at byte 0 of the mapped inference, MMI_final_barrier at
+  // byte 4 of the managed one.
+  p.mappedInference[0] = 0x0d;
+  p.mappedInference[2] = 0x0b;
+  p.mappedInference[1728 + 4] = 4;
+  llvm::Expected<Decode> d = decode(p.build());
+  ASSERT_THAT_EXPECTED(d, llvm::Succeeded());
+  std::vector<const DecodedDescriptor *> found;
+  for (const DecodedDescriptor &x : d->descriptors)
+    if (x.section == "program.mapped_inference")
+      found.push_back(&x);
+  ASSERT_EQ(found.size(), 2u);
+  EXPECT_EQ(found[0]->kind, DescriptorKind::MappedInference);
+  EXPECT_EQ(found[0]->offset, 0u);
+  EXPECT_EQ(found[0]->values[row(DescriptorKind::MappedInference,
+                                 "miVpuNNRTApiVer", "miVpuNNRTApiVer")],
+            0xb000du);
+  EXPECT_EQ(found[1]->kind, DescriptorKind::ManagedMappedInference);
+  EXPECT_EQ(found[1]->offset, 1728u);
+  EXPECT_EQ(found[1]->index, 1u);
+  EXPECT_EQ(found[1]->values[row(DescriptorKind::ManagedMappedInference,
+                                 "MMI_final_barrier", "MMI_final_barrier")],
+            4u);
+}
+
+TEST(Decoder, AnOddMappedInferenceSizeIsListedNotDecoded) {
+  Parts p;
+  p.mappedInference = std::string(1000, '\0');
+  llvm::Expected<Decode> d = decode(p.build());
+  ASSERT_THAT_EXPECTED(d, llvm::Succeeded());
+  bool listed = false;
+  for (const auto &nd : d->notDecoded)
+    if (nd.section == "program.mapped_inference")
+      listed = true;
+  EXPECT_TRUE(listed);
+  for (const DecodedDescriptor &x : d->descriptors)
+    EXPECT_NE(x.section, "program.mapped_inference");
+}
