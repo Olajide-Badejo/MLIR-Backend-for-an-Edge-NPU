@@ -212,37 +212,46 @@ def test_the_checks_hold_on_equal_outputs() -> None:
     pytest.importorskip("onnx")
     value = np.array([1.0, 2.0], dtype=np.float64)
     required, recorded = run.checks_of(run.evaluate(outputs(), prepared(value)))
-    assert required == {"all_within_tolerance": True, "installed_runs_agree": True}
-    assert set(recorded) == set(run.PREDICTED + run.OBSERVED)
-    assert all(recorded.values())
+    assert set(required) == {"all_within_tolerance", "installed_runs_agree"} | set(
+        run.PREDICTED
+    )
+    assert set(recorded) == set(run.OBSERVED)
+    assert all(required.values()) and all(recorded.values())
 
 
-def test_the_prediction_items_are_recorded_not_required() -> None:
+def test_the_prediction_is_the_pass_rule() -> None:
     pytest.importorskip("onnx")
     value = np.array([1.0, 2.0], dtype=np.float64)
     near = np.array([1.0, 2.001], dtype=np.float16)
     per_seed = run.evaluate(
         outputs(resnet_native_t3=near, mb_conv_native_t3=near), prepared(value)
     )
-    required, recorded = run.checks_of(per_seed)
-    assert all(required.values())
-    assert not recorded["mb_conv_native_t3_equals_installed"]
-    assert not recorded["resnet_native_t3_equals_native_t1"]
-    assert recorded["resnet_native_t3_and_installed_within_tolerance"]
+    required, _ = run.checks_of(per_seed)
+    assert required["all_within_tolerance"] and required["installed_runs_agree"]
+    assert not required["mb_conv_native_t3_equals_installed"]
+    assert not required["resnet_native_t3_equals_native_t1"]
+    assert required["resnet_native_t3_and_installed_within_tolerance"]
     seed = per_seed[str(run.SEEDS[0])]
     assert seed["max_abs"]["mb_conv_native_t3_minus_installed"][0] > 0
+    # Intel's one-tile reference may differ bit for bit: recorded only.
+    required, recorded = run.checks_of(
+        run.evaluate(outputs(resnet_one_tile=near), prepared(value))
+    )
+    assert all(required.values())
+    assert not recorded["resnet_native_t1_equals_one_tile"]
+    assert not recorded["resnet_one_tile_equals_installed"]
 
 
 def test_an_output_outside_tolerance_and_installed_runs_that_differ_fail() -> None:
     pytest.importorskip("onnx")
     value = np.array([1.0, 2.0], dtype=np.float64)
     far = np.array([1.0, 3.0], dtype=np.float16)
-    required, recorded = run.checks_of(
+    required, _ = run.checks_of(
         run.evaluate(outputs(resnet_native_t1=far), prepared(value))
     )
     assert not required["all_within_tolerance"]
     assert required["installed_runs_agree"]
-    assert not recorded["resnet_native_t1_and_one_tile_within_tolerance"]
+    assert not required["resnet_native_t1_and_one_tile_within_tolerance"]
     near = np.array([1.0, 2.001], dtype=np.float16)
     required, _ = run.checks_of(
         run.evaluate(outputs(mb_conv_installed_after=near), prepared(value))

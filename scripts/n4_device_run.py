@@ -46,14 +46,17 @@ steps are printed.
 **The checks**, per seed. Required for a pass: every blob's outputs lie
 within the derived FP16 tolerance of the reference interpreter; the two
 runs of each installed blob agree bit for bit; no device failure; every
-npu-run invocation gives the same outputs in each timed run. Recorded,
-not required, as the prediction (``experiments/predictions/
-n4-multi-tile-network.md``) states them: ``mb_conv`` on three tiles bit for
-bit equal to the installed blob; ``resnet_block`` on three tiles bit for
-bit equal to the one-tile blob of the program writer; the one-tile blob of
-the program writer and Intel's one-tile reference both within tolerance
-(and their largest difference); the device times with the three ratios the
-prediction brackets.
+npu-run invocation gives the same outputs in each timed run; and the
+prediction's pass rule (``experiments/predictions/
+n4-multi-tile-network.md``): ``mb_conv`` on three tiles bit for bit equal
+to the installed blob, ``resnet_block`` on three tiles bit for bit equal
+to the one-tile blob of the program writer and within tolerance with the
+installed blob, the one-tile blob of the program writer within tolerance
+with Intel's one-tile reference. Recorded, not required: the one-tile
+blob of the program writer against Intel's one-tile reference and that
+reference against the installed blob, bit for bit; the largest
+differences; every blob's device time and the three ratios the prediction
+brackets.
 
 **The record** is ``experiments/n4/device-run.json``, written only by a
 real run, with the version manifest (git, OpenVINO, the driver as npu-run
@@ -361,7 +364,7 @@ def evaluate(
     return per_seed
 
 
-#: The prediction's output items, recorded and not required.
+#: The prediction's pass rule for the outputs, required.
 PREDICTED = (
     "mb_conv_native_t3_equals_installed",
     "resnet_native_t3_equals_native_t1",
@@ -388,8 +391,9 @@ def checks_of(per_seed: dict[str, Any]) -> tuple[dict[str, bool], dict[str, bool
         "installed_runs_agree": all(
             all(s["installed_runs_agree"].values()) for s in seeds
         ),
+        **{name: all(s[name] for s in seeds) for name in PREDICTED},
     }
-    recorded = {name: all(s[name] for s in seeds) for name in PREDICTED + OBSERVED}
+    recorded = {name: all(s[name] for s in seeds) for name in OBSERVED}
     return required, recorded
 
 
