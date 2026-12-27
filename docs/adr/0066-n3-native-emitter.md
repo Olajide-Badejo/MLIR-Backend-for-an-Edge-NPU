@@ -185,3 +185,49 @@ change it:
   in the pinned sources.
 - **Cover several tiles.** Out of scope by the brief; refused by name
   (`--native-tiles`).
+
+## Addendum (2026-12-27): Device run
+
+The owner approved running the two N3 blobs on the NPU, Intel's one-tile
+reference (sha256 589dcca0...) and the emitter's blob (sha256
+5e0263b9...), attended, and they ran on 2026-12-27 as N3-C, after N3
+merged (`scripts/n3_device_run.py` at 16b239b,
+`experiments/n3/device-run.json`). The prediction
+(`experiments/predictions/n3-native-emitter.md`, committed at d877ec0
+before the emitter's first blob) is now answered in full: its closeness
+half at N3 (above), its outputs and timing here.
+
+- The guard passed before any device contact: the installed blob is P4's
+  known-good blob, both sha256 values were on the command line, all three
+  blobs decode whole and pass the validator with the layer's input and
+  output, the tree was clean at 16b239b and the laptop on AC power.
+- npu-run ran the installed blob, the one-tile reference, the emitter's
+  blob and the installed blob again, each on seeds 20261223 to 20261225:
+  12 calls with no timeout or failure, each deterministic within itself,
+  the driver `npu_level_zero_umd.dll` 32.0.100.4841 in every call.
+- **Outputs: confirmed.** For every seed the emitter's output is byte
+  equal to the one-tile reference's, and both are byte equal to the
+  installed blob's (maximum absolute difference 0). The output hashes
+  (6fb5925bd643, 4a444240276b, f372cc757d72) are N0-C's and N2-C's. The
+  two installed runs agree, and every output is within the derived FP16
+  tolerance of the reference interpreter (worst ratios 0.187, 0.164 and
+  0.186).
+- **Timing: both brackets held, as weak evidence.** Median device time in
+  microseconds: installed before 113.0, one-tile 143.7, emitter 142.9,
+  installed after 139.5. Emitter over one-tile is 0.995, in [0.95, 1.05]
+  (point 1.00). One-tile over installed (the installed figure is the
+  median of the before and after medians, 126.2) is 1.14, in [1.0, 3.0]
+  and below the point estimate of 1.5. Each call timed only 2 runs; the
+  installed blob itself moved from about 110 to about 140 between and
+  within its two passes, and one one-tile call (seed 20261224) took 197.8
+  where the others took about 142. The brackets held; the numbers do not
+  measure the cost of one tile against three, or of the emitter against
+  Intel, more finely than that.
+
+So a blob written by this project's own emitter, from public rules alone,
+runs on the 5010 and computes exactly what Intel's compiler's blob for
+the same layer computes: N3's gate is met on the device as well as in the
+bytes. It says this for one layer; D-0109 (another plan at other layers)
+is unchanged, since only the reference layer ran. The approval covered
+these two blobs only; every later N phase blob needs the owner's own
+approval before it runs on the device, and runs attended.

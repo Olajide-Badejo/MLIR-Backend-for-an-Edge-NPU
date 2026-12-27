@@ -362,9 +362,10 @@ rule of Intel's public sources (ADR 0066). For `mb_conv_c64_h56_k3_f16`
 its blob has Intel's one-tile reference's 37 sections and every decoded
 field, symbol and relocation; the only differing bytes are the 50 bytes of
 ticks and 3 of activity factor in `perf.metrics` and the 40 of
-`info.compiler.hash`, which the emitter writes differently on purpose.
-Nothing ran on the NPU in N3: the attended run waits for the owner's
-approval of the two blobs below.**
+`info.compiler.hash`, which the emitter writes differently on purpose. On the NPU it computes
+exactly what Intel's one-tile blob and the installed blob compute. N3
+itself ran nothing on the NPU; the attended run followed the merge as
+N3-C, with the owner's approval of the two blobs below.**
 
 - **The reference** (Stage A, `experiments/n3/reference-compile.json`):
   Intel's default blob uses all three tiles, so the installed compiler
@@ -417,10 +418,31 @@ approval of the two blobs below.**
   against each check (`test/Python/test_n3_validate.py`).
 - **The default path is unchanged:** P4's blobs byte for byte for the five
   members of N2's check (`experiments/n3/default-path.json`).
-- **What it does not show:** one layer, FP16, `-O0`, one tile, and no
-  device run yet. Whether the 5010 accepts and executes the emitter's
-  blob, and whether its outputs equal the reference's, is the attended
-  run's question.
+- **On the NPU (N3-C):** both blobs ran once, on 2026-12-27, with the
+  owner at the laptop and the owner's approval for these two blobs
+  (`scripts/n3_device_run.py` at 16b239b, the N3 merge;
+  `experiments/n3/device-run.json`; prediction
+  `experiments/predictions/n3-native-emitter.md`, committed first). The
+  guard passed before anything reached the device. Then npu-run ran the
+  installed blob, the one-tile reference, the emitter's blob and the
+  installed blob again, each on the same three seeded inputs: 12 calls,
+  each under npu-run's timeouts, none failing and each deterministic
+  within itself. For every input the emitter's output is byte equal to
+  the one-tile reference's and to the installed blob's (maximum absolute
+  difference 0), with N0-C's and N2-C's output hashes; the installed runs
+  agree, and every output is within the derived FP16 tolerance of the
+  reference interpreter (worst ratios 0.187, 0.164 and 0.186). The driver
+  was `npu_level_zero_umd.dll` 32.0.100.4841. Both timing brackets held
+  (emitter over one-tile 0.995, one-tile over installed 1.14, below the
+  point estimate of 1.5), but on 2 timed runs per call, with the installed
+  blob moving from about 110 to about 140 microseconds between its passes
+  and one one-tile call at 197.8, so the timing says little beyond the
+  brackets. The prediction is answered in full. The approval covered these
+  two blobs only; any later N phase blob needs its own.
+- **What it does not show:** one layer, FP16, `-O0`, one tile. At other
+  layers Intel plans the DMAs differently and the emitter's blobs for
+  them have not run (D-0109). Several layers, several tiles, INT8 and
+  SHAVE tasks are not covered.
 
 ### How to emit a blob
 
@@ -447,20 +469,20 @@ The comparison, the validator and the default path check:
 .venv\Scripts\python scripts\n3_compare.py default-path --work-dir C:\dev\n0\work\n3\default
 ```
 
-### The attended run (N3-D, pending the owner's approval)
+### The attended run (N3-C, done)
 
-The blobs to approve:
+The blobs the owner approved, and that ran:
 
 | Blob | File | sha256 | Bytes | What differs from an Intel-written blob |
 |---|---|---|---|---|
 | Intel's one-tile reference | `C:\dev\n0\work\n3\ref\conv.tiles1.blob` | `589dcca09742d032760d11168251f2ffc5eaf0c3ff2ed3ddc93b59dc8d5bb7fd` | 110,721 | nothing: Intel's installed compiler wrote it, asked for one tile instead of three |
 | The emitter's blob | `C:\dev\n0\work\n3\emit\mb_conv_c64_h56_k3_f16.blob` | `5e0263b99e7df9f0deb1202bde1631209a32abe5040e4cfb80af86a8078c4436` | 110,592 | the performance hints (no ticks, default activity factor), the compiler identity, and no OpenVINO container after the ELF |
 
-Neither has run on the device before. The one-tile reference is the first
-blob this project runs that uses one tile; the emitter's is the first not
-written by Intel's compiler and the first without the plugin's container
-(npu-run hands the driver the whole file; through OpenVINO the driver
-gets exactly the padded ELF).
+Neither had run on the device before. The one-tile reference is the
+first blob this project ran that uses one tile; the emitter's is the
+first not written by Intel's compiler and the first without the plugin's
+container (npu-run hands the driver the whole file; through OpenVINO the
+driver gets exactly the padded ELF).
 
 The dry run (no device; prints the guard and the 12 npu-run commands):
 
@@ -469,8 +491,9 @@ The dry run (no device; prints the guard and the 12 npu-run commands):
   --approved 589dcca09742d032760d11168251f2ffc5eaf0c3ff2ed3ddc93b59dc8d5bb7fd 5e0263b99e7df9f0deb1202bde1631209a32abe5040e4cfb80af86a8078c4436
 ```
 
-The real run is the same command without `--dry-run`, from a clean tree,
-on AC power, with the owner at the laptop. The guard refuses unless the
+The real run was the same command without `--dry-run`, from a clean
+tree at the N3 merge, on AC power, with the owner at the laptop. The
+guard refuses unless the
 installed blob is P4's known-good blob at `-O0`, both other blobs' sha256
 are in `--approved`, every blob decodes whole and passes the validator
 with the layer's input and output, the tree is clean, the laptop is on AC
@@ -679,8 +702,9 @@ NPU answers again:
 N0-C ran one self-built blob on the NPU, attended and with the owner's
 approval, and needed none of this. N1 and N2 ran nothing on the NPU: they
 only compiled, and the self-built tools ran with the NPU hidden from their
-process. N2-C ran the two hybrid blobs, attended and with the owner's
-approval, and needed none of this either; its script
-(`scripts/n2_device_run.py`) prints these steps when it stops at a
+process. N2-C ran the two hybrid blobs and N3-C the one-tile reference
+and the emitter's blob, attended and with the owner's approval, and
+needed none of this either; their scripts (`scripts/n2_device_run.py`,
+`scripts/n3_device_run.py`) print these steps when they stop at a
 failure. The steps above are unchanged and current for the driver
 32.0.100.4841.
