@@ -513,7 +513,9 @@ def compile_onnx(
 
     ``backend`` is ``openvino`` (the default: OpenVINO's NPU plugin) or
     ``hybrid`` (N2: this project's IE dialect text through Intel's self-built
-    backend, found in ``intel_tools``; `compile_onnx_hybrid`).
+    backend, found in ``intel_tools``; `compile_onnx_hybrid`) or ``native``
+    (N3: this project's own emitter of one FP16 convolution on one tile;
+    `compile_onnx_native`).
     """
     if backend == "hybrid":
         return compile_onnx_hybrid(
@@ -526,8 +528,23 @@ def compile_onnx(
             optimization=optimization,
             intel_tools=intel_tools,
         )
+    if backend == "native":
+        if quantization is not None:
+            raise CompileError(
+                "backend: the native backend writes FP16 at -O0 only, not with --quantize"
+            )
+        return compile_onnx_native(
+            model_path,
+            out_dir,
+            name=name,
+            mode=mode,
+            repeats=repeats,
+            optimization=optimization,
+        )
     if backend != "openvino":
-        raise CompileError(f"backend must be openvino or hybrid, not {backend!r}")
+        raise CompileError(
+            f"backend must be openvino, hybrid or native, not {backend!r}"
+        )
     import openvino as ov
 
     if mode not in ("offline", "device", "both"):
@@ -743,6 +760,141 @@ def compile_onnx_hybrid(
             "sha256": produced.sha256,
             "bytes": len(produced.data),
         },
+    }
+    (out_dir / f"{name}.manifest.json").write_text(
+        json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
+    return manifest
+
+
+# =============================================================================
+# The native backend (N3, ADR 0066).
+# =============================================================================
+
+NATIVE_SCHEMA: Final[str] = "npu-compile-manifest/1+native"
+
+
+def _native_translate(ovir: Path, option: str, out: Path) -> None:
+    completed = subprocess.run(
+        [str(find_tool("npu-translate")), str(ovir), option, "-o", str(out)],
+        capture_output=True,
+        check=False,
+    )
+    if completed.returncode != 0:
+        out.unlink(missing_ok=True)
+        raise CompileError(
+            f"native: npu-translate {option} failed (exit "
+            f"{completed.returncode}):\n"
+            + completed.stderr.decode("utf-8", errors="replace").strip()
+        )
+
+
+def native_emit(ovir: Path, blob: Path, trace: Path) -> float:
+    """``npu-translate --ovir-to-native`` and ``--ovir-to-native-trace``:
+    the blob and the value trace. Returns the blob's emit time in ms."""
+    start = time.perf_counter()
+    _native_translate(ovir, "--ovir-to-native", blob)
+    ms = (time.perf_counter() - start) * 1000.0
+    _native_translate(ovir, "--ovir-to-native-trace", trace)
+    return round(ms, 1)
+
+
+def compile_onnx_native(
+    model_path: Path,
+    out_dir: Path,
+    *,
+    name: str | None = None,
+    mode: str = "offline",
+    repeats: int = DEFAULT_REPEATS,
+    optimization: Optimization | None = None,
+) -> dict[str, Any]:
+    """The front half as the default path runs it at -O0, then this
+    project's native emitter (``npu-translate --ovir-to-native``): one FP16
+    convolution on one tile of the 5010, or a named refusal. Writes the
+    blob, ``NAME.native.trace.tsv`` (every value the emitter set, with the
+    rule it follows) and the manifest. Neither OpenVINO's compiler nor a
+    device is used; ``offline`` is the only mode."""
+    if mode != "offline":
+        raise CompileError(
+            f"backend: the native backend compiles offline only, not in mode {mode}"
+        )
+    if optimization is None:
+        optimization = Optimization("O0", None)
+    if optimization.level != "O0" or optimization.quantization is not None:
+        raise CompileError(
+            "backend: the native backend writes FP16 at -O0 only, not "
+            f"-{optimization.level}"
+            + (" with --quantize" if optimization.quantization is not None else "")
+        )
+    if repeats < 1:
+        raise CompileError(f"repeats must be at least 1, not {repeats}")
+    name = name or model_path.stem
+    model_bytes = model_path.read_bytes()
+    model = onnx.load_from_string(model_bytes)
+    ir = build_ir(model, out_dir, name, optimization=optimization)
+    blob_path = out_dir / f"{name}.blob"
+    trace_path = out_dir / f"{name}.native.trace.tsv"
+    ms = native_emit(ir.ovir, blob_path, trace_path)
+    data = blob_path.read_bytes()
+    deterministic = True
+    for _ in range(repeats - 1):
+        again = out_dir / f"{name}.native.again.blob"
+        again_trace = out_dir / f"{name}.native.again.trace.tsv"
+        native_emit(ir.ovir, again, again_trace)
+        deterministic &= again.read_bytes() == data
+        again.unlink()
+        again_trace.unlink()
+    digest = sha256_bytes(data)
+    git_sha = _git("rev-parse", "HEAD")
+    dirty = _git("status", "--porcelain", "--untracked-files=no")
+    manifest: dict[str, Any] = {
+        "schema": NATIVE_SCHEMA,
+        "name": name,
+        "timestamp_utc": datetime.datetime.now(datetime.UTC).isoformat(
+            timespec="seconds"
+        ),
+        "git_sha": git_sha,
+        "git_dirty": None if dirty is None else bool(dirty),
+        "pipeline": f"-{optimization.level}",
+        "backend": "native",
+        "quantization": None,
+        "optimization": optimization.record(),
+        "model": {"file": model_path.name, "sha256": sha256_bytes(model_bytes)},
+        "interface": {
+            "inputs": list(ir.argument_names),
+            "outputs": list(ir.result_names),
+        },
+        "ir": {
+            "npu_mlir_sha256": sha256_file(ir.npu),
+            "ovir_mlir_sha256": sha256_file(ir.ovir),
+            "xml_sha256": sha256_file(ir.xml),
+            "bin_sha256": sha256_file(ir.bin),
+            "bin_bytes": ir.bin.stat().st_size,
+            "native_trace_sha256": sha256_file(trace_path),
+        },
+        "tools": [tool_record("npu-opt"), tool_record("npu-translate")],
+        "native": {
+            "platform": pins.PLATFORM,
+            "tiles": 1,
+            "command": f"npu-translate {ir.ovir.name} --ovir-to-native -o {blob_path.name}",
+        },
+        "environment": {
+            "onnx_version": onnx.__version__,
+            "python": platform.python_version(),
+            "os": platform.platform(),
+            "device_queried": False,
+        },
+        "mode": mode,
+        "compiles": {
+            "native": {
+                "blob_sha256": digest,
+                "blob_bytes": len(data),
+                "ms": ms,
+                "deterministic": deterministic,
+            }
+        },
+        "offline_equals_device": None,
+        "blob": {"file": blob_path.name, "sha256": digest, "bytes": len(data)},
     }
     (out_dir / f"{name}.manifest.json").write_text(
         json.dumps(manifest, indent=2) + "\n", encoding="utf-8", newline="\n"
