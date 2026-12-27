@@ -5314,3 +5314,34 @@ upstream from here (the orchestrator decides).
   attribute's value and agrees on all 44 variants, the set case on the
   three multi-variant groups of the depthwise member. The decoder reports
   the raw field and did not change.
+
+### D-0106 An IE module without locations is not a valid hand-off: Intel's location verifier refuses lenet's
+
+- **Found:** 2026-12-27, N2, in the first trial of the Stage C comparison,
+  on the IR level route for `lenet`.
+- **Reproduce:** with the N0 build and the NPU hidden, run
+  `vpux-translate --platform=NPU5010 --import-IE lenet.xml -o lenet.ie.mlir`
+  (no `--mlir-print-debuginfo`), then
+  `vpux-opt --platform=NPU5010 --default-hw-mode --lower-VPUIP-to-ELF=...`
+  on it: `vpux-opt` stops in the location verifier pass with "Found 2
+  duplicated names after full verification". With
+  `--mlir-print-debuginfo` on the import the same route passes and gives
+  the installed ELF apart from the hash.
+- **What was wrong:** the route N1 documented (`docs/OPTION2.md`, "How to
+  produce the compiler's view", and `scripts/n1_compiler_view.py`) imports
+  without locations, and Stage A of N2 recorded that the convolution
+  member passes with or without them. That held for the single-layer
+  networks it was checked on, not in general. Intel's location verifier, run as a pass inside the
+  pipeline, accepts an op at a file location and otherwise requires a
+  fused location with a name unique in the module; without debug info the
+  printed module carries no layer names, and the full verification after
+  the pipeline found two ops whose names clash. Which pass gives the
+  clashing ops their names was not traced; the observed fact is enough to
+  rule the form out. Ours: the N2 records and scripts took the
+  single-layer result as general until `lenet` ran.
+- **Resolved:** 2026-12-27, in N2. `scripts/n2_hybrid.py` imports with
+  `--mlir-print-debuginfo`, and the emitter writes a unique fused location
+  on every op (ADR 0065), so neither route depends on it. The N1 route is
+  unchanged for its seven single-layer members, where it was checked; the
+  OPTION2.md N1 section now notes that a multi-layer network needs the
+  locations.

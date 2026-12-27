@@ -8130,3 +8130,76 @@ the layout check confirms its position against Intel's classes but no
 value distinguishes it. Multi-variant DPU groups appear only in the
 depthwise member. Larger networks, SHAVE kernels, sparsity and other
 platforms are outside N1.
+
+## 2026-12-27 Phase N2: the hybrid path, this project's IR finished by Intel's backend
+
+**What N2 set out to do.** Option 2's third phase (spec Section 19, brief
+`tasks/v3-N2-hybrid-path.md`): lower this project's IR into one of
+Intel's dialects, let the self-built Intel backend finish the blob, and
+compare it with the installed compiler's, for `mb_conv_c64_h56_k3_f16` as
+the stepping stone and `lenet` as the gate, FP16 at `-O0`. Branch
+`phase/v3-n2-hybrid` from f85aa02. Nothing ran on the NPU; the self-built
+tools ran with the NPU hidden from their process.
+
+**The level and the form first** (7f6281a, 5b10feb). IE is the level the
+`ovir` dialect maps onto one op to one op, and the one Intel's importer
+creates, so the importer's output is an exact reference. The question was
+the form, since the two compilers sit on different MLIR builds (upstream
+23.1.8 against Intel's fork, bytecode version 6). Stage A fed Intel's own
+`--import-IE` text for the convolution back to `vpux-opt` in six forms.
+The custom form, with and without locations, and the generic op form
+with constants left custom each gave the installed blob apart from the
+38 bytes of `info.compiler.hash`; packaged in the plugin's container it
+is the N0 blob that ran on the NPU, 000c7d6b.... The fully generic form
+and Intel's own bytecode were refused, both on a constant printed as
+`#const.Contentdense`, which Intel's parser does not read back; a module
+without the network info op crashed `vpux-opt` (0xC0000005). So the
+hand-off is text in the custom form.
+
+**The prediction before the emitter** (3b87d34): both models equal to the
+installed blob apart from the hash, the convolution at about 85 percent,
+`lenet` at 55, its fully connected layers the expected risk because
+Intel's importer runs OpenVINO's common optimizations before it creates
+IE and the emitter would not.
+
+**The emitter and the backend** (16f89d0, ADR 0065).
+`npu-translate --ovir-to-intel-ie` writes one IE op or `const.Declare`
+per `ovir` op for the eight ops the two models need, with the serializer's
+names, so the network info and layer names are what Intel's importer
+reads from the XML; anything else is refused by name.
+`npu-compile --backend hybrid` runs it and the self-built tools, offline
+only. The first `lenet` trial failed on the importer side, not the
+emitter's: Intel's import text without `--mlir-print-debuginfo` fails the
+location verifier with duplicated names (D-0106), so the comparison
+imports with locations and the emitter writes a unique fused location on
+every op.
+
+**The result** (c3822d9, `experiments/n2/hybrid.json`). Both models:
+the hybrid ELF has the installed ELF's size and sections and differs in
+the 38 bytes of `info.compiler.hash` only; all 9,732 and 19,254 decoded
+descriptor fields are equal. The convolution's IE equals the importer's.
+`lenet`'s differs at the IE entry in exactly the three places the
+prediction named (transposed MatMul weights with `transpose_b`, `1xN`
+biases, a dead shape constant). After Intel's IE passes, the IR before
+`convert-dynamic-quant-to-VPU-NCE` is equal line for line except six
+constants, whose base arrays and lazy transformation lists differ (an
+extra leading transpose for the emitter's weights, a reshape and a
+transpose for its biases); evaluating the transformations shows each pair
+holds the same values with the same final type. Confirmed, 2 of 2. The
+default backend gives P4's blobs byte for byte for five members (434e8b1).
+
+**The attended run, prepared** (7b469c0, df7237f). Neither blob needs a
+run to know what it contains: both are code identical to installed blobs,
+and the convolution's is the N0 blob that already ran.
+`scripts/n2_device_run.py` is ready for the owner's decision: its guard
+checks the installed blob against P4, the hybrid sha256 against the list
+on the command line and the blob with npu-objdump, then runs installed,
+hybrid, installed again on three seeds per member, stopping at the first
+failure with the recovery steps. Its dry run passed the guard for both
+members and listed the 18 calls; nothing ran.
+
+**What it settles and what it does not.** This project's IR can be handed
+to Intel's backend as text at the IE level and give exactly the installed
+compiler's blob, for one convolution and one small network. It does not
+cover INT8, the `-O1` and `-O2` IR, ops outside the eight, or another
+platform; and the hybrid blobs have not run on the device.

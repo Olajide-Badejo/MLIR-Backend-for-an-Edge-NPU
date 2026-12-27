@@ -29,12 +29,14 @@ COPIED = (
     Path("lib/Dialect/OVIR/IR/OVIROps.cpp"),
     Path("lib/Conversion/NPUToOVIR/NPUToOVIR.cpp"),
     Path("lib/Target/OpenVINOIR/OVIRToIR.cpp"),
+    Path("lib/Target/IntelIE/OVIRToIE.cpp"),
     Path("docs/OVIR_REFERENCE.md"),
 )
 TEST_DIRS = (
     Path("test/Dialect/OVIR"),
     Path("test/Conversion/NPUToOVIR"),
     Path("test/Target/OpenVINOIR"),
+    Path("test/Target/IntelIE"),
 )
 
 
@@ -103,6 +105,10 @@ def test_the_copy_passes(tree: Path) -> None:
             "needs a constant that overflows",
         ),
         ("test/Target/OpenVINOIR/invalid.mlir", "sits beside the model's function"),
+        (
+            "test/Target/IntelIE/invalid.mlir",
+            "is not covered by the Intel IE emitter",
+        ),
     ],
 )
 def test_an_untested_rule_fails(tree: Path, test_file: str, rule: str) -> None:

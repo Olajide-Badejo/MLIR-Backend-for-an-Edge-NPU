@@ -7,7 +7,7 @@
         [--mode offline|device|both] [--compiler-type PLUGIN|DRIVER]
         [--repeats N] [--level O0|O1|O2]
         [--quantize CALIBRATION.json --quantize-config CONFIG [--keep-float A,B]]
-        [--no-fold-hard-sigmoid]
+        [--no-fold-hard-sigmoid] [--backend openvino|hybrid [--intel-tools DIR]]
 
 Writes NAME.npu.mlir, NAME.ovir.mlir, NAME.xml, NAME.bin, NAME.blob and
 NAME.manifest.json into DIR and prints the manifest's summary.
@@ -18,6 +18,12 @@ adds the hard sigmoid fold (ADR 0058; ``--no-fold-hard-sigmoid`` turns it
 off) and, with ``--quantize``, the INT8 pass (ADR 0049) with the ops named
 by ``--keep-float`` kept float (ADR 0057). ``--quantize`` at ``O0`` is P7's
 route: the INT8 pass, then the -O0 lowering.
+
+``--backend hybrid`` (N2, ADR 0065) replaces OpenVINO's compile with this
+project's IE dialect text (``NAME.ie.mlir``) and Intel's self-built backend
+(``vpux-opt`` and ``vpux-translate`` from ``--intel-tools``, by default N0's
+build); offline only, and no OpenVINO device query is made. The default,
+``openvino``, is the path of every release.
 
 Exit status: 0 compiled; 1 a stage failed (the message names it); 3 the
 OpenVINO install has no NPU compiler that loads here (D-0075).
@@ -82,7 +88,24 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="at O2, leave hard sigmoids alone (a leave one out ablation)",
     )
+    parser.add_argument(
+        "--backend",
+        choices=("openvino", "hybrid"),
+        default="openvino",
+        help="openvino (the default) or hybrid: IE text through Intel's "
+        "self-built backend (N2)",
+    )
+    parser.add_argument(
+        "--intel-tools",
+        type=Path,
+        metavar="DIR",
+        help="with --backend hybrid: the directory of vpux-opt and vpux-translate",
+    )
     args = parser.parse_args(argv)
+    if args.intel_tools is not None and args.backend != "hybrid":
+        parser.error("--intel-tools goes with --backend hybrid")
+    if args.backend == "hybrid" and args.mode != "offline":
+        parser.error("--backend hybrid compiles offline only")
     if (args.quantize is None) != (args.quantize_config is None):
         parser.error("--quantize and --quantize-config go together")
     keep = tuple(n for n in args.keep_float.split(",") if n)
@@ -109,6 +132,8 @@ def main(argv: list[str] | None = None) -> int:
             compiler_type=args.compiler_type,
             repeats=args.repeats,
             optimization=optimization,
+            backend=args.backend,
+            intel_tools=args.intel_tools,
         )
     except CompilerUnavailableError as exc:
         print(f"npu-compile: {exc}", file=sys.stderr)
@@ -116,6 +141,14 @@ def main(argv: list[str] | None = None) -> int:
     except CompileError as exc:
         print(f"npu-compile: {exc}", file=sys.stderr)
         return 1
+    if args.backend == "hybrid":
+        record = manifest["compiles"]["hybrid"]
+        print(
+            f"{manifest['name']}: hybrid blob {record['blob_bytes']} bytes "
+            f"sha256 {record['blob_sha256'][:16]} backend {record['ms']} ms "
+            f"deterministic {record['deterministic']}"
+        )
+        return 0
     for mode, record in manifest["compiles"].items():
         print(
             f"{manifest['name']}: {mode} blob {record['blob_bytes']} bytes "

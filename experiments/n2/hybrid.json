@@ -1,0 +1,989 @@
+{
+  "schema": "n2-hybrid/1",
+  "prediction_id": "n2-hybrid-blobs",
+  "prediction_sha": "3b87d34a250c7651923c23f2232b9a852728fd52",
+  "manifest": {
+    "git_sha": "7b469c0c8d53f803a4f5846d32a8013c744a5004",
+    "git_dirty": false,
+    "timestamp_utc": "2026-12-26T23:19:02+00:00",
+    "python": "3.12.10",
+    "os": "Windows-11-10.0.26300-SP0",
+    "platform": "NPU5010",
+    "elf_options": "workload-management-mode=FWLM_V1_PAGES workload-management-barrier-programming-mode=ALL_BARRIER_DMAS_SCHEDULED",
+    "no_driver_path": "C:\\dev\\n0\\no-driver\\ze_no_driver.dll",
+    "npu_compiler_commit": "2504676f126743605ce9551f23d108775e32e262",
+    "intel_tools": {
+      "vpux-opt.exe": "32068e3b5dc51856f966f3a13483648a7556a68bdb21f0338c23918cc5092509",
+      "vpux-translate.exe": "c20558bf7887ca398f7d93f8dc33a8d0ed4151b60b2f2d4c1f725a4a4c486865"
+    },
+    "openvino_version": "2026.5.1-23908-ab249a03430-releases/2026/5.1",
+    "npu_objdump_sha256": "ef60cff803526b362d081bffaaee3125e7d50746602621dcefd1b3fa982ff069"
+  },
+  "members": {
+    "mb_conv_c64_h56_k3_f16": {
+      "installed": {
+        "command": [
+          "python",
+          "-m",
+          "npu_compile",
+          "mb_conv_c64_h56_k3_f16.onnx",
+          "--name",
+          "mb_conv_c64_h56_k3_f16",
+          "--mode",
+          "offline",
+          "--level",
+          "O0",
+          "--repeats",
+          "2"
+        ],
+        "returncode": 0,
+        "seconds": 6.6,
+        "blob_sha256": "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+        "blob_bytes": 118913,
+        "deterministic": true,
+        "known_good": {
+          "sha256": "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+          "bytes": 118913
+        },
+        "is_known_good": true,
+        "npu_device_present": false,
+        "container": {
+          "elf_bytes": 115632,
+          "payload_bytes": 118784,
+          "padding_bytes": 3152,
+          "record_bytes": 129
+        }
+      },
+      "hybrid": {
+        "command": [
+          "python",
+          "-m",
+          "npu_compile",
+          "mb_conv_c64_h56_k3_f16.onnx",
+          "--name",
+          "mb_conv_c64_h56_k3_f16",
+          "--mode",
+          "offline",
+          "--level",
+          "O0",
+          "--repeats",
+          "2",
+          "--backend",
+          "hybrid"
+        ],
+        "returncode": 0,
+        "seconds": 2.6,
+        "elf_sha256": "bdcc51c44df7dffc264a261a8ce58c36ac96e6edadd2e9c9e9cce24c510a1d2b",
+        "elf_bytes": 115632,
+        "deterministic": true,
+        "backend_ms": [
+          213.6,
+          210.3,
+          214.0
+        ],
+        "ie_mlir_sha256": "f25889b5e1ba117b92e5c13eea0c66bc8d34e7bcfdd08f4ebb8b830945463aba",
+        "same_front_half": true,
+        "commands": [
+          [
+            "vpux-opt.exe",
+            "--platform=NPU5010",
+            "--default-hw-mode",
+            "--lower-VPUIP-to-ELF=workload-management-mode=FWLM_V1_PAGES workload-management-barrier-programming-mode=ALL_BARRIER_DMAS_SCHEDULED",
+            "mb_conv_c64_h56_k3_f16.ie.mlir",
+            "-o",
+            "mb_conv_c64_h56_k3_f16.hybrid.elf.mlir"
+          ],
+          [
+            "vpux-translate.exe",
+            "--platform=NPU5010",
+            "--export-ELF",
+            "mb_conv_c64_h56_k3_f16.hybrid.elf.mlir",
+            "-o",
+            "mb_conv_c64_h56_k3_f16.blob"
+          ]
+        ]
+      },
+      "elf_vs_installed_elf": {
+        "installed_elf_bytes": 115632,
+        "exported_elf_bytes": 115632,
+        "size_equal": true,
+        "differing_bytes_in_common_length": 38,
+        "first_differing": [
+          113136,
+          113137,
+          113138,
+          113139,
+          113140,
+          113141,
+          113142,
+          113143
+        ]
+      },
+      "packaged": {
+        "file": "mb_conv_c64_h56_k3_f16.hybrid.blob",
+        "sha256": "000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e",
+        "bytes": 118913,
+        "comparison": {
+          "identical": false,
+          "size_equal": true,
+          "bytes": [
+            118913,
+            118913
+          ],
+          "sha256": [
+            "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+            "000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e"
+          ],
+          "compiler_hash": [
+            "a6ffbeaded9b79319325eb920a191e3a044e1212",
+            "2504676f126743605ce9551f23d108775e32e262"
+          ],
+          "differing_bytes": 38,
+          "differing_ranges": [
+            [
+              113136,
+              113173
+            ],
+            [
+              113174,
+              113175
+            ]
+          ],
+          "differing_bytes_by_region": {
+            "info.compiler.hash": 38
+          },
+          "sections": [
+            45,
+            45
+          ],
+          "differing_sections": [
+            {
+              "index": 23,
+              "name": "info.compiler.hash",
+              "differs_in": [
+                "content"
+              ]
+            }
+          ]
+        },
+        "equal_apart_from_compiler_hash": true
+      },
+      "decode": {
+        "fields": [
+          9732,
+          9732
+        ],
+        "equal": true,
+        "differing_count": 0,
+        "differing": []
+      },
+      "ir": {
+        "import": {
+          "steps": [
+            {
+              "command": [
+                "vpux-opt.exe",
+                "--platform=NPU5010",
+                "--default-hw-mode",
+                "--lower-VPUIP-to-ELF=workload-management-mode=FWLM_V1_PAGES workload-management-barrier-programming-mode=ALL_BARRIER_DMAS_SCHEDULED",
+                "--mlir-print-ir-before=convert-dynamic-quant-to-VPU-NCE",
+                "C:\\dev\\n0\\work\\n2\\compile\\view\\mb_conv_c64_h56_k3_f16.import.ie.mlir",
+                "-o",
+                "C:\\dev\\n0\\work\\n2\\compile\\view\\mb_conv_c64_h56_k3_f16.import.elf.mlir"
+              ],
+              "returncode": 0,
+              "seconds": 0.19
+            },
+            {
+              "command": [
+                "vpux-translate.exe",
+                "--platform=NPU5010",
+                "--export-ELF",
+                "C:\\dev\\n0\\work\\n2\\compile\\view\\mb_conv_c64_h56_k3_f16.import.elf.mlir",
+                "-o",
+                "C:\\dev\\n0\\work\\n2\\compile\\view\\mb_conv_c64_h56_k3_f16.import.elf"
+              ],
+              "returncode": 0,
+              "seconds": 0.06
+            }
+          ],
+          "accepted": true,
+          "elf_sha256": "bdcc51c44df7dffc264a261a8ce58c36ac96e6edadd2e9c9e9cce24c510a1d2b",
+          "elf_bytes": 115632
+        },
+        "emitter": {
+          "steps": [
+            {
+              "command": [
+                "vpux-opt.exe",
+                "--platform=NPU5010",
+                "--default-hw-mode",
+                "--lower-VPUIP-to-ELF=workload-management-mode=FWLM_V1_PAGES workload-management-barrier-programming-mode=ALL_BARRIER_DMAS_SCHEDULED",
+                "--mlir-print-ir-before=convert-dynamic-quant-to-VPU-NCE",
+                "C:\\dev\\n0\\work\\n2\\compile\\hybrid\\mb_conv_c64_h56_k3_f16.ie.mlir",
+                "-o",
+                "C:\\dev\\n0\\work\\n2\\compile\\view\\mb_conv_c64_h56_k3_f16.emitter.elf.mlir"
+              ],
+              "returncode": 0,
+              "seconds": 0.17
+            },
+            {
+              "command": [
+                "vpux-translate.exe",
+                "--platform=NPU5010",
+                "--export-ELF",
+                "C:\\dev\\n0\\work\\n2\\compile\\view\\mb_conv_c64_h56_k3_f16.emitter.elf.mlir",
+                "-o",
+                "C:\\dev\\n0\\work\\n2\\compile\\view\\mb_conv_c64_h56_k3_f16.emitter.elf"
+              ],
+              "returncode": 0,
+              "seconds": 0.05
+            }
+          ],
+          "accepted": true,
+          "elf_sha256": "bdcc51c44df7dffc264a261a8ce58c36ac96e6edadd2e9c9e9cce24c510a1d2b",
+          "elf_bytes": 115632
+        },
+        "import_route_elf_vs_installed": {
+          "installed_elf_bytes": 115632,
+          "exported_elf_bytes": 115632,
+          "size_equal": true,
+          "differing_bytes_in_common_length": 38,
+          "first_differing": [
+            113136,
+            113137,
+            113138,
+            113139,
+            113140,
+            113141,
+            113142,
+            113143
+          ]
+        },
+        "emitter_route_elf_equals_hybrid_blob": true,
+        "at_ie_entry": {
+          "equal": true,
+          "lines": [
+            14,
+            14
+          ],
+          "diff_lines": 0,
+          "diff": []
+        },
+        "after_ie_passes": {
+          "equal": true,
+          "lines": [
+            9,
+            9
+          ],
+          "diff_lines": 0,
+          "diff": []
+        },
+        "after_ie_passes_constants": {
+          "constants": [
+            2,
+            2
+          ],
+          "other_lines_equal": true,
+          "differing_constants": [],
+          "only_constant_bases_and_transformations_differ": true,
+          "every_differing_constant_holds_the_same_value": true
+        }
+      },
+      "verdict": {
+        "elf_size_equal": true,
+        "packaged": true,
+        "equal_apart_from_compiler_hash": true,
+        "code_identical_to_installed": true
+      },
+      "approval_candidate": {
+        "file": "mb_conv_c64_h56_k3_f16.hybrid.blob",
+        "sha256": "000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e",
+        "bytes": 118913,
+        "form": "packaged",
+        "code_identical_to_installed": true
+      },
+      "ok": true
+    },
+    "lenet": {
+      "installed": {
+        "command": [
+          "python",
+          "-m",
+          "npu_compile",
+          "lenet.onnx",
+          "--name",
+          "lenet",
+          "--mode",
+          "offline",
+          "--level",
+          "O0",
+          "--repeats",
+          "2"
+        ],
+        "returncode": 0,
+        "seconds": 4.7,
+        "blob_sha256": "32ea2db6eebe71c699ad07cc3cc417f60002315c24b2deda69e353f10270ed9c",
+        "blob_bytes": 213121,
+        "deterministic": true,
+        "known_good": {
+          "sha256": "32ea2db6eebe71c699ad07cc3cc417f60002315c24b2deda69e353f10270ed9c",
+          "bytes": 213121
+        },
+        "is_known_good": true,
+        "npu_device_present": false,
+        "container": {
+          "elf_bytes": 210456,
+          "payload_bytes": 212992,
+          "padding_bytes": 2536,
+          "record_bytes": 129
+        }
+      },
+      "hybrid": {
+        "command": [
+          "python",
+          "-m",
+          "npu_compile",
+          "lenet.onnx",
+          "--name",
+          "lenet",
+          "--mode",
+          "offline",
+          "--level",
+          "O0",
+          "--repeats",
+          "2",
+          "--backend",
+          "hybrid"
+        ],
+        "returncode": 0,
+        "seconds": 2.9,
+        "elf_sha256": "5707e97530b8522ef70fdc1365dcae16b5e8a2a1e1d3be0ff47dddca0ab2dfe7",
+        "elf_bytes": 210456,
+        "deterministic": true,
+        "backend_ms": [
+          311.7,
+          322.3,
+          308.9
+        ],
+        "ie_mlir_sha256": "d1eb93133ed3b037fb80fdf694365a2c6a5e5d4a1fee9144492a9113f8877964",
+        "same_front_half": true,
+        "commands": [
+          [
+            "vpux-opt.exe",
+            "--platform=NPU5010",
+            "--default-hw-mode",
+            "--lower-VPUIP-to-ELF=workload-management-mode=FWLM_V1_PAGES workload-management-barrier-programming-mode=ALL_BARRIER_DMAS_SCHEDULED",
+            "lenet.ie.mlir",
+            "-o",
+            "lenet.hybrid.elf.mlir"
+          ],
+          [
+            "vpux-translate.exe",
+            "--platform=NPU5010",
+            "--export-ELF",
+            "lenet.hybrid.elf.mlir",
+            "-o",
+            "lenet.blob"
+          ]
+        ]
+      },
+      "elf_vs_installed_elf": {
+        "installed_elf_bytes": 210456,
+        "exported_elf_bytes": 210456,
+        "size_equal": true,
+        "differing_bytes_in_common_length": 38,
+        "first_differing": [
+          205872,
+          205873,
+          205874,
+          205875,
+          205876,
+          205877,
+          205878,
+          205879
+        ]
+      },
+      "packaged": {
+        "file": "lenet.hybrid.blob",
+        "sha256": "f25b7aadba9dea33dd733e67beda539f9b45edc10dd59dd98740532c4796088b",
+        "bytes": 213121,
+        "comparison": {
+          "identical": false,
+          "size_equal": true,
+          "bytes": [
+            213121,
+            213121
+          ],
+          "sha256": [
+            "32ea2db6eebe71c699ad07cc3cc417f60002315c24b2deda69e353f10270ed9c",
+            "f25b7aadba9dea33dd733e67beda539f9b45edc10dd59dd98740532c4796088b"
+          ],
+          "compiler_hash": [
+            "a6ffbeaded9b79319325eb920a191e3a044e1212",
+            "2504676f126743605ce9551f23d108775e32e262"
+          ],
+          "differing_bytes": 38,
+          "differing_ranges": [
+            [
+              205872,
+              205909
+            ],
+            [
+              205910,
+              205911
+            ]
+          ],
+          "differing_bytes_by_region": {
+            "info.compiler.hash": 38
+          },
+          "sections": [
+            59,
+            59
+          ],
+          "differing_sections": [
+            {
+              "index": 32,
+              "name": "info.compiler.hash",
+              "differs_in": [
+                "content"
+              ]
+            }
+          ]
+        },
+        "equal_apart_from_compiler_hash": true
+      },
+      "decode": {
+        "fields": [
+          19254,
+          19254
+        ],
+        "equal": true,
+        "differing_count": 0,
+        "differing": []
+      },
+      "ir": {
+        "import": {
+          "steps": [
+            {
+              "command": [
+                "vpux-opt.exe",
+                "--platform=NPU5010",
+                "--default-hw-mode",
+                "--lower-VPUIP-to-ELF=workload-management-mode=FWLM_V1_PAGES workload-management-barrier-programming-mode=ALL_BARRIER_DMAS_SCHEDULED",
+                "--mlir-print-ir-before=convert-dynamic-quant-to-VPU-NCE",
+                "C:\\dev\\n0\\work\\n2\\compile\\view\\lenet.import.ie.mlir",
+                "-o",
+                "C:\\dev\\n0\\work\\n2\\compile\\view\\lenet.import.elf.mlir"
+              ],
+              "returncode": 0,
+              "seconds": 0.25
+            },
+            {
+              "command": [
+                "vpux-translate.exe",
+                "--platform=NPU5010",
+                "--export-ELF",
+                "C:\\dev\\n0\\work\\n2\\compile\\view\\lenet.import.elf.mlir",
+                "-o",
+                "C:\\dev\\n0\\work\\n2\\compile\\view\\lenet.import.elf"
+              ],
+              "returncode": 0,
+              "seconds": 0.06
+            }
+          ],
+          "accepted": true,
+          "elf_sha256": "5707e97530b8522ef70fdc1365dcae16b5e8a2a1e1d3be0ff47dddca0ab2dfe7",
+          "elf_bytes": 210456
+        },
+        "emitter": {
+          "steps": [
+            {
+              "command": [
+                "vpux-opt.exe",
+                "--platform=NPU5010",
+                "--default-hw-mode",
+                "--lower-VPUIP-to-ELF=workload-management-mode=FWLM_V1_PAGES workload-management-barrier-programming-mode=ALL_BARRIER_DMAS_SCHEDULED",
+                "--mlir-print-ir-before=convert-dynamic-quant-to-VPU-NCE",
+                "C:\\dev\\n0\\work\\n2\\compile\\hybrid\\lenet.ie.mlir",
+                "-o",
+                "C:\\dev\\n0\\work\\n2\\compile\\view\\lenet.emitter.elf.mlir"
+              ],
+              "returncode": 0,
+              "seconds": 0.27
+            },
+            {
+              "command": [
+                "vpux-translate.exe",
+                "--platform=NPU5010",
+                "--export-ELF",
+                "C:\\dev\\n0\\work\\n2\\compile\\view\\lenet.emitter.elf.mlir",
+                "-o",
+                "C:\\dev\\n0\\work\\n2\\compile\\view\\lenet.emitter.elf"
+              ],
+              "returncode": 0,
+              "seconds": 0.06
+            }
+          ],
+          "accepted": true,
+          "elf_sha256": "5707e97530b8522ef70fdc1365dcae16b5e8a2a1e1d3be0ff47dddca0ab2dfe7",
+          "elf_bytes": 210456
+        },
+        "import_route_elf_vs_installed": {
+          "installed_elf_bytes": 210456,
+          "exported_elf_bytes": 210456,
+          "size_equal": true,
+          "differing_bytes_in_common_length": 38,
+          "first_differing": [
+            205872,
+            205873,
+            205874,
+            205875,
+            205876,
+            205877,
+            205878,
+            205879
+          ]
+        },
+        "emitter_route_elf_equals_hybrid_blob": true,
+        "at_ie_entry": {
+          "equal": false,
+          "lines": [
+            40,
+            39
+          ],
+          "diff_lines": 25,
+          "diff": [
+            "@@ -21 +20,0 @@\n",
+            "-    %cst_3 = const.Declare tensor<2xsi64> = dense<[1, 400]> : tensor<2xsi64>",
+            "@@ -23,4 +22,4 @@\n",
+            "-    %cst_4 = const.Declare tensor<120x400xf16> = dense<\"0x04AA6429F5A5451D87286C254224DBA9069CF627A7A33D1DFA26E6293CA7441FDCA8EE988EA45FA2CCA964A9099C1EAAB1A92CA459A8012712A28F29939D3EA18E28DC246DA16426BA2644A4579C1BA95A26BA24D929CAA41AAABE2813A8E12405A6B428C827ABA480A9B628FEA0F3A95B2A9091C12844AA4",
+            "-    %10 = IE.MatMul(%9, %cst_4) {transpose_b} : tensor<1x400xf16>, tensor<120x400xf16> -> tensor<1x120xf16>",
+            "-    %cst_5 = const.Declare tensor<1x120xf16> = dense<\"0x042555279028FB242A2A88261CAA39A829288929E2289B256D260EA8ADA833A9F4243824F7A12F2871260223462423A81B9E61272119D9A6CBA68C1B3420BBA8E3228FA9CAA89225E2A4AEA42D1E7C2649A7EF28EB155CA46E246DA590A8C3265929B8A2CF260CA926AAF6204024D3A195A167A14D25AD27DE9",
+            "-    %11 = IE.Add(%10, %cst_5) {auto_broadcast = #IE.auto_broadcast_type<NUMPY>} : tensor<1x120xf16>, tensor<1x120xf16> -> tensor<1x120xf16>",
+            "+    %cst_3 = const.Declare tensor<400x120xf16> = dense<\"0x04AA88A8E7A84DA21D208FA5CBA93F2859A69121131F911A43A8862953A70A27981FF9292DA6F72946A61F27071E89280F27FBA704A6AB29D9286429CAA9F4A98BA557A62EA8BC25EFA0E9A87B1923A5ECA6B529AD29F1A041AAF620FC1C0AA487A66F1D2C280CAA0CAAFBA974292CA891A8121A6BA441AA9",
+            "+    %10 = IE.MatMul(%9, %cst_3) : tensor<1x400xf16>, tensor<400x120xf16> -> tensor<1x120xf16>",
+            "+    %cst_4 = const.Declare tensor<120xf16> = dense<\"0x042555279028FB242A2A88261CAA39A829288929E2289B256D260EA8ADA833A9F4243824F7A12F2871260223462423A81B9E61272119D9A6CBA68C1B3420BBA8E3228FA9CAA89225E2A4AEA42D1E7C2649A7EF28EB155CA46E246DA590A8C3265929B8A2CF260CA926AAF6204024D3A195A167A14D25AD27DE990",
+            "+    %11 = IE.Add(%10, %cst_4) {auto_broadcast = #IE.auto_broadcast_type<NUMPY>} : tensor<1x120xf16>, tensor<120xf16> -> tensor<1x120xf16>",
+            "@@ -28,4 +27,4 @@\n",
+            "-    %cst_6 = const.Declare tensor<84x120xf16> = dense<\"0xDCABF12707A9342B099964AC7FA88F2A651BCFAC6B277494CC2BFE2C7D2CED97A3AB6DAB53A443ADD62AECA48021759D80AD4CA9FA27EB2C06AD322CB5AA95A23E2D532CBE2D872DF2A042AA79251CA4E5247C2753A3F7ACD72DF72472A9DD2C08A1E6AC6EA55AAC342BDFACFA29B221F22B19180D2CA6A85C",
+            "-    %13 = IE.MatMul(%12, %cst_6) {transpose_b} : tensor<1x120xf16>, tensor<84x120xf16> -> tensor<1x84xf16>",
+            "-    %cst_7 = const.Declare tensor<1x84xf16> = dense<[[2.197270e-02, -4.022220e-02, 1.617430e-02, -1.352690e-02, 4.032140e-03, 8.312980e-02, 3.985600e-02, -1.353450e-02, -2.647400e-02, 5.706790e-02, -8.190910e-02, 4.589840e-02, -2.348330e-02, -5.743410e-02, 7.379150e-02, -6.018060e-02, -8.544920e-02",
+            "-    %14 = IE.Add(%13, %cst_7) {auto_broadcast = #IE.auto_broadcast_type<NUMPY>} : tensor<1x84xf16>, tensor<1x84xf16> -> tensor<1x84xf16>",
+            "+    %cst_5 = const.Declare tensor<120x84xf16> = dense<\"0xDCABDD26F5AB97AB5E2D75AB23AC3FA7A427062433A8B1253F272AAAC02345A783A9892DEB2CB2AA1FAD83AC65A9BDA8799C0FA137249B9D849F742AF92AECA37DA93B290220AAA5BE282A2C4228B8AAB1AC352D97A1F92B7329F3A185A76F23B12D441D2EAC70ADF025F32C6D1970A780A62DACD51D232819",
+            "+    %13 = IE.MatMul(%12, %cst_5) : tensor<1x120xf16>, tensor<120x84xf16> -> tensor<1x84xf16>",
+            "+    %cst_6 = const.Declare tensor<84xf16> = dense<[2.197270e-02, -4.022220e-02, 1.617430e-02, -1.352690e-02, 4.032140e-03, 8.312980e-02, 3.985600e-02, -1.353450e-02, -2.647400e-02, 5.706790e-02, -8.190910e-02, 4.589840e-02, -2.348330e-02, -5.743410e-02, 7.379150e-02, -6.018060e-02, -8.544920e-02, 2",
+            "+    %14 = IE.Add(%13, %cst_6) {auto_broadcast = #IE.auto_broadcast_type<NUMPY>} : tensor<1x84xf16>, tensor<84xf16> -> tensor<1x84xf16>",
+            "@@ -33,4 +32,4 @@\n",
+            "-    %cst_8 = const.Declare tensor<10x84xf16> = dense<\"0xC42E84A61A2A112DFC2338ACBE2CF8AD1D2C8DAB70AD8823C21A2BAD9B23E41C3B2C1D29B422742993A7741ECC9DE7277FACE2AD269F592571AC972D98295F2E132307236426F3AE5C2885A89FA689AA21A970AEC1293B2744ABB22DB7A561A09D239A28712E612C05A2752E591C792CAA9A4DAADC226A2DB1A",
+            "-    %16 = IE.MatMul(%15, %cst_8) {transpose_b} : tensor<1x84xf16>, tensor<10x84xf16> -> tensor<1x10xf16>",
+            "-    %cst_9 = const.Declare tensor<1x10xf16> = dense<[[-6.823530e-04, 5.270390e-02, -3.048710e-02, 1.057130e-01, 9.368890e-02, -4.577640e-02, 7.501220e-02, 3.228760e-02, 1.090700e-01, 9.942620e-02]]> : tensor<1x10xf16>",
+            "-    %17 = IE.Add(%16, %cst_9) {auto_broadcast = #IE.auto_broadcast_type<NUMPY>} : tensor<1x10xf16>, tensor<1x10xf16> -> tensor<1x10xf16>",
+            "+    %cst_7 = const.Declare tensor<84x10xf16> = dense<\"0xC42EE0AB3F1FA5296D20BB209E1DC21CF6273C2D84A65325342E8DAED6274CACA52BA3A4652E872E1A2A6AAD44284BA03A2D4AA93A2B5AAC612CCF9E112D832A65AEEEAAE5AD0328502D33A552ADFDABFC234A2D462B3FA8FE2D0DAD482EB9AE03A62CAB38AC412BB52D302C9AA6772A4EA9202C482DECA0BE2",
+            "+    %16 = IE.MatMul(%15, %cst_7) : tensor<1x84xf16>, tensor<84x10xf16> -> tensor<1x10xf16>",
+            "+    %cst_8 = const.Declare tensor<10xf16> = dense<[-6.823530e-04, 5.270390e-02, -3.048710e-02, 1.057130e-01, 9.368890e-02, -4.577640e-02, 7.501220e-02, 3.228760e-02, 1.090700e-01, 9.942620e-02]> : tensor<10xf16>",
+            "+    %17 = IE.Add(%16, %cst_8) {auto_broadcast = #IE.auto_broadcast_type<NUMPY>} : tensor<1x10xf16>, tensor<10xf16> -> tensor<1x10xf16>"
+          ]
+        },
+        "after_ie_passes": {
+          "equal": false,
+          "lines": [
+            30,
+            30
+          ],
+          "diff_lines": 12,
+          "diff": [
+            "@@ -2,6 +2,6 @@\n",
+            "-  %cst = const.Declare tensor<1x16x1x1xf16> = dense<[[-6.823530e-04, 5.270390e-02, -3.048710e-02, 1.057130e-01, 9.368890e-02, -4.577640e-02, 7.501220e-02, 3.228760e-02, 1.090700e-01, 9.942620e-02]]> : tensor<1x10xf16>, [#const.Reshape<[1, 10, 1, 1]>, #const.PadWithZero<[0, 0, 0, 0], [0, 6, 0, 0]>]",
+            "-  %cst_0 = const.Declare tensor<16x96x1x1xf16, {order = affine_map<(d0, d1, d2, d3) -> (d0, d2, d3, d1)>}> = dense<\"0xC42E84A61A2A112DFC2338ACBE2CF8AD1D2C8DAB70AD8823C21A2BAD9B23E41C3B2C1D29B422742993A7741ECC9DE7277FACE2AD269F592571AC972D98295F2E132307236426F3AE5C2885A89FA689AA21A970AEC1293B2744ABB",
+            "-  %cst_1 = const.Declare tensor<1x96x1x1xf16> = dense<[[2.197270e-02, -4.022220e-02, 1.617430e-02, -1.352690e-02, 4.032140e-03, 8.312980e-02, 3.985600e-02, -1.353450e-02, -2.647400e-02, 5.706790e-02, -8.190910e-02, 4.589840e-02, -2.348330e-02, -5.743410e-02, 7.379150e-02, -6.018060e-02, -8.544920e-",
+            "-  %cst_2 = const.Declare tensor<96x128x1x1xf16, {order = affine_map<(d0, d1, d2, d3) -> (d0, d2, d3, d1)>}> = dense<\"0xDCABF12707A9342B099964AC7FA88F2A651BCFAC6B277494CC2BFE2C7D2CED97A3AB6DAB53A443ADD62AECA48021759D80AD4CA9FA27EB2C06AD322CB5AA95A23E2D532CBE2D872DF2A042AA79251CA4E5247C2753A3F7ACD72D",
+            "-  %cst_3 = const.Declare tensor<1x128x1x1xf16> = dense<\"0x042555279028FB242A2A88261CAA39A829288929E2289B256D260EA8ADA833A9F4243824F7A12F2871260223462423A81B9E61272119D9A6CBA68C1B3420BBA8E3228FA9CAA89225E2A4AEA42D1E7C2649A7EF28EB155CA46E246DA590A8C3265929B8A2CF260CA926AAF6204024D3A195A167A14D25AD27D",
+            "-  %cst_4 = const.Declare tensor<128x400x1x1xf16, {order = affine_map<(d0, d1, d2, d3) -> (d0, d2, d3, d1)>}> = dense<\"0x04AA6429F5A5451D87286C254224DBA9069CF627A7A33D1DFA26E6293CA7441FDCA8EE988EA45FA2CCA964A9099C1EAAB1A92CA459A8012712A28F29939D3EA18E28DC246DA16426BA2644A4579C1BA95A26BA24D929CAA41AA",
+            "+  %cst = const.Declare tensor<1x16x1x1xf16> = dense<[-6.823530e-04, 5.270390e-02, -3.048710e-02, 1.057130e-01, 9.368890e-02, -4.577640e-02, 7.501220e-02, 3.228760e-02, 1.090700e-01, 9.942620e-02]> : tensor<10xf16>, [#const.Reshape<[1, 1, 1, 10]>, #const.Transpose<affine_map<(d0, d1, d2, d3) -> (d0,",
+            "+  %cst_0 = const.Declare tensor<16x96x1x1xf16, {order = affine_map<(d0, d1, d2, d3) -> (d0, d2, d3, d1)>}> = dense<\"0xC42EE0AB3F1FA5296D20BB209E1DC21CF6273C2D84A65325342E8DAED6274CACA52BA3A4652E872E1A2A6AAD44284BA03A2D4AA93A2B5AAC612CCF9E112D832A65AEEEAAE5AD0328502D33A552ADFDABFC234A2D462B3FA8FE2D0",
+            "+  %cst_1 = const.Declare tensor<1x96x1x1xf16> = dense<[2.197270e-02, -4.022220e-02, 1.617430e-02, -1.352690e-02, 4.032140e-03, 8.312980e-02, 3.985600e-02, -1.353450e-02, -2.647400e-02, 5.706790e-02, -8.190910e-02, 4.589840e-02, -2.348330e-02, -5.743410e-02, 7.379150e-02, -6.018060e-02, -8.544920e-0",
+            "+  %cst_2 = const.Declare tensor<96x128x1x1xf16, {order = affine_map<(d0, d1, d2, d3) -> (d0, d2, d3, d1)>}> = dense<\"0xDCABDD26F5AB97AB5E2D75AB23AC3FA7A427062433A8B1253F272AAAC02345A783A9892DEB2CB2AA1FAD83AC65A9BDA8799C0FA137249B9D849F742AF92AECA37DA93B290220AAA5BE282A2C4228B8AAB1AC352D97A1F92B7329",
+            "+  %cst_3 = const.Declare tensor<1x128x1x1xf16> = dense<\"0x042555279028FB242A2A88261CAA39A829288929E2289B256D260EA8ADA833A9F4243824F7A12F2871260223462423A81B9E61272119D9A6CBA68C1B3420BBA8E3228FA9CAA89225E2A4AEA42D1E7C2649A7EF28EB155CA46E246DA590A8C3265929B8A2CF260CA926AAF6204024D3A195A167A14D25AD27D",
+            "+  %cst_4 = const.Declare tensor<128x400x1x1xf16, {order = affine_map<(d0, d1, d2, d3) -> (d0, d2, d3, d1)>}> = dense<\"0x04AA88A8E7A84DA21D208FA5CBA93F2859A69121131F911A43A8862953A70A27981FF9292DA6F72946A61F27071E89280F27FBA704A6AB29D9286429CAA9F4A98BA557A62EA8BC25EFA0E9A87B1923A5ECA6B529AD29F1A041A"
+          ]
+        },
+        "after_ie_passes_constants": {
+          "constants": [
+            10,
+            10
+          ],
+          "other_lines_equal": true,
+          "differing_constants": [
+            {
+              "ssa": [
+                "%cst",
+                "%cst"
+              ],
+              "final_type": [
+                "tensor<1x16x1x1xf16>",
+                "tensor<1x16x1x1xf16>"
+              ],
+              "final_type_equal": true,
+              "base_type": [
+                "tensor<1x10xf16>",
+                "tensor<10xf16>"
+              ],
+              "base_sha256": [
+                "ab52b22f53b996a2db0f73203fe0a7a482cf6c2c86c799406bbf07aff8d5ec48",
+                "5567010a658739b26a72e45f9961f76f08749be675599bb3b3eecbf092c7041d"
+              ],
+              "transformations": [
+                "#const.Reshape<[1, 10, 1, 1]>, #const.PadWithZero<[0, 0, 0, 0], [0, 6, 0, 0]>",
+                "#const.Reshape<[1, 1, 1, 10]>, #const.Transpose<affine_map<(d0, d1, d2, d3) -> (d0, d3, d1, d2)>>, #const.PadWithZero<[0, 0, 0, 0], [0, 6, 0, 0]>"
+              ],
+              "same_value": {
+                "evaluated": true,
+                "common_suffix": 1,
+                "prefixes": [
+                  [
+                    [
+                      "Reshape",
+                      "[1, 10, 1, 1]"
+                    ]
+                  ],
+                  [
+                    [
+                      "Reshape",
+                      "[1, 1, 1, 10]"
+                    ],
+                    [
+                      "Transpose",
+                      "affine_map<(d0, d1, d2, d3) -> (d0, d3, d1, d2)>"
+                    ]
+                  ]
+                ],
+                "shape_after_prefix": [
+                  [
+                    1,
+                    10,
+                    1,
+                    1
+                  ],
+                  [
+                    1,
+                    10,
+                    1,
+                    1
+                  ]
+                ],
+                "equal": true
+              }
+            },
+            {
+              "ssa": [
+                "%cst_0",
+                "%cst_0"
+              ],
+              "final_type": [
+                "tensor<16x96x1x1xf16, {order = affine_map<(d0, d1, d2, d3) -> (d0, d2, d3, d1)>}>",
+                "tensor<16x96x1x1xf16, {order = affine_map<(d0, d1, d2, d3) -> (d0, d2, d3, d1)>}>"
+              ],
+              "final_type_equal": true,
+              "base_type": [
+                "tensor<10x84xf16>",
+                "tensor<84x10xf16>"
+              ],
+              "base_sha256": [
+                "5860d937b4a8145e7843aed9c02e105d1ccbc09913c72b26ad143a85f0be1464",
+                "db2ef9f5d9d2e273c4d1069dda7b1d4e45cbf54692b8b0670b5dea65abd2ace6"
+              ],
+              "transformations": [
+                "#const.Reshape<[10, 84, 1, 1]>, #const.Reorder<affine_map<(d0, d1, d2, d3) -> (d0, d2, d3, d1)>>, #const.PadWithZero<[0, 0, 0, 0], [6, 12, 0, 0]>",
+                "#const.Transpose<affine_map<(d0, d1) -> (d1, d0)>>, #const.Reshape<[10, 84, 1, 1]>, #const.Reorder<affine_map<(d0, d1, d2, d3) -> (d0, d2, d3, d1)>>, #const.PadWithZero<[0, 0, 0, 0], [6, 12, 0, 0]>"
+              ],
+              "same_value": {
+                "evaluated": true,
+                "common_suffix": 3,
+                "prefixes": [
+                  [],
+                  [
+                    [
+                      "Transpose",
+                      "affine_map<(d0, d1) -> (d1, d0)>"
+                    ]
+                  ]
+                ],
+                "shape_after_prefix": [
+                  [
+                    10,
+                    84
+                  ],
+                  [
+                    10,
+                    84
+                  ]
+                ],
+                "equal": true
+              }
+            },
+            {
+              "ssa": [
+                "%cst_1",
+                "%cst_1"
+              ],
+              "final_type": [
+                "tensor<1x96x1x1xf16>",
+                "tensor<1x96x1x1xf16>"
+              ],
+              "final_type_equal": true,
+              "base_type": [
+                "tensor<1x84xf16>",
+                "tensor<84xf16>"
+              ],
+              "base_sha256": [
+                "c80fc9c7bb0037b1a3dc11188a1e9f995abf861117b2c0c6f22dabe58c439927",
+                "1e3d8144c02a4e7c73678848561688912e25f0c7a4ff1083899fc7330eb15ef8"
+              ],
+              "transformations": [
+                "#const.Reshape<[1, 84, 1, 1]>, #const.PadWithZero<[0, 0, 0, 0], [0, 12, 0, 0]>",
+                "#const.Reshape<[1, 1, 1, 84]>, #const.Transpose<affine_map<(d0, d1, d2, d3) -> (d0, d3, d1, d2)>>, #const.PadWithZero<[0, 0, 0, 0], [0, 12, 0, 0]>"
+              ],
+              "same_value": {
+                "evaluated": true,
+                "common_suffix": 1,
+                "prefixes": [
+                  [
+                    [
+                      "Reshape",
+                      "[1, 84, 1, 1]"
+                    ]
+                  ],
+                  [
+                    [
+                      "Reshape",
+                      "[1, 1, 1, 84]"
+                    ],
+                    [
+                      "Transpose",
+                      "affine_map<(d0, d1, d2, d3) -> (d0, d3, d1, d2)>"
+                    ]
+                  ]
+                ],
+                "shape_after_prefix": [
+                  [
+                    1,
+                    84,
+                    1,
+                    1
+                  ],
+                  [
+                    1,
+                    84,
+                    1,
+                    1
+                  ]
+                ],
+                "equal": true
+              }
+            },
+            {
+              "ssa": [
+                "%cst_2",
+                "%cst_2"
+              ],
+              "final_type": [
+                "tensor<96x128x1x1xf16, {order = affine_map<(d0, d1, d2, d3) -> (d0, d2, d3, d1)>}>",
+                "tensor<96x128x1x1xf16, {order = affine_map<(d0, d1, d2, d3) -> (d0, d2, d3, d1)>}>"
+              ],
+              "final_type_equal": true,
+              "base_type": [
+                "tensor<84x120xf16>",
+                "tensor<120x84xf16>"
+              ],
+              "base_sha256": [
+                "016f7572f99408784597487068a84a9b5c3eaefa3c3a6c3d200595586e161301",
+                "99b4af45ed76c93200378906cb3af3c1fd38122b0f8198329e0d3efb0d0de000"
+              ],
+              "transformations": [
+                "#const.Reshape<[84, 120, 1, 1]>, #const.Reorder<affine_map<(d0, d1, d2, d3) -> (d0, d2, d3, d1)>>, #const.PadWithZero<[0, 0, 0, 0], [12, 8, 0, 0]>",
+                "#const.Transpose<affine_map<(d0, d1) -> (d1, d0)>>, #const.Reshape<[84, 120, 1, 1]>, #const.Reorder<affine_map<(d0, d1, d2, d3) -> (d0, d2, d3, d1)>>, #const.PadWithZero<[0, 0, 0, 0], [12, 8, 0, 0]>"
+              ],
+              "same_value": {
+                "evaluated": true,
+                "common_suffix": 3,
+                "prefixes": [
+                  [],
+                  [
+                    [
+                      "Transpose",
+                      "affine_map<(d0, d1) -> (d1, d0)>"
+                    ]
+                  ]
+                ],
+                "shape_after_prefix": [
+                  [
+                    84,
+                    120
+                  ],
+                  [
+                    84,
+                    120
+                  ]
+                ],
+                "equal": true
+              }
+            },
+            {
+              "ssa": [
+                "%cst_3",
+                "%cst_3"
+              ],
+              "final_type": [
+                "tensor<1x128x1x1xf16>",
+                "tensor<1x128x1x1xf16>"
+              ],
+              "final_type_equal": true,
+              "base_type": [
+                "tensor<1x120xf16>",
+                "tensor<120xf16>"
+              ],
+              "base_sha256": [
+                "8a63b8588e5462796e7dd6ef137fc29e6e6b3325b125a6b425fc7f7a66662652",
+                "8a63b8588e5462796e7dd6ef137fc29e6e6b3325b125a6b425fc7f7a66662652"
+              ],
+              "transformations": [
+                "#const.Reshape<[1, 120, 1, 1]>, #const.PadWithZero<[0, 0, 0, 0], [0, 8, 0, 0]>",
+                "#const.Reshape<[1, 1, 1, 120]>, #const.Transpose<affine_map<(d0, d1, d2, d3) -> (d0, d3, d1, d2)>>, #const.PadWithZero<[0, 0, 0, 0], [0, 8, 0, 0]>"
+              ],
+              "same_value": {
+                "evaluated": true,
+                "common_suffix": 1,
+                "prefixes": [
+                  [
+                    [
+                      "Reshape",
+                      "[1, 120, 1, 1]"
+                    ]
+                  ],
+                  [
+                    [
+                      "Reshape",
+                      "[1, 1, 1, 120]"
+                    ],
+                    [
+                      "Transpose",
+                      "affine_map<(d0, d1, d2, d3) -> (d0, d3, d1, d2)>"
+                    ]
+                  ]
+                ],
+                "shape_after_prefix": [
+                  [
+                    1,
+                    120,
+                    1,
+                    1
+                  ],
+                  [
+                    1,
+                    120,
+                    1,
+                    1
+                  ]
+                ],
+                "equal": true
+              }
+            },
+            {
+              "ssa": [
+                "%cst_4",
+                "%cst_4"
+              ],
+              "final_type": [
+                "tensor<128x400x1x1xf16, {order = affine_map<(d0, d1, d2, d3) -> (d0, d2, d3, d1)>}>",
+                "tensor<128x400x1x1xf16, {order = affine_map<(d0, d1, d2, d3) -> (d0, d2, d3, d1)>}>"
+              ],
+              "final_type_equal": true,
+              "base_type": [
+                "tensor<120x400xf16>",
+                "tensor<400x120xf16>"
+              ],
+              "base_sha256": [
+                "77ffd9ed26b901dd73cbc85755fb411ca157ed3da17198f5e2b7f5c0c6fc2d8b",
+                "c182e086565f931f9d10983c98f1f54e2cd7ed47d53eadf7f58ea7ad7d536bcc"
+              ],
+              "transformations": [
+                "#const.Reshape<[120, 400, 1, 1]>, #const.Reorder<affine_map<(d0, d1, d2, d3) -> (d0, d2, d3, d1)>>, #const.PadWithZero<[0, 0, 0, 0], [8, 0, 0, 0]>",
+                "#const.Transpose<affine_map<(d0, d1) -> (d1, d0)>>, #const.Reshape<[120, 400, 1, 1]>, #const.Reorder<affine_map<(d0, d1, d2, d3) -> (d0, d2, d3, d1)>>, #const.PadWithZero<[0, 0, 0, 0], [8, 0, 0, 0]>"
+              ],
+              "same_value": {
+                "evaluated": true,
+                "common_suffix": 3,
+                "prefixes": [
+                  [],
+                  [
+                    [
+                      "Transpose",
+                      "affine_map<(d0, d1) -> (d1, d0)>"
+                    ]
+                  ]
+                ],
+                "shape_after_prefix": [
+                  [
+                    120,
+                    400
+                  ],
+                  [
+                    120,
+                    400
+                  ]
+                ],
+                "equal": true
+              }
+            }
+          ],
+          "only_constant_bases_and_transformations_differ": true,
+          "every_differing_constant_holds_the_same_value": true
+        }
+      },
+      "verdict": {
+        "elf_size_equal": true,
+        "packaged": true,
+        "equal_apart_from_compiler_hash": true,
+        "code_identical_to_installed": true
+      },
+      "approval_candidate": {
+        "file": "lenet.hybrid.blob",
+        "sha256": "f25b7aadba9dea33dd733e67beda539f9b45edc10dd59dd98740532c4796088b",
+        "bytes": 213121,
+        "form": "packaged",
+        "code_identical_to_installed": true
+      },
+      "ok": true
+    }
+  },
+  "summary": {
+    "compiled": [
+      "mb_conv_c64_h56_k3_f16",
+      "lenet"
+    ],
+    "equal_apart_from_compiler_hash": [
+      "mb_conv_c64_h56_k3_f16",
+      "lenet"
+    ],
+    "equal_count": 2,
+    "prediction_bracket": "2 of 2 equal apart from info.compiler.hash",
+    "prediction_confirmed": true,
+    "approval_candidates": {
+      "mb_conv_c64_h56_k3_f16": {
+        "file": "mb_conv_c64_h56_k3_f16.hybrid.blob",
+        "sha256": "000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e",
+        "bytes": 118913,
+        "form": "packaged",
+        "code_identical_to_installed": true
+      },
+      "lenet": {
+        "file": "lenet.hybrid.blob",
+        "sha256": "f25b7aadba9dea33dd733e67beda539f9b45edc10dd59dd98740532c4796088b",
+        "bytes": 213121,
+        "form": "packaged",
+        "code_identical_to_installed": true
+      }
+    }
+  }
+}

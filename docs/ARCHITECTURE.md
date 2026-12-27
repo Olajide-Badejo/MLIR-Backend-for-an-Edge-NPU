@@ -133,6 +133,16 @@ also logged D-0093 and D-0099 as quantizers the compiler drops; the P9
 recheck showed those pairs are in their blobs, and only inert on the
 device at the guard's inputs (D-0100).
 
+**The hybrid backend** (Option 2, N2, ADR 0065) is an opt-in second
+route: `npu-compile --backend hybrid` hands the same `ovir` module to
+Intel's compiler one level lower, as IE dialect text written by
+`lib/Target/IntelIE` (`npu-translate --ovir-to-intel-ie`), and Intel's
+self-built backend (`vpux-opt`, `vpux-translate`, from the N0 build, with
+the NPU hidden) finishes the ELF. The two MLIR builds never share a
+process: the hand-off is text. For both N2 models the blob is the
+installed compiler's apart from `info.compiler.hash`. The default route
+above is unchanged.
+
 ## The runtime and the oracle
 
 `npu-run` loads `ze_loader.dll`, creates the graph from a blob through the

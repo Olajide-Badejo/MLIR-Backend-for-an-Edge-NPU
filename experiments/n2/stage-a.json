@@ -1,0 +1,492 @@
+{
+  "schema": "n2-stage-a/1",
+  "manifest": {
+    "git_sha": "7f6281a30bbe54acf37aaaa5f28f7528e19d0efc",
+    "git_dirty": false,
+    "timestamp_utc": "2026-12-26T22:59:06+00:00",
+    "python": "3.12.10",
+    "os": "Windows-11-10.0.26300-SP0",
+    "platform": "NPU5010",
+    "elf_options": "workload-management-mode=FWLM_V1_PAGES workload-management-barrier-programming-mode=ALL_BARRIER_DMAS_SCHEDULED",
+    "no_driver_path": "C:\\dev\\n0\\no-driver\\ze_no_driver.dll",
+    "npu_compiler_commit": "2504676f126743605ce9551f23d108775e32e262",
+    "intel_tools": {
+      "vpux-opt.exe": "32068e3b5dc51856f966f3a13483648a7556a68bdb21f0338c23918cc5092509",
+      "vpux-translate.exe": "c20558bf7887ca398f7d93f8dc33a8d0ed4151b60b2f2d4c1f725a4a4c486865"
+    }
+  },
+  "member": "mb_conv_c64_h56_k3_f16",
+  "installed": {
+    "npu_compile": {
+      "command": [
+        "python",
+        "-m",
+        "npu_compile",
+        "mb_conv_c64_h56_k3_f16.onnx",
+        "--name",
+        "mb_conv_c64_h56_k3_f16",
+        "--mode",
+        "offline",
+        "--level",
+        "O0",
+        "--repeats",
+        "2"
+      ],
+      "returncode": 0,
+      "seconds": 6.5
+    },
+    "blob_sha256": "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+    "blob_bytes": 118913,
+    "known_good": {
+      "sha256": "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+      "bytes": 118913
+    },
+    "is_known_good": true,
+    "npu_device_present": false,
+    "container": {
+      "elf_bytes": 115632,
+      "payload_bytes": 118784,
+      "padding_bytes": 3152,
+      "record_bytes": 129
+    }
+  },
+  "imports": {
+    "custom": {
+      "command": [
+        "vpux-translate.exe",
+        "--platform=NPU5010",
+        "--import-IE",
+        "C:\\dev\\n0\\work\\n2\\stage-a\\ir\\mb_conv_c64_h56_k3_f16.xml",
+        "-o",
+        "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.custom.mlir"
+      ],
+      "returncode": 0,
+      "seconds": 0.06
+    },
+    "custom_debuginfo": {
+      "command": [
+        "vpux-translate.exe",
+        "--platform=NPU5010",
+        "--import-IE",
+        "--mlir-print-debuginfo",
+        "C:\\dev\\n0\\work\\n2\\stage-a\\ir\\mb_conv_c64_h56_k3_f16.xml",
+        "-o",
+        "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.custom_debuginfo.mlir"
+      ],
+      "returncode": 0,
+      "seconds": 0.05
+    },
+    "generic": {
+      "command": [
+        "vpux-translate.exe",
+        "--platform=NPU5010",
+        "--import-IE",
+        "--mlir-print-op-generic",
+        "--mlir-print-debuginfo",
+        "C:\\dev\\n0\\work\\n2\\stage-a\\ir\\mb_conv_c64_h56_k3_f16.xml",
+        "-o",
+        "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.generic.mlir"
+      ],
+      "returncode": 0,
+      "seconds": 0.06
+    },
+    "bytecode": {
+      "command": [
+        "vpux-opt.exe",
+        "--platform=NPU5010",
+        "--emit-bytecode",
+        "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.custom.mlir",
+        "-o",
+        "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.mlirbc"
+      ],
+      "returncode": 0,
+      "seconds": 0.04
+    }
+  },
+  "rewrites": {
+    "generic_custom_constants_declares_rewritten": 2,
+    "no_network_info_ops_removed": 1
+  },
+  "forms": {
+    "custom": {
+      "steps": [
+        {
+          "command": [
+            "vpux-opt.exe",
+            "--platform=NPU5010",
+            "--default-hw-mode",
+            "--lower-VPUIP-to-ELF=workload-management-mode=FWLM_V1_PAGES workload-management-barrier-programming-mode=ALL_BARRIER_DMAS_SCHEDULED",
+            "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.custom.mlir",
+            "-o",
+            "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.custom.elf.mlir"
+          ],
+          "returncode": 0,
+          "seconds": 0.16
+        },
+        {
+          "command": [
+            "vpux-translate.exe",
+            "--platform=NPU5010",
+            "--export-ELF",
+            "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.custom.elf.mlir",
+            "-o",
+            "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.custom.elf"
+          ],
+          "returncode": 0,
+          "seconds": 0.04
+        }
+      ],
+      "accepted": true,
+      "elf_sha256": "bdcc51c44df7dffc264a261a8ce58c36ac96e6edadd2e9c9e9cce24c510a1d2b",
+      "elf_bytes": 115632,
+      "input_sha256": "f86f8b374a40419ea3b26f471d1e865178f50f4380e6c968b69f9e644d555eb5",
+      "input_bytes": 149539,
+      "vs_installed_elf": {
+        "installed_elf_bytes": 115632,
+        "exported_elf_bytes": 115632,
+        "size_equal": true,
+        "differing_bytes_in_common_length": 38,
+        "first_differing": [
+          113136,
+          113137,
+          113138,
+          113139,
+          113140,
+          113141,
+          113142,
+          113143
+        ]
+      },
+      "packaged": {
+        "sha256": "000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e",
+        "bytes": 118913,
+        "comparison": {
+          "identical": false,
+          "size_equal": true,
+          "bytes": [
+            118913,
+            118913
+          ],
+          "sha256": [
+            "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+            "000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e"
+          ],
+          "compiler_hash": [
+            "a6ffbeaded9b79319325eb920a191e3a044e1212",
+            "2504676f126743605ce9551f23d108775e32e262"
+          ],
+          "differing_bytes": 38,
+          "differing_ranges": [
+            [
+              113136,
+              113173
+            ],
+            [
+              113174,
+              113175
+            ]
+          ],
+          "differing_bytes_by_region": {
+            "info.compiler.hash": 38
+          },
+          "sections": [
+            45,
+            45
+          ],
+          "differing_sections": [
+            {
+              "index": 23,
+              "name": "info.compiler.hash",
+              "differs_in": [
+                "content"
+              ]
+            }
+          ]
+        },
+        "equal_apart_from_compiler_hash": true
+      }
+    },
+    "custom_debuginfo": {
+      "steps": [
+        {
+          "command": [
+            "vpux-opt.exe",
+            "--platform=NPU5010",
+            "--default-hw-mode",
+            "--lower-VPUIP-to-ELF=workload-management-mode=FWLM_V1_PAGES workload-management-barrier-programming-mode=ALL_BARRIER_DMAS_SCHEDULED",
+            "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.custom_debuginfo.mlir",
+            "-o",
+            "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.custom_debuginfo.elf.mlir"
+          ],
+          "returncode": 0,
+          "seconds": 0.16
+        },
+        {
+          "command": [
+            "vpux-translate.exe",
+            "--platform=NPU5010",
+            "--export-ELF",
+            "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.custom_debuginfo.elf.mlir",
+            "-o",
+            "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.custom_debuginfo.elf"
+          ],
+          "returncode": 0,
+          "seconds": 0.05
+        }
+      ],
+      "accepted": true,
+      "elf_sha256": "bdcc51c44df7dffc264a261a8ce58c36ac96e6edadd2e9c9e9cce24c510a1d2b",
+      "elf_bytes": 115632,
+      "input_sha256": "67463a42d7362523ac367dcb24692880051eafb82dab6911bfe50babe4d8efb5",
+      "input_bytes": 150529,
+      "vs_installed_elf": {
+        "installed_elf_bytes": 115632,
+        "exported_elf_bytes": 115632,
+        "size_equal": true,
+        "differing_bytes_in_common_length": 38,
+        "first_differing": [
+          113136,
+          113137,
+          113138,
+          113139,
+          113140,
+          113141,
+          113142,
+          113143
+        ]
+      },
+      "packaged": {
+        "sha256": "000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e",
+        "bytes": 118913,
+        "comparison": {
+          "identical": false,
+          "size_equal": true,
+          "bytes": [
+            118913,
+            118913
+          ],
+          "sha256": [
+            "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+            "000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e"
+          ],
+          "compiler_hash": [
+            "a6ffbeaded9b79319325eb920a191e3a044e1212",
+            "2504676f126743605ce9551f23d108775e32e262"
+          ],
+          "differing_bytes": 38,
+          "differing_ranges": [
+            [
+              113136,
+              113173
+            ],
+            [
+              113174,
+              113175
+            ]
+          ],
+          "differing_bytes_by_region": {
+            "info.compiler.hash": 38
+          },
+          "sections": [
+            45,
+            45
+          ],
+          "differing_sections": [
+            {
+              "index": 23,
+              "name": "info.compiler.hash",
+              "differs_in": [
+                "content"
+              ]
+            }
+          ]
+        },
+        "equal_apart_from_compiler_hash": true
+      }
+    },
+    "generic": {
+      "steps": [
+        {
+          "command": [
+            "vpux-opt.exe",
+            "--platform=NPU5010",
+            "--default-hw-mode",
+            "--lower-VPUIP-to-ELF=workload-management-mode=FWLM_V1_PAGES workload-management-barrier-programming-mode=ALL_BARRIER_DMAS_SCHEDULED",
+            "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.generic.mlir",
+            "-o",
+            "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.generic.elf.mlir"
+          ],
+          "returncode": 1,
+          "seconds": 0.05,
+          "first_error": "error: unknown attribute `Contentdense` in dialect `const`"
+        }
+      ],
+      "accepted": false,
+      "input_sha256": "beabd3799cb53af2def2b9f45174a45b68837fa399bb2f383e4e760c1e8d19db",
+      "input_bytes": 150872
+    },
+    "generic_custom_constants": {
+      "steps": [
+        {
+          "command": [
+            "vpux-opt.exe",
+            "--platform=NPU5010",
+            "--default-hw-mode",
+            "--lower-VPUIP-to-ELF=workload-management-mode=FWLM_V1_PAGES workload-management-barrier-programming-mode=ALL_BARRIER_DMAS_SCHEDULED",
+            "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.generic_custom_constants.mlir",
+            "-o",
+            "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.generic_custom_constants.elf.mlir"
+          ],
+          "returncode": 0,
+          "seconds": 0.14
+        },
+        {
+          "command": [
+            "vpux-translate.exe",
+            "--platform=NPU5010",
+            "--export-ELF",
+            "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.generic_custom_constants.elf.mlir",
+            "-o",
+            "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.generic_custom_constants.elf"
+          ],
+          "returncode": 0,
+          "seconds": 0.05
+        }
+      ],
+      "accepted": true,
+      "elf_sha256": "bdcc51c44df7dffc264a261a8ce58c36ac96e6edadd2e9c9e9cce24c510a1d2b",
+      "elf_bytes": 115632,
+      "input_sha256": "477ac56df4663b784b534a571be6e22a0fc7edec659e83108aec9442404e62bd",
+      "input_bytes": 150796,
+      "vs_installed_elf": {
+        "installed_elf_bytes": 115632,
+        "exported_elf_bytes": 115632,
+        "size_equal": true,
+        "differing_bytes_in_common_length": 38,
+        "first_differing": [
+          113136,
+          113137,
+          113138,
+          113139,
+          113140,
+          113141,
+          113142,
+          113143
+        ]
+      },
+      "packaged": {
+        "sha256": "000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e",
+        "bytes": 118913,
+        "comparison": {
+          "identical": false,
+          "size_equal": true,
+          "bytes": [
+            118913,
+            118913
+          ],
+          "sha256": [
+            "b4bea113d5a923ab778ad1b112b04d176804d53e8415bd008757fe2f604f67b3",
+            "000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e"
+          ],
+          "compiler_hash": [
+            "a6ffbeaded9b79319325eb920a191e3a044e1212",
+            "2504676f126743605ce9551f23d108775e32e262"
+          ],
+          "differing_bytes": 38,
+          "differing_ranges": [
+            [
+              113136,
+              113173
+            ],
+            [
+              113174,
+              113175
+            ]
+          ],
+          "differing_bytes_by_region": {
+            "info.compiler.hash": 38
+          },
+          "sections": [
+            45,
+            45
+          ],
+          "differing_sections": [
+            {
+              "index": 23,
+              "name": "info.compiler.hash",
+              "differs_in": [
+                "content"
+              ]
+            }
+          ]
+        },
+        "equal_apart_from_compiler_hash": true
+      }
+    },
+    "bytecode": {
+      "steps": [
+        {
+          "command": [
+            "vpux-opt.exe",
+            "--platform=NPU5010",
+            "--default-hw-mode",
+            "--lower-VPUIP-to-ELF=workload-management-mode=FWLM_V1_PAGES workload-management-barrier-programming-mode=ALL_BARRIER_DMAS_SCHEDULED",
+            "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.mlirbc",
+            "-o",
+            "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.bytecode.elf.mlir"
+          ],
+          "returncode": 1,
+          "seconds": 0.05,
+          "first_error": "error: unknown attribute `Contentdense` in dialect `const`"
+        }
+      ],
+      "accepted": false,
+      "input_sha256": "ec2db971348a1b980cb31755391d000baa186dc2da85e1e0312e3ff457775293",
+      "input_bytes": 149329
+    },
+    "no_network_info": {
+      "steps": [
+        {
+          "command": [
+            "vpux-opt.exe",
+            "--platform=NPU5010",
+            "--default-hw-mode",
+            "--lower-VPUIP-to-ELF=workload-management-mode=FWLM_V1_PAGES workload-management-barrier-programming-mode=ALL_BARRIER_DMAS_SCHEDULED",
+            "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.no_network_info.mlir",
+            "-o",
+            "C:\\dev\\n0\\work\\n2\\stage-a\\mb_conv_c64_h56_k3_f16.no_network_info.elf.mlir"
+          ],
+          "returncode": 3221225477,
+          "seconds": 0.49,
+          "first_error": "Exception Code: 0xC0000005"
+        }
+      ],
+      "accepted": false,
+      "input_sha256": "a2f408a1e73bd0d2845086b5e4fce5bcfeb7064e03107ad0966f3c9b4aacac03",
+      "input_bytes": 149283
+    }
+  },
+  "n0_selfbuilt_blob_sha256": "000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e",
+  "summary": {
+    "accepted": [
+      "custom",
+      "custom_debuginfo",
+      "generic_custom_constants"
+    ],
+    "refused": [
+      "generic",
+      "bytecode",
+      "no_network_info"
+    ],
+    "equal_apart_from_compiler_hash": [
+      "custom",
+      "custom_debuginfo",
+      "generic_custom_constants"
+    ],
+    "packaged_equals_n0_selfbuilt_blob": [
+      "custom",
+      "custom_debuginfo",
+      "generic_custom_constants"
+    ]
+  }
+}
