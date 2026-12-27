@@ -946,16 +946,17 @@ answers again:
 1. **Stop everything that uses the NPU.** Close any Python, npu-run or
    OpenVINO process still running (Task Manager, Details).
 2. **See whether Windows still sees the device.** Device Manager, "Neural
-   processors", "Intel(R) AI Boost". A yellow mark or "This device has
-   stopped" (code 43) means the driver gave up on it. The driver may
-   reset the device on its own; with no mark, go to step 3.
+   processors", "Intel(R) NPU" (called Intel(R) AI Boost by some driver
+   versions). A yellow mark or "This device has stopped" (code 43) means
+   the driver gave up on it. The driver may reset the device on its own;
+   with no mark, go to step 3.
 3. **Check it answers.** From the repository root, with the tools built:
    `.venv\Scripts\python scripts\npu_agreement.py --suite --members lenet --json %TEMP%\npu-check.json`
    compiles the smallest suite member with the installed compiler and
    runs it through npu-run and OpenVINO, every wait under a timeout
    (exit 3 is a timeout). If it passes, the NPU is back.
 4. **Disable and re-enable the device**, with the owner's approval: in
-   Device Manager, right-click "Intel(R) AI Boost", Disable device, then
+   Device Manager, right-click "Intel(R) NPU", Disable device, then
    Enable device. This needs administrator rights, so only the owner
    does it. Repeat step 3.
 5. **Reboot.** A restart reloads the driver and resets the NPU. Repeat
