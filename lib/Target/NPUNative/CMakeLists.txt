@@ -4,9 +4,10 @@
 #
 # The native backend of N3 (ADR 0066). NPUNativeElf is the ELF writer and
 # reader, with no MLIR dependency so that npu-objdump can use it for the
-# round trip. NPUNativeEmitter is the encoder of one convolution, also
-# without MLIR; NPUTargetNative reads it from an ovir module behind
-# npu-translate --ovir-to-native.
+# round trip. NPUNativeEmitter is the encoder of one convolution (N3) and
+# the program writer of a network on one to three tiles (N4, ADR 0067),
+# also without MLIR; NPUTargetNative reads either from an ovir module
+# behind npu-translate --ovir-to-native.
 
 add_mlir_library(NPUNativeElf
   Elf.cpp
@@ -23,6 +24,7 @@ add_mlir_library(NPUNativeElf
 
 add_mlir_library(NPUNativeEmitter
   Emitter.cpp
+  Program.cpp
 
   PARTIAL_SOURCES_INTENDED
 

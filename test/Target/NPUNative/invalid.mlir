@@ -61,16 +61,6 @@ func.func @main(%x: tensor<1x16x4x4xf16>) -> tensor<2x16x4x4xf16> {
 // -----
 
 func.func @main(%x: tensor<1x16x4x4xf16>) -> tensor<1x16x4x4xf16> {
-  %w = ovir.Constant dense<1.0> : tensor<16x16x1x1xf16>
-  %0 = ovir.Convolution %x, %w {dilations = array<i64: 1, 1>, pads_begin = array<i64: 0, 0>, pads_end = array<i64: 0, 0>, strides = array<i64: 1, 1>} : (tensor<1x16x4x4xf16>, tensor<16x16x1x1xf16>) -> tensor<1x16x4x4xf16>
-  // expected-error @+1 {{'ovir.Convolution' op is a second convolution, and the native emitter writes one DPU layer}}
-  %1 = ovir.Convolution %0, %w {dilations = array<i64: 1, 1>, pads_begin = array<i64: 0, 0>, pads_end = array<i64: 0, 0>, strides = array<i64: 1, 1>} : (tensor<1x16x4x4xf16>, tensor<16x16x1x1xf16>) -> tensor<1x16x4x4xf16>
-  return %1 : tensor<1x16x4x4xf16>
-}
-
-// -----
-
-func.func @main(%x: tensor<1x16x4x4xf16>) -> tensor<1x16x4x4xf16> {
   %b = ovir.Constant dense<1.0> : tensor<1x16x1x1xf16>
   %0 = ovir.Add %x, %b : (tensor<1x16x4x4xf16>, tensor<1x16x1x1xf16>) -> tensor<1x16x4x4xf16>
   // expected-error @+1 {{'ovir.Add' op is a second ovir.Add, and the native emitter covers one bias add}}
@@ -81,9 +71,21 @@ func.func @main(%x: tensor<1x16x4x4xf16>) -> tensor<1x16x4x4xf16> {
 // -----
 
 func.func @main(%x: tensor<1x16x4x4xf16>) -> tensor<1x16x4x4xf16> {
-  // expected-error @+1 {{'ovir.Relu' op is not covered by the native emitter, which covers one ovir.Convolution with an ovir.Constant filter and an optional ovir.Add of an ovir.Constant bias}}
+  // A ReLU sends the module to N4's program writer, which takes one only
+  // after a convolution or the residual add.
+  // expected-error @+1 {{'ovir.Relu' op is a ReLU the program writer does not cover: one after a convolution's bias and scale, or one after the residual add}}
   %0 = ovir.Relu %x : (tensor<1x16x4x4xf16>) -> tensor<1x16x4x4xf16>
   return %0 : tensor<1x16x4x4xf16>
+}
+
+// -----
+
+func.func @main(%x: tensor<1x16x4x4xf16>) -> tensor<1x16x4x4xf16> {
+  %w = ovir.Constant dense<1.0> : tensor<16x16x1x1xf16>
+  %0 = ovir.Convolution %x, %w {dilations = array<i64: 1, 1>, pads_begin = array<i64: 0, 0>, pads_end = array<i64: 0, 0>, strides = array<i64: 1, 1>} : (tensor<1x16x4x4xf16>, tensor<16x16x1x1xf16>) -> tensor<1x16x4x4xf16>
+  // expected-error @+1 {{'other.op' op is not covered by the native emitter, which covers one ovir.Convolution with an ovir.Constant filter and an optional ovir.Add of an ovir.Constant bias}}
+  %1 = "other.op"(%0) : (tensor<1x16x4x4xf16>) -> tensor<1x16x4x4xf16>
+  return %1 : tensor<1x16x4x4xf16>
 }
 
 // -----
