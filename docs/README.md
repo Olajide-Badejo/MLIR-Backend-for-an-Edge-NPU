@@ -26,7 +26,7 @@ with [ARCHITECTURE.md](ARCHITECTURE.md) for how the parts fit together.
 | [MEASUREMENT.md](MEASUREMENT.md) | run the benchmark harness and the regression check (with its reference sections) |
 | [QUANTIZATION.md](QUANTIZATION.md) | calibrate, quantize, guard and evaluate an INT8 model (with its reference sections) |
 | [COST_MODEL.md](COST_MODEL.md) | sweep, calibrate and validate the cost model (with its reference sections) |
-| [OPTION2.md](OPTION2.md) | Option 2: build Intel's NPU compiler from source and use it beside the installed OpenVINO; produce the compiler's view of a blob and decode it with `npu-objdump --decode`; N0's and N1's results and the device recovery steps |
+| [OPTION2.md](OPTION2.md) | Option 2: build Intel's NPU compiler from source and use it beside the installed OpenVINO; produce the compiler's view of a blob and decode it with `npu-objdump --decode`; compile through the hybrid path (`npu-compile --backend hybrid`) and prepare its attended device run; N0's, N1's and N2's results and the device recovery steps |
 
 ## Reference
 

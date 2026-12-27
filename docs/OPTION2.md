@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 
 # Option 2: native code generation
 
-*Diataxis type: how-to (with the N0 and N1 results as reference).*
+*Diataxis type: how-to (with the N0, N1 and N2 results as reference).*
 
 ## What Option 2 is
 
@@ -145,6 +145,12 @@ installed blob apart from the compiler hash and the plugin's trailer
 per member, `<name>.asm.mlir` (the tasks still symbolic) and
 `<name>.elf.mlir` (the final ELF-dialect IR, descriptors as hex).
 
+The import here runs without `--mlir-print-debuginfo`, which holds for
+these seven single-layer members only: for a network with more than one
+layer, Intel's location verifier refuses the module without locations
+(D-0106), so import it with `--mlir-print-debuginfo`, as
+`scripts/n2_hybrid.py` does.
+
 The descriptor hex is read field by field by `descriptor_view.exe`, built
 against the N0 checkout into `C:\dev\n0\work\n1\viewtool` (outside the
 repository) from a Developer Command Prompt or plain cmd:
@@ -196,6 +202,136 @@ relocation is a named error, not a crash (`test/ObjDump/decode-errors.test`).
   register map 11.13.0. A larger network uses more of the same structures
   in ways these members do not (multi-variant groups appear only in the
   depthwise member, for instance).
+
+## N2: the hybrid path
+
+**N2 lowers this project's IR into Intel's IE dialect and lets Intel's
+self-built backend finish the blob. For both N2 models the hybrid blob is
+the installed compiler's blob apart from the 38 bytes of
+`info.compiler.hash`. N2 ran nothing on the NPU; the attended run is
+prepared, dry run only, and waits for the owner's approval of two
+blobs.**
+
+- **The hand-off** (ADR 0065): IE dialect text, in the custom op form
+  Intel's printer writes, with the `net.NetworkInfo` op and a unique fused
+  location on every op. Stage A (`experiments/n2/stage-a.json`) fed
+  Intel's own `--import-IE` text for `mb_conv_c64_h56_k3_f16` back to
+  `vpux-opt`: the custom form with and without locations, and the generic
+  op form with constants in custom form, each gave the installed blob
+  apart from the hash. The fully generic form and Intel's own bytecode
+  are refused (a constant in generic form does not read back), and a
+  module without the network info crashes `vpux-opt`. A module without
+  locations is not a valid hand-off in general: Intel's location
+  verifier refuses `lenet`'s import text without them (D-0106).
+- **The emitter:** `npu-translate --ovir-to-intel-ie` writes the `ovir`
+  module (after ADR 0033's precision policy, the module the serializer
+  reads) as IE text, one op per op: Constant, Convert, Convolution, Add,
+  Relu, MaxPool, Reshape and MatMul. Any other op or type is refused by a
+  named diagnostic. Names follow the serializer, so the network info and
+  the layer names are those Intel's importer reads from the XML.
+- **The models:** `mb_conv_c64_h56_k3_f16` (the stepping stone) and
+  `lenet` (the gate), FP16, `-O0` (`experiments/n2/hybrid.json`; the
+  prediction `experiments/predictions/n2-hybrid-blobs.md`, committed
+  first, is confirmed 2 of 2).
+
+| Model | Installed blob | Hybrid ELF | Packaged hybrid blob | Bytes differing | Decoded fields | IE at entry | After the IE passes |
+|---|---|---|---|---|---|---|---|
+| `mb_conv_c64_h56_k3_f16` | b4bea113..., 118,913 B | 115,632 B, = installed ELF apart from the hash | 000c7d6b..., 118,913 B | 38, all in `info.compiler.hash` | 9,732, all equal | equal | equal |
+| `lenet` | 32ea2db6..., 213,121 B | 210,456 B, = installed ELF apart from the hash | f25b7aad..., 213,121 B | 38, all in `info.compiler.hash` | 19,254, all equal | 3 differences (below) | 6 constants written differently, same values |
+
+  For `lenet`, Intel's importer runs OpenVINO's common optimizations
+  before it creates IE, so its IE differs from the emitter's in three
+  places: each MatMul's weights arrive transposed (`120x400` with
+  `transpose_b`, against the emitter's `400x120`); each MatMul's bias
+  arrives as `1xN`, against `N`; and the Reshape's shape constant stays,
+  unused. After Intel's IE passes (the IR printed before
+  `convert-dynamic-quant-to-VPU-NCE`, the first pass after IE) every line
+  is equal except six fully connected constants, whose base array and
+  lazy transformation list differ (the emitter's carry a leading
+  `#const.Transpose`, its biases `#const.Reshape<[1, 1, 1, N]>` and a
+  transpose). The final types are equal, and evaluating the
+  transformations shows each pair holds the same values, so every pass
+  below IE sees the same thing; the blobs confirm it. For the convolution
+  the two IE modules are equal line for line apart from names. The
+  importer route with locations gives the installed ELF apart from the
+  hash for both models.
+- **The default path is unchanged:** npu-compile's default backend gives
+  P4's blobs byte for byte for `mb_conv_c64_h56_k3_f16`, `lenet`,
+  `mb_conv_c24_h56_k1_f16`, `mb_pooling_max_c64_h112_k3s2_f16` and
+  `resnet_block` (`experiments/n2/default-path.json`).
+- **What it does not show:** two models, FP16, `-O0`, the 5010. The eight
+  ops are what these two need; a model with another op is refused, not
+  compiled. INT8 and the `-O1` and `-O2` IR are not covered.
+
+### How to compile through the hybrid path
+
+It needs the N0 build (the build recipe, below). From `python/`:
+
+```
+..\.venv\Scripts\python -m npu_compile ..\.suite-cache\onnx\synthetic\lenet.onnx ^
+  --out-dir C:\dev\n0\work\n2\try --mode offline --level O0 --backend hybrid
+```
+
+`--backend hybrid` works offline only. It lowers as the default backend
+does, writes `NAME.ie.mlir` with `npu-translate --ovir-to-intel-ie`,
+runs the self-built `vpux-opt --platform=NPU5010 --default-hw-mode
+--lower-VPUIP-to-ELF="workload-management-mode=FWLM_V1_PAGES
+workload-management-barrier-programming-mode=ALL_BARRIER_DMAS_SCHEDULED"`
+and `vpux-translate --platform=NPU5010 --export-ELF` with the NPU hidden
+from their process, and writes the bare ELF as `NAME.blob` and the
+manifest (`npu-compile-manifest/1+hybrid`). The tools are found through
+`NPU_INTEL_TOOLS_DIR` (default
+`C:\dev\n0\src\openvino\bin\intel64\Release`) and TBB through
+`NPU_INTEL_TBB_DIR`; without them it exits 3. `--intel-tools DIR` names
+the tools' directory on the command line.
+
+The comparison against the installed compiler, the IR level view and
+the default path check:
+
+```
+.venv\Scripts\python scripts\n2_hybrid.py stage-a --work-dir C:\dev\n0\work\n2\stage-a
+.venv\Scripts\python scripts\n2_hybrid.py compile --work-dir C:\dev\n0\work\n2\compile
+.venv\Scripts\python scripts\n2_hybrid.py default-path --work-dir C:\dev\n0\work\n2\default
+```
+
+`compile` writes, per model, the installed blob, the hybrid ELF and the
+packaged hybrid blob (the ELF in the installed blob's plugin container,
+which is what npu-run loads) under `C:\dev\n0\work\n2\compile`, and the
+record to `experiments/n2/hybrid.json`.
+
+### The attended run (prepared, not run)
+
+No run is needed to know what the blobs contain: both are code identical
+to the installed blobs. The run would confirm on the device that the
+hybrid path's blobs compute what the installed ones compute; it is the
+owner's call. The blobs, for the owner's approval:
+
+| Member | File | sha256 | Bytes | Code equals installed |
+|---|---|---|---|---|
+| `mb_conv_c64_h56_k3_f16` | `C:\dev\n0\work\n2\compile\mb_conv_c64_h56_k3_f16.hybrid.blob` | `000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e` | 118,913 | yes (it is the N0 blob that already ran) |
+| `lenet` | `C:\dev\n0\work\n2\compile\lenet.hybrid.blob` | `f25b7aadba9dea33dd733e67beda539f9b45edc10dd59dd98740532c4796088b` | 213,121 | yes, apart from `info.compiler.hash` |
+
+The dry run (no device; prints the guard and the 18 npu-run commands):
+
+```
+.venv\Scripts\python scripts\n2_device_run.py --blobs C:\dev\n0\work\n2\compile ^
+  --work C:\dev\n0\work\n2\device ^
+  --approved 000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e f25b7aadba9dea33dd733e67beda539f9b45edc10dd59dd98740532c4796088b ^
+  --dry-run
+```
+
+The real run is the same command without `--dry-run`, from a clean tree,
+on AC power, with the owner at the laptop. The guard refuses a member
+unless the installed blob is P4's known-good blob at `-O0`, the hybrid
+blob's sha256 is in `--approved`, and npu-objdump reads the hybrid blob
+whole with its descriptors decoded. Then, per member, npu-run runs the
+installed blob, the hybrid blob and the installed blob again, each on
+three seeded inputs, every call under npu-run's timeouts and a process
+timeout. Identical code is checked bit for bit; new code would be checked
+against the reference interpreter, with both blobs within tolerance. It
+stops at the first failure, prints the recovery steps below and writes
+the partial record to `experiments/n2/device-run.json`. The prediction
+is `experiments/predictions/n2-device-run.md`, committed first.
 
 ## The build recipe
 
@@ -389,7 +525,8 @@ NPU answers again:
    committed measurement rests on.
 
 N0-C ran one self-built blob on the NPU, attended and with the owner's
-approval, and needed none of this. N1 ran nothing on the NPU: it only
-compiled, and the self-built tools ran with the NPU hidden from their
-process. The steps above are unchanged and current for the driver
-32.0.100.4841.
+approval, and needed none of this. N1 and N2 ran nothing on the NPU: they
+only compiled, and the self-built tools ran with the NPU hidden from their
+process. N2's attended run (`scripts/n2_device_run.py`) prints these steps
+when it stops at a failure. The steps above are unchanged and current for
+the driver 32.0.100.4841.

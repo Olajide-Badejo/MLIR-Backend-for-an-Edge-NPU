@@ -11,6 +11,44 @@ owner's decision at N0 (2026-12-25): the backend is additive and opt-in,
 and nothing in 3.0.0 breaks. The minor number is assigned when an N phase
 is released.
 
+### Phase N2: the hybrid path, this project's IR finished by Intel's backend
+
+- **`npu-translate --ovir-to-intel-ie`** (`lib/Target/IntelIE`, ADR 0065):
+  writes the `ovir` module as Intel's IE dialect text in the custom op
+  form, with the network info, the serializer's layer names and a unique
+  fused location on every op. It covers Constant, Convert, Convolution,
+  Add, Relu, MaxPool, Reshape and MatMul and refuses anything else by a
+  named diagnostic (lit tests for every op and every refusal under
+  `test/Target/IntelIE`).
+- **`npu-compile --backend hybrid`** (opt in, offline only): the emitter,
+  then the self-built `vpux-opt` and `vpux-translate` with the NPU hidden,
+  writing the bare ELF and a `npu-compile-manifest/1+hybrid` manifest.
+  `--intel-tools`, `NPU_INTEL_TOOLS_DIR` and `NPU_INTEL_TBB_DIR` locate
+  the N0 build. The default backend is unchanged byte for byte for five
+  members (`experiments/n2/default-path.json`).
+- **The hand-off proved with Intel's own text first**
+  (`scripts/n2_hybrid.py stage-a`, `experiments/n2/stage-a.json`): IE
+  text in custom form, with or without locations, gives the installed
+  blob apart from `info.compiler.hash`; the generic form and Intel's own
+  bytecode are refused, and a module without network info crashes
+  `vpux-opt`.
+- **Both N2 models reproduced through the hybrid path**
+  (`scripts/n2_hybrid.py compile`, `experiments/n2/hybrid.json`):
+  `mb_conv_c64_h56_k3_f16` and `lenet` at `-O0` give the installed blob
+  apart from the 38 bytes of `info.compiler.hash`, every decoded
+  descriptor field equal; every IR difference from Intel's importer is
+  explained. The prediction, committed first, is confirmed 2 of 2.
+- **The attended run, prepared and dry run only**
+  (`scripts/n2_device_run.py`, prediction
+  `experiments/predictions/n2-device-run.md`): guarded by the installed
+  blob being known good, the hybrid sha256 being approved on the command
+  line and npu-objdump reading the blob whole; installed, hybrid,
+  installed again on three seeded inputs; it stops at the first failure
+  and prints the recovery steps. Two blobs await the owner's approval. N2
+  ran nothing on the NPU.
+- **D-0106**: an IE module without locations is not a valid hand-off for
+  a multi-layer network; the N1 route's note says so.
+
 ### Phase N1: hardware notes for the NPU 5010, and a descriptor decoder
 
 - **`docs/HARDWARE_NOTES.md`**: how Intel's public compiler programs the

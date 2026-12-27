@@ -31,6 +31,7 @@ python -m npu_compile MODEL.onnx --out-dir DIR [--name NAME]
     [--repeats N] [--level O0|O1|O2]
     [--quantize CALIBRATION.json --quantize-config CONFIG [--keep-float A,B]]
     [--no-fold-hard-sigmoid]
+    [--backend openvino|hybrid [--intel-tools DIR]]
 ```
 
 Run from `python/` (or with `python/` on `PYTHONPATH`); the C++ tools are
@@ -49,10 +50,32 @@ then `$NPU_TOOLS_DIR`, then `build/bin`, then `PATH`.
 | `--quantize-config CONFIG` | The calibration configuration, `<method>-<symmetry>`; goes with `--quantize`. |
 | `--keep-float A,B` | Ops the mixed precision policy keeps float (ADR 0057); needs `--quantize`. |
 | `--no-fold-hard-sigmoid` | At `O2`, leave hard sigmoids alone (the leave one out ablation of ADR 0060). |
+| `--backend` | `openvino` (the default): OpenVINO's NPU plugin compiles the IR, as below. `hybrid` (N2, ADR 0065, offline only): the IE emitter and Intel's self-built backend; see "The hybrid backend". |
+| `--intel-tools DIR` | With `--backend hybrid`: the directory of the self-built `vpux-opt` and `vpux-translate` (default `$NPU_INTEL_TOOLS_DIR`, then the N0 build). |
 
 Exit status: 0 compiled; 1 a stage failed, and the message names the
-stage (`name`, `lower`, `serialize`, `compile`); 3 the OpenVINO install has
-no NPU compiler that loads (the Linux wheel, D-0075).
+stage (`name`, `lower`, `serialize`, `compile`); 2 a usage error (for
+example `--intel-tools` without `--backend hybrid`, or `hybrid` with a
+mode other than `offline`); 3 the OpenVINO install has no NPU compiler
+that loads (the Linux wheel, D-0075), or, with `--backend hybrid`, the
+self-built tools are not found.
+
+### The hybrid backend
+
+`--backend hybrid` lowers exactly as the default backend does, then,
+instead of serializing to OpenVINO IR, writes the `ovir` module as Intel's
+IE dialect text (`NAME.ie.mlir`, `npu-translate --ovir-to-intel-ie`) and
+runs the self-built `vpux-opt --platform=NPU5010 --default-hw-mode
+--lower-VPUIP-to-ELF` and `vpux-translate --export-ELF` on it, with the
+NPU hidden from their process. `NAME.blob` is the bare ELF (the driver
+loads it as it is; the OpenVINO plugin's container is not added), beside
+`NAME.hybrid.elf.mlir`. The manifest's schema is
+`npu-compile-manifest/1+hybrid`; it adds `backend`, the Intel tools'
+sha256 and the commands, and records that no device was queried. It needs
+the N0 build (`docs/OPTION2.md`); the emitter covers Constant, Convert,
+Convolution, Add, Relu, MaxPool, Reshape and MatMul and refuses any other
+op by name. The default backend is unchanged by it, byte for byte
+(`experiments/n2/default-path.json`).
 
 ### What OpenVINO is told
 
@@ -109,6 +132,16 @@ npu-translate --ovir-to-ir --ir-weights=NAME.bin NAME.ovir.mlir -o NAME.xml
 
 Writes OpenVINO IR version 11 (ADR 0035). `--ir-weights` is required.
 The output is deterministic: the same module gives the same two files.
+
+```
+npu-translate --ovir-to-intel-ie NAME.ovir.mlir -o NAME.ie.mlir
+```
+
+Writes the same module as Intel's IE dialect text for the hybrid backend
+(ADR 0065): `module @main` with a `net.NetworkInfo` op and one IE op or
+`const.Declare` per `ovir` op, with the serializer's layer names and a
+unique fused location on each. A module it does not cover is refused by
+a named diagnostic and nothing is written.
 
 ## Running a model on the NPU and checking it
 
