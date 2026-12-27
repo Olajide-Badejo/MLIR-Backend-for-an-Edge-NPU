@@ -107,13 +107,15 @@ RECOVERY_STEPS = (
     "1. Stop everything that uses the NPU: close any Python, npu-run or "
     "OpenVINO process still running (Task Manager, Details).",
     "2. See whether Windows still sees the device: Device Manager, Neural "
-    'processors, "Intel(R) AI Boost". A yellow mark or code 43 means the '
-    "driver gave up on it.",
+    'processors, "Intel(R) NPU" (called Intel(R) AI Boost by some driver '
+    "versions). A yellow mark or code 43 means the driver gave up on it. "
+    "The driver may reset the device on its own (it did in N4-C); with no "
+    "mark, go to step 3.",
     "3. Check it answers: .venv\\Scripts\\python scripts\\npu_agreement.py "
     "--suite --members lenet --json %TEMP%\\npu-check.json (exit 3 is a "
     "timeout). If it passes, the NPU is back.",
-    "4. With the owner's approval: Device Manager, right-click \"Intel(R) AI "
-    'Boost", Disable device, then Enable device (administrator rights). '
+    "4. With the owner's approval: Device Manager, right-click \"Intel(R) "
+    'NPU", Disable device, then Enable device (administrator rights). '
     "Repeat step 3.",
     "5. Reboot. Repeat step 3.",
     "6. If it still does not answer, note the driver version (Device "

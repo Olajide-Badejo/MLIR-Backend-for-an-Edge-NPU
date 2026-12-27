@@ -167,6 +167,51 @@ TEST(NativeNetwork, TracesEveryValueWithARule) {
   }
 }
 
+/// The value the trace gives for `where`, or -1.
+int64_t traced(const NativeBlob &blob, const std::string &where) {
+  for (const TraceEntry &entry : blob.trace)
+    if (entry.where == where)
+      return int64_t(entry.value);
+  return -1;
+}
+
+// D-0113: on every tile, each convolution's IDU workload is the input band
+// its output band needs: two rows more than it writes, less the pads it
+// uses at the tensor's edges. N4-C lost the device on a blob that wrote
+// the output band's rows instead.
+TEST(NativeNetwork, ReadsTheInputBandEachOutputBandNeeds) {
+  auto blob = emitNetwork(block(), 3);
+  ASSERT_THAT_EXPECTED(blob, llvm::Succeeded());
+  unsigned convs = 0;
+  for (unsigned t = 0; t < 3; ++t)
+    for (unsigned i = 1; i <= 2; ++i) {
+      const std::string var = "task.dpu.variant." + std::to_string(t) + ".0[" +
+                              std::to_string(i) + "] ";
+      const int64_t rows = traced(*blob, var + "te_end0.te_end_y") + 1;
+      const int64_t up = traced(*blob, var + "workload_size1.pad_count_up");
+      const int64_t down = traced(*blob, var + "workload_size1.pad_count_down");
+      ASSERT_GT(rows, 0) << var;
+      ASSERT_GE(up, 0) << var;
+      ASSERT_GE(down, 0) << var;
+      EXPECT_EQ(traced(*blob, var + "workload_size0.workload_size_y"),
+                rows + 2 - up - down)
+          << var;
+      EXPECT_EQ(traced(*blob, var + "workload_size0.workload_size_x"), 8)
+          << var;
+      EXPECT_EQ(traced(*blob, var + "workload_size1.workload_size_z"), 16)
+          << var;
+      ++convs;
+    }
+  EXPECT_EQ(convs, 6u);
+  // The middle tile uses no pad: its first convolution reads four rows
+  // more than its band of two output rows.
+  EXPECT_EQ(traced(*blob, "task.dpu.variant.1.0[1] "
+                          "workload_size0.workload_size_y"),
+            traced(*blob, "task.dpu.variant.1.0[2] "
+                          "workload_size0.workload_size_y") +
+                2);
+}
+
 TEST(NativeNetwork, WritesTheScaleAndTheReLU) {
   Network plain = block();
   plain.convs[1].scale.clear();

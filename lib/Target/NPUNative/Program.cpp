@@ -1055,14 +1055,27 @@ Desc Writer::variant(unsigned tile, unsigned index, const Dpu &t, bool last) {
             "PLAN-12: VC dpu_variant_rewriter.cpp:69-71");
   enc.set(d, "offset_addr", "dense_se", 1,
           "IDUSEDense, " + std::string(kRuleLower40));
-  enc.set(d, "workload_start0", "workload_start_x", 0, kRuleLower40);
-  enc.set(d, "workload_start0", "workload_start_y", 0, kRuleLower40);
-  enc.set(d, "workload_start1", "workload_start_z", 0, kRuleLower40);
-  enc.set(d, "workload_size0", "workload_size_x", t.outX, kRuleLower40);
-  enc.set(d, "workload_size0", "workload_size_y", t.outY, kRuleLower40);
-  enc.set(d, "workload_size1", "workload_size_z", alignUp(t.outZ, 16),
-          kRuleLower40);
+  // The IDU workload is the input the variant reads (D-0113). For a
+  // convolution, the rows and columns of its tile's input band that its
+  // output band needs (the whole band: PLAN-20 cut it to those rows), and
+  // all its input channels; the permute's and the add's input and output
+  // views are the same.
   const bool conv = t.kind == DpuKind::Conv;
+  InputRange rx{0, t.inX, 0, 0}, ry{0, t.inY, 0, 0};
+  if (conv) {
+    const NetConv &c = n.convs[t.conv];
+    rx = inputForOutput(0, t.outX, c.kernelW, c.strideW, t.inX, c.padLeft,
+                        c.padRight);
+    ry = inputForOutput(0, t.outY, c.kernelH, c.strideH, t.inY, t.padTop,
+                        t.padBottom);
+  }
+  enc.set(d, "workload_start0", "workload_start_x", rx.begin, kRuleIduWorkload);
+  enc.set(d, "workload_start0", "workload_start_y", ry.begin, kRuleIduWorkload);
+  enc.set(d, "workload_start1", "workload_start_z", 0, kRuleIduWorkload);
+  enc.set(d, "workload_size0", "workload_size_x", rx.size, kRuleIduWorkload);
+  enc.set(d, "workload_size0", "workload_size_y", ry.size, kRuleIduWorkload);
+  enc.set(d, "workload_size1", "workload_size_z", alignUp(t.inZ, 16),
+          kRuleIduWorkload);
   if (conv) {
     const NetConv &c = n.convs[t.conv];
     // The band's pads (PLAN-20): the layer's at the tensor's edges only.

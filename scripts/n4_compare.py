@@ -23,6 +23,16 @@
     the structure; its device items wait for the attended run.
 ``default-path`` (``experiments/n4/default-path.json``)
     N2's check of the default path's blobs against P4's, run on the N4 tree.
+``fixed`` (``experiments/n4/fixed-blobs.json``)
+    N4-C: the blobs the writer writes after D-0113's fix (``emit`` into
+    another work directory) against N4's blobs they replace, the one-tile
+    blob that ran in N4-C and the two three-tile blobs, the first of which
+    lost the device: their sha256 and sizes, every byte and decoded field
+    that differs, and N4's validator on both (``scripts/n4_validate.py``,
+    whose ``idu_workloads`` check fails on the blobs D-0113 broke). It
+    names the prediction of the next attended run
+    (``experiments/predictions/n4c-device-run.md``) and refuses to compare
+    before that prediction is committed.
 
 The categories of a differing field (``FIELD_CATEGORIES``) and the reasons a
 section differs (``SECTION_REASONS``) are the whole of what the comparison
@@ -31,8 +41,9 @@ accepts; each states the plan choice behind it and where the rule is.
 Usage::
 
     python scripts/n4_compare.py emit [--work-dir DIR]
-    python scripts/n4_compare.py compare [--work-dir DIR] [--out PATH]
+    python scripts/n4_compare.py compare [--work-dir DIR] [--emit-dir DIR] [--out PATH]
     python scripts/n4_compare.py default-path --work-dir DIR [--out PATH]
+    python scripts/n4_compare.py fixed --emit-dir DIR [--work-dir DIR] [--out PATH]
 
 No blob is written into the repository and nothing runs on the NPU.
 """
@@ -53,12 +64,16 @@ from typing import Any
 
 import n3_compare
 import n3_validate
+import n4_validate
 
 REPO = Path(__file__).resolve().parents[1]
 WORK = Path("C:/dev/n0/work/n4")
 OUT_DIR = REPO / "experiments" / "n4"
 PREDICTION = REPO / "experiments" / "predictions" / "n4-multi-tile-network.md"
 PREDICTION_ID = "n4-multi-tile-network"
+#: The prediction of N4-C's second attended run, committed before the
+#: fixed blobs are compared with anything.
+N4C_PREDICTION_ID = "n4c-device-run"
 
 NETWORK = "resnet_block"
 LAYER = "mb_conv_c64_h56_k3_f16"
@@ -564,18 +579,19 @@ def emit(args: argparse.Namespace) -> int:
     return 0
 
 
-def blob_path(work: Path, name: str) -> Path:
+def blob_path(work: Path, name: str, emit_dir: Path | None = None) -> Path:
     member = BLOBS[name][0]
-    return work / "emit" / name / f"{member}.blob"
+    return (emit_dir or work / "emit") / name / f"{member}.blob"
 
 
 def compare(args: argparse.Namespace) -> int:
     started = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
     work: Path = args.work_dir
+    emit_dir: Path | None = args.emit_dir
     objdump: Path = args.objdump
     blobs: dict[str, Any] = {}
     for name, (member, tiles) in BLOBS.items():
-        path = blob_path(work, name)
+        path = blob_path(work, name, emit_dir)
         manifest = json.loads(
             (path.parent / f"{member}.manifest.json").read_text("utf-8")
         )
@@ -593,7 +609,7 @@ def compare(args: argparse.Namespace) -> int:
     for stage, (name, ref, what) in STAGES.items():
         entry = compare_stage(
             stage,
-            blob_path(work, name),
+            blob_path(work, name, emit_dir),
             work / "ref" / REFERENCES[ref],
             objdump,
             BLOBS[name][1],
@@ -601,7 +617,9 @@ def compare(args: argparse.Namespace) -> int:
         entry["what"] = what
         stages[stage] = entry
     stages["E"]["against_stage_c"] = same_tasks(
-        blob_path(work, f"{NETWORK}.t1"), blob_path(work, f"{NETWORK}.t3"), objdump
+        blob_path(work, f"{NETWORK}.t1", emit_dir),
+        blob_path(work, f"{NETWORK}.t3", emit_dir),
+        objdump,
     )
     unexplained = {s: e["unexplained"] for s, e in stages.items() if e["unexplained"]}
     if not stages["E"]["against_stage_c"]["same_tasks"]:
@@ -620,6 +638,11 @@ def compare(args: argparse.Namespace) -> int:
             },
             "device_items": "open: they wait for the attended run (scripts/n4_device_run.py)",
         },
+        "blobs_from": (
+            "N4's emit directory"
+            if emit_dir is None
+            else "another emit directory: the blobs after D-0113's fix (N4-C)"
+        ),
         "blobs": blobs,
         "categories": {name: why for name, _, why in FIELD_CATEGORIES},
         "stages": stages,
@@ -647,6 +670,113 @@ def default_path(args: argparse.Namespace) -> int:
     return code
 
 
+def field_differences(a: dict[str, Any], b: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every decoded field that differs between two decodes of the same
+    record set, or the record kinds whose records differ in number."""
+    ka, kb = descriptors(a), descriptors(b)
+    found: list[dict[str, Any]] = []
+    for kind in sorted(set(ka) | set(kb)):
+        xa, xb = ka.get(kind, []), kb.get(kind, [])
+        if [(d["section"], d["index"]) for d in xa] != [
+            (d["section"], d["index"]) for d in xb
+        ]:
+            found.append({"kind": kind, "records": [len(xa), len(xb)]})
+            continue
+        for x, y in zip(xa, xb, strict=True):
+            for f in sorted(set(x["fields"]) | set(y["fields"])):
+                u, v = x["fields"].get(f), y["fields"].get(f)
+                if u != v:
+                    found.append(
+                        {
+                            "where": f"{x['section']}[{x['index']}]",
+                            "field": f,
+                            "n4": u,
+                            "n4c": v,
+                        }
+                    )
+    return found
+
+
+def validation(path: Path, objdump: Path) -> dict[str, Any]:
+    entry = n4_validate.validate_file(path, None, objdump)
+    checks = entry.get("checks", {})
+    return {
+        "ok": entry["ok"],
+        "failed": {n: c["problems"] for n, c in checks.items() if not c["ok"]},
+        "idu_workloads_notes": checks.get("idu_workloads", {}).get("notes", []),
+    }
+
+
+def fixed(args: argparse.Namespace) -> int:
+    sys.path.insert(0, str(REPO / "python"))
+    from npu_bench import predictions
+
+    landed = predictions.landing_sha(N4C_PREDICTION_ID)
+    if landed is None:
+        raise SystemExit(
+            f"experiments/predictions/{N4C_PREDICTION_ID}.md is not committed: "
+            "the fixed blobs are not compared before their prediction"
+        )
+    started = datetime.datetime.now(datetime.UTC).isoformat(timespec="seconds")
+    objdump: Path = args.objdump
+    entries: dict[str, Any] = {}
+    for name in BLOBS:
+        old, new = blob_path(args.work_dir, name), blob_path(
+            args.work_dir, name, args.emit_dir
+        )
+        a, b = old.read_bytes(), new.read_bytes()
+        fields = field_differences(
+            n3_validate.decode(old, objdump), n3_validate.decode(new, objdump)
+        )
+        entries[name] = {
+            "n4": {
+                "sha256": n3_compare.sha256_bytes(a),
+                "bytes": len(a),
+                "validator": validation(old, objdump),
+            },
+            "n4c": {
+                "sha256": n3_compare.sha256_bytes(b),
+                "bytes": len(b),
+                "validator": validation(new, objdump),
+            },
+            "unchanged": a == b,
+            "differing_bytes": sum(x != y for x, y in zip(a, b, strict=False))
+            + abs(len(a) - len(b)),
+            "differing_fields": fields,
+            "only_idu_workloads": all(
+                f.get("field", "").startswith(("workload_size", "workload_start"))
+                for f in fields
+            ),
+        }
+    document = {
+        "schema": "n4c-fixed-blobs/1",
+        "what": "N4-C: the writer's blobs after D-0113's fix against N4's",
+        "started_utc": started,
+        "git_sha": git("rev-parse", "HEAD"),
+        "prediction": {
+            "id": N4C_PREDICTION_ID,
+            "sha": landed,
+            "committed": git(
+                "log",
+                "-1",
+                "--format=%cI",
+                "--",
+                f"experiments/predictions/{N4C_PREDICTION_ID}.md",
+            ),
+        },
+        "npu_objdump_sha256": n3_validate.sha256_file(objdump),
+        "blobs": entries,
+    }
+    n3_compare.write(document, args.out or OUT_DIR / "fixed-blobs.json")
+    for name, entry in entries.items():
+        print(
+            f"{name}: {entry['n4']['sha256'][:8]} -> {entry['n4c']['sha256'][:8]}, "
+            f"{len(entry['differing_fields'])} fields, "
+            f"validator {entry['n4']['validator']['ok']} -> {entry['n4c']['validator']['ok']}"
+        )
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     sub = parser.add_subparsers(dest="command", required=True)
@@ -654,11 +784,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     e.add_argument("--work-dir", type=Path, default=WORK)
     c = sub.add_parser("compare", help="Stages C to E against the references")
     c.add_argument("--work-dir", type=Path, default=WORK)
+    c.add_argument(
+        "--emit-dir",
+        type=Path,
+        help="the writer's blobs, if not WORK/emit (the references stay in WORK/ref)",
+    )
     c.add_argument("--objdump", type=Path, default=n3_validate.OBJDUMP)
     c.add_argument("--out", type=Path)
     d = sub.add_parser("default-path", help="default-path blobs against P4's")
     d.add_argument("--work-dir", type=Path, required=True)
     d.add_argument("--out", type=Path)
+    f = sub.add_parser("fixed", help="N4-C: the fixed blobs against N4's")
+    f.add_argument("--work-dir", type=Path, default=WORK, help="N4's blobs in emit/")
+    f.add_argument("--emit-dir", type=Path, required=True, help="the fixed blobs")
+    f.add_argument("--objdump", type=Path, default=n3_validate.OBJDUMP)
+    f.add_argument("--out", type=Path)
     args = parser.parse_args(argv)
     if Path(n3_validate.NO_DRIVER).exists():
         raise SystemExit(f"{n3_validate.NO_DRIVER} must not exist: it hides the NPU")
@@ -666,6 +806,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return emit(args)
     if args.command == "compare":
         return compare(args)
+    if args.command == "fixed":
+        return fixed(args)
     return default_path(args)
 
 

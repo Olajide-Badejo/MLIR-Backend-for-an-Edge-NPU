@@ -11,6 +11,41 @@ owner's decision at N0 (2026-12-25): the backend is additive and opt-in,
 and nothing in 3.0.0 breaks. The minor number is assigned when an N phase
 is released.
 
+### N4-C: the attended run lost the device, and D-0113
+
+- **The attended run** (owner's approval of four sha256 values, owner at
+  the laptop): calls 1 to 12 passed (the installed blobs, Intel's one-tile
+  network reference and the writer's one-tile network, three seeds each,
+  every output within tolerance, the one-tile ratio 0.807 inside its
+  bracket); call 13, the writer's `mb_conv` on three tiles, lost the
+  device (`ZE_RESULT_ERROR_DEVICE_LOST` after about 61 s). The device came
+  back without intervention and the health check passed. The partial
+  record (`experiments/n4/device-run.json`, sha256 f392fa3b...) is
+  committed unedited, and the 12 calls are evaluated offline
+  (`scripts/n4_partial_eval.py`,
+  `experiments/n4/device-run-partial-eval.json`). The prediction
+  `n4-multi-tile-network` is falsified.
+- **D-0113** (`docs/DEFECT_LOG.md`, HARDWARE_NOTES PLAN-22): a variant's
+  IDU workload is the input range its output needs, clipped to the input;
+  N4's writer and N3's emitter wrote the output's range. Both now take it
+  from one rule (`inputForOutput` in `lib/Target/NPUNative/Encoding.h`),
+  and N3's emitter writes the clipped pads. The one-tile blobs (2059872b,
+  N3's 5e0263b9) and the default path are unchanged
+  (`experiments/n4/default-path-n4c.json`); the three-tile blobs change in
+  their `workload_size_y` fields only (`experiments/n4/fixed-blobs.json`).
+- **The validator** gains a sixth check, `idu_workloads`: it fails on the
+  blob that lost the device and passes on 32 Intel blob files, the fixed
+  blobs and N3's (`experiments/n4/validator.json`); two mutation tests and
+  one on the failed blob.
+- **The second attended run, prepared** (`scripts/n4c_device_run.py`,
+  prediction `experiments/predictions/n4c-device-run.md`, committed before
+  the fixed blobs were compared): N4's order and checks with the two fixed
+  three-tile blobs, the record in `experiments/n4/device-run-2.json`. Only
+  its dry run ran; the two fixed blobs wait for the owner's approval
+  (`docs/PHASE_STATE.md`).
+- **Device recovery** (`docs/OPTION2.md`, `scripts/n2_device_run.py`): the
+  driver may reset the device on its own; check Device Manager first.
+
 ### Phase N4: the program writer, a small network and the three tiles
 
 - **`npu-translate --ovir-to-native --native-tiles=N`** and

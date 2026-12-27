@@ -1,0 +1,169 @@
+{
+  "schema": "n4c-fixed-blobs/1",
+  "what": "N4-C: the writer's blobs after D-0113's fix against N4's",
+  "started_utc": "2026-12-27T17:20:03+00:00",
+  "git_sha": "2ae11b1a8f186c98677536e914ad4d14d39e9f47",
+  "prediction": {
+    "id": "n4c-device-run",
+    "sha": "2ae11b1a8f186c98677536e914ad4d14d39e9f47",
+    "committed": "2026-12-27T18:19:24+01:00"
+  },
+  "npu_objdump_sha256": "5dd405e9b4155199ced4be4f2d909412c431ea9da61bb098cacb6ad24c6bce97",
+  "blobs": {
+    "resnet_block.t1": {
+      "n4": {
+        "sha256": "2059872b068084080e955b7716d0d38b60e7826642db310833cfd9804b67bfca",
+        "bytes": 49152,
+        "validator": {
+          "ok": true,
+          "failed": {},
+          "idu_workloads_notes": [
+            "4 variants checked"
+          ]
+        }
+      },
+      "n4c": {
+        "sha256": "2059872b068084080e955b7716d0d38b60e7826642db310833cfd9804b67bfca",
+        "bytes": 49152,
+        "validator": {
+          "ok": true,
+          "failed": {},
+          "idu_workloads_notes": [
+            "4 variants checked"
+          ]
+        }
+      },
+      "unchanged": true,
+      "differing_bytes": 0,
+      "differing_fields": [],
+      "only_idu_workloads": true
+    },
+    "mb_conv_c64_h56_k3_f16.t3": {
+      "n4": {
+        "sha256": "189463a60d52ab2d326156728a39f679396169a62b3058bcd434e00bc1eec0e8",
+        "bytes": 118784,
+        "validator": {
+          "ok": false,
+          "failed": {
+            "idu_workloads": [
+              "task.dpu.variant.0.0[1] reads 19 input y for 19 output y (kernel 3, stride 1, pads 1): the input its output needs is 20",
+              "task.dpu.variant.1.0[1] reads 18 input y for 18 output y (kernel 3, stride 1, pads 0): the input its output needs is 20",
+              "task.dpu.variant.2.0[1] reads 19 input y for 19 output y (kernel 3, stride 1, pads 1): the input its output needs is 20"
+            ]
+          },
+          "idu_workloads_notes": [
+            "6 variants checked"
+          ]
+        }
+      },
+      "n4c": {
+        "sha256": "ca7f3cfea904d3ebed6ce65db85bd19a56ab25a4ed57d2fdeb981298c8733d59",
+        "bytes": 118784,
+        "validator": {
+          "ok": true,
+          "failed": {},
+          "idu_workloads_notes": [
+            "6 variants checked"
+          ]
+        }
+      },
+      "unchanged": false,
+      "differing_bytes": 6,
+      "differing_fields": [
+        {
+          "where": "task.dpu.variant.0.0[1]",
+          "field": "workload_size0.workload_size_y",
+          "n4": 19,
+          "n4c": 20
+        },
+        {
+          "where": "task.dpu.variant.1.0[1]",
+          "field": "workload_size0.workload_size_y",
+          "n4": 18,
+          "n4c": 20
+        },
+        {
+          "where": "task.dpu.variant.2.0[1]",
+          "field": "workload_size0.workload_size_y",
+          "n4": 19,
+          "n4c": 20
+        }
+      ],
+      "only_idu_workloads": true
+    },
+    "resnet_block.t3": {
+      "n4": {
+        "sha256": "7fc840d4345856b3f184b21f70552505039693cf805596510a4dbdc3994dc072",
+        "bytes": 57344,
+        "validator": {
+          "ok": false,
+          "failed": {
+            "idu_workloads": [
+              "task.dpu.variant.0.0[1] reads 3 input y for 3 output y (kernel 3, stride 1, pads 1): the input its output needs is 4",
+              "task.dpu.variant.0.0[2] reads 2 input y for 2 output y (kernel 3, stride 1, pads 1): the input its output needs is 3",
+              "task.dpu.variant.1.0[1] reads 4 input y for 4 output y (kernel 3, stride 1, pads 0): the input its output needs is 6",
+              "task.dpu.variant.1.0[2] reads 2 input y for 2 output y (kernel 3, stride 1, pads 0): the input its output needs is 4",
+              "task.dpu.variant.2.0[1] reads 5 input y for 5 output y (kernel 3, stride 1, pads 1): the input its output needs is 6",
+              "task.dpu.variant.2.0[2] reads 4 input y for 4 output y (kernel 3, stride 1, pads 1): the input its output needs is 5"
+            ]
+          },
+          "idu_workloads_notes": [
+            "12 variants checked"
+          ]
+        }
+      },
+      "n4c": {
+        "sha256": "716b4aa0fb7d48ead5319c96afe4789458929cbc0787387c8b7ec8b92bbc6bd0",
+        "bytes": 57344,
+        "validator": {
+          "ok": true,
+          "failed": {},
+          "idu_workloads_notes": [
+            "12 variants checked"
+          ]
+        }
+      },
+      "unchanged": false,
+      "differing_bytes": 8,
+      "differing_fields": [
+        {
+          "where": "task.dpu.variant.0.0[1]",
+          "field": "workload_size0.workload_size_y",
+          "n4": 3,
+          "n4c": 4
+        },
+        {
+          "where": "task.dpu.variant.0.0[2]",
+          "field": "workload_size0.workload_size_y",
+          "n4": 2,
+          "n4c": 3
+        },
+        {
+          "where": "task.dpu.variant.1.0[1]",
+          "field": "workload_size0.workload_size_y",
+          "n4": 4,
+          "n4c": 6
+        },
+        {
+          "where": "task.dpu.variant.1.0[2]",
+          "field": "workload_size0.workload_size_y",
+          "n4": 2,
+          "n4c": 4
+        },
+        {
+          "where": "task.dpu.variant.2.0[1]",
+          "field": "workload_size0.workload_size_y",
+          "n4": 5,
+          "n4c": 6
+        },
+        {
+          "where": "task.dpu.variant.2.0[2]",
+          "field": "workload_size0.workload_size_y",
+          "n4": 4,
+          "n4c": 5
+        }
+      ],
+      "only_idu_workloads": true
+    }
+  }
+}

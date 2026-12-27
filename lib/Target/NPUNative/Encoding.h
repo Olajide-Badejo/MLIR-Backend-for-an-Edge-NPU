@@ -154,6 +154,54 @@ constexpr const char *kRuleNnrt =
     "VC include/vpux/compiler/NPU40XX/dialect/NPUReg40XX/utils.hpp:66-93 "
     "(fillNNrtConfig); stacks VC src/dialect/VPUASM/utils.cpp:149-197";
 
+/// The IDU workload of a variant is the input it reads, not the output it
+/// writes (D-0113): the range of input rows and columns its output range
+/// needs, clipped to the input, with the pads the clipping leaves; the
+/// channels of a convolution are all its input channels.
+constexpr const char *kRuleIduWorkload =
+    "D-0113: the input range the output needs, clipped to the input (VC "
+    "src/core/tiling.cpp:2293-2330, inputForOutputDim; VC src/dialect/VPU/"
+    "transforms/passes/compute_nce_ops_input_workload.cpp:55-60 and 278-312; "
+    "VC src/NPU50XX/dialect/VPUIPDPU/transforms/passes/expand_dpu_config/"
+    "expand_dpu_config_variant_idu.cpp:118-124; VC src/NPU40XX/dialect/"
+    "VPUIPDPU/transforms/passes/expand_dpu_config/"
+    "expand_dpu_config_variant_idu.cpp:16-22; VC include/vpux/compiler/"
+    "NPU40XX/dialect/VPUIPDPU/lower_to_registers.hpp:799-809, z aligned to "
+    "16)";
+constexpr const char *kRuleIduPads =
+    "D-0113: the pads the input range's clipping leaves (VC "
+    "src/core/tiling.cpp:1193-1215, backInferPadsTile; VC src/dialect/VPU/"
+    "utils/workload_split_utils.cpp:233-236)";
+
+/// One spatial dimension of a window operation's input range.
+struct InputRange {
+  int64_t begin = 0, size = 0;
+  int64_t padBefore = 0, padAfter = 0;
+};
+
+/// The input rows (or columns) [begin, begin + size) of an input of
+/// `inSize` that the output rows [outBegin, outEnd) read with this kernel,
+/// stride and pads, and the pads they use (kRuleIduWorkload,
+/// kRuleIduPads).
+inline InputRange inputForOutput(int64_t outBegin, int64_t outEnd,
+                                 int64_t kernel, int64_t stride, int64_t inSize,
+                                 int64_t padBefore, int64_t padAfter) {
+  InputRange r;
+  int64_t begin = outBegin * stride - padBefore;
+  if (begin < 0) {
+    r.padBefore = std::min<int64_t>(-begin, padBefore);
+    begin = 0;
+  }
+  int64_t end = (outEnd - 1) * stride + kernel - padBefore;
+  if (end > inSize) {
+    r.padAfter = std::min<int64_t>(end - inSize, padAfter);
+    end = inSize;
+  }
+  r.begin = begin;
+  r.size = end - begin;
+  return r;
+}
+
 inline uint64_t alignUp(uint64_t value, uint64_t align) {
   return align ? (value + align - 1) / align * align : value;
 }

@@ -147,6 +147,47 @@ TEST(NativeEmitter, TracesEveryValueWithARule) {
   }
 }
 
+/// The value the trace gives for `where`, or -1.
+int64_t traced(const NativeBlob &blob, const std::string &where) {
+  for (const TraceEntry &entry : blob.trace)
+    if (entry.where == where)
+      return int64_t(entry.value);
+  return -1;
+}
+
+// D-0113: the convolution's IDU workload is the input it reads, the rows
+// and columns its output needs clipped to the input, with the pads the
+// clipping leaves, and all its input channels; the output subtensor is the
+// output. With stride 2 the last window ends on the input's last row, so
+// the bottom and right pads go unused.
+TEST(NativeEmitter, ReadsTheInputItsOutputNeeds) {
+  ConvLayer l = small();
+  l.outC = 32;
+  l.strideH = l.strideW = 2;
+  l.weights.assign(32 * 16 * 3 * 3, 0x3C00);
+  l.bias.assign(32, 0x3800);
+  ASSERT_EQ(refusal(l), "");
+  auto blob = emitConv(l);
+  ASSERT_THAT_EXPECTED(blob, llvm::Succeeded());
+  const std::string var = "task.dpu.variant.0.0[1] ";
+  EXPECT_EQ(traced(*blob, var + "te_end0.te_end_y"), 3);
+  EXPECT_EQ(traced(*blob, var + "te_end1.te_end_x"), 3);
+  EXPECT_EQ(traced(*blob, var + "te_end0.te_end_z"), 31);
+  EXPECT_EQ(traced(*blob, var + "workload_size0.workload_size_x"), 8);
+  EXPECT_EQ(traced(*blob, var + "workload_size0.workload_size_y"), 8);
+  EXPECT_EQ(traced(*blob, var + "workload_size1.workload_size_z"), 16);
+  EXPECT_EQ(traced(*blob, var + "workload_size1.pad_count_up"), 1);
+  EXPECT_EQ(traced(*blob, var + "workload_size1.pad_count_left"), 1);
+  EXPECT_EQ(traced(*blob, var + "workload_size1.pad_count_down"), 0);
+  EXPECT_EQ(traced(*blob, var + "workload_size1.pad_count_right"), 0);
+  // Stride 1, pad 1: the input is the output's size, and N3's blob keeps
+  // its bytes.
+  auto same = emitConv(small());
+  ASSERT_THAT_EXPECTED(same, llvm::Succeeded());
+  EXPECT_EQ(traced(*same, var + "workload_size0.workload_size_y"), 8);
+  EXPECT_EQ(traced(*same, var + "workload_size1.pad_count_down"), 1);
+}
+
 TEST(NativeEmitter, WritesTheBias) {
   ConvLayer withBias = small();
   ConvLayer noBias = small();

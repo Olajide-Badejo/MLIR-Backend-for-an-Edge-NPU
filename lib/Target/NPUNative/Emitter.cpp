@@ -567,23 +567,35 @@ Desc Emitter::variant(bool permute) {
   // Workload, padding, weights, output subtensor (lower_to_registers.hpp
   // 800-870; the weight set of VC src/NPU40XX/dialect/VPUIPDPU/transforms/
   // passes/expand_dpu_config/expand_dpu_config_variant_idu.cpp:24-75).
+  // The output subtensor is the output; the IDU workload is the input the
+  // variant reads (D-0113): for the convolution the input rows and columns
+  // its output needs, clipped to the input, with the pads the clipping
+  // leaves, and all its input channels; the permute's view is the same in
+  // and out.
   const int64_t sx = permute ? plan.permX : plan.OW;
   const int64_t sy = permute ? plan.permY : plan.OH;
   const int64_t sz = permute ? plan.permZ : plan.K;
-  enc.set(d, "workload_start0", "workload_start_x", 0, kRuleLower40);
-  enc.set(d, "workload_start0", "workload_start_y", 0, kRuleLower40);
-  enc.set(d, "workload_start1", "workload_start_z", 0, kRuleLower40);
-  enc.set(d, "workload_size0", "workload_size_x", sx, kRuleLower40);
-  enc.set(d, "workload_size0", "workload_size_y", sy, kRuleLower40);
-  enc.set(d, "workload_size1", "workload_size_z", alignUp(sz, 16),
-          kRuleLower40);
+  InputRange rx{0, plan.permX, 0, 0}, ry{0, plan.permY, 0, 0};
+  int64_t rz = plan.permZ;
   if (!permute) {
-    enc.set(d, "workload_size1", "pad_count_up", layer.padTop, kRuleLower40);
-    enc.set(d, "workload_size1", "pad_count_left", layer.padLeft, kRuleLower40);
-    enc.set(d, "workload_size1", "pad_count_down", layer.padBottom,
-            kRuleLower40);
-    enc.set(d, "workload_size1", "pad_count_right", layer.padRight,
-            kRuleLower40);
+    rx = inputForOutput(0, plan.OW, layer.kernelW, layer.strideW, plan.W,
+                        layer.padLeft, layer.padRight);
+    ry = inputForOutput(0, plan.OH, layer.kernelH, layer.strideH, plan.H,
+                        layer.padTop, layer.padBottom);
+    rz = plan.C;
+  }
+  enc.set(d, "workload_start0", "workload_start_x", rx.begin, kRuleIduWorkload);
+  enc.set(d, "workload_start0", "workload_start_y", ry.begin, kRuleIduWorkload);
+  enc.set(d, "workload_start1", "workload_start_z", 0, kRuleIduWorkload);
+  enc.set(d, "workload_size0", "workload_size_x", rx.size, kRuleIduWorkload);
+  enc.set(d, "workload_size0", "workload_size_y", ry.size, kRuleIduWorkload);
+  enc.set(d, "workload_size1", "workload_size_z", alignUp(rz, 16),
+          kRuleIduWorkload);
+  if (!permute) {
+    enc.set(d, "workload_size1", "pad_count_up", ry.padBefore, kRuleIduPads);
+    enc.set(d, "workload_size1", "pad_count_left", rx.padBefore, kRuleIduPads);
+    enc.set(d, "workload_size1", "pad_count_down", ry.padAfter, kRuleIduPads);
+    enc.set(d, "workload_size1", "pad_count_right", rx.padAfter, kRuleIduPads);
   }
   const uint64_t weightSize =
       permute ? uint64_t(plan.permX * plan.permY * plan.permZ)

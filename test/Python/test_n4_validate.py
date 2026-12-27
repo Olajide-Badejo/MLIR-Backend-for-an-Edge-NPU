@@ -3,8 +3,10 @@
 # SPDX-License-Identifier: MIT
 """N4's validator, ``scripts/n4_validate.py`` (ADR 0067).
 
-It runs N3's checks and five more for a program of several tasks on
-several tiles. The tests emit the residual block of
+It runs N3's checks, five more for a program of several tasks on several
+tiles, and since N4-C one for every variant's IDU workload (D-0113),
+which also fails on the blob that lost the device where this machine has
+it. The tests emit the residual block of
 test/Target/NPUNative/network.mlir on three tiles, decode it with
 npu-objdump (the NPU hidden), and break one thing at a time in the blob's
 bytes, at the place npu-objdump's field tables give, so each new check is
@@ -355,6 +357,75 @@ def test_intermediates_fails_on_a_read_of_what_is_written_later(
     )
     problems = failed(mutated)
     assert any("no task before it wrote" in p for p in problems["intermediates"])
+
+
+#: The program writer's mb_conv on three tiles that lost the device in N4-C
+#: (D-0113), where this machine has it.
+LOST = Path(
+    "C:/dev/n0/work/n4/emit/mb_conv_c64_h56_k3_f16.t3/mb_conv_c64_h56_k3_f16.blob"
+)
+LOST_SHA256 = "189463a60d52ab2d326156728a39f679396169a62b3058bcd434e00bc1eec0e8"
+
+
+def test_idu_workloads_fails_on_a_workload_of_the_output_rows(
+    network: tuple[Path, dict[str, Any]],
+) -> None:
+    blob, doc = network
+    # Tile 1's first convolution has no pads: its output band of rows needs
+    # two input rows more than it writes. N4-C's fault wrote the output's.
+    conv = field_of(doc, "task.dpu.variant.1.0", "dpu_variant", 1)["fields"]
+    rows = conv["te_end0.te_end_y"] - conv["te_beg0.te_beg_y"] + 1
+    assert conv["workload_size0.workload_size_y"] == rows + 2
+    mutated = set_field(
+        blob,
+        doc,
+        [
+            (
+                "task.dpu.variant.1.0",
+                "dpu_variant",
+                1,
+                "workload_size0.workload_size_y",
+                rows,
+            )
+        ],
+        "output_rows",
+    )
+    problems = failed(mutated)
+    assert list(problems) == ["idu_workloads"]
+    assert any(
+        f"reads {rows} input y for {rows} output y" in p and f"is {rows + 2}" in p
+        for p in problems["idu_workloads"]
+    )
+
+
+def test_idu_workloads_fails_on_a_workload_outside_its_input(
+    network: tuple[Path, dict[str, Any]],
+) -> None:
+    blob, doc = network
+    mutated = set_field(
+        blob,
+        doc,
+        [
+            (
+                "task.dpu.variant.2.0",
+                "dpu_variant",
+                1,
+                "workload_start0.workload_start_y",
+                1,
+            )
+        ],
+        "outside",
+    )
+    problems = failed(mutated)
+    assert any("outside its invariant's" in p for p in problems["idu_workloads"])
+
+
+@pytest.mark.skipif(not LOST.is_file(), reason="N4-C's blob is not on this machine")
+def test_idu_workloads_fails_on_the_blob_that_lost_the_device() -> None:
+    assert n3.sha256_file(LOST) == LOST_SHA256
+    problems = failed(LOST)
+    assert list(problems) == ["idu_workloads"]
+    assert len(problems["idu_workloads"]) == 3
 
 
 # =============================================================================

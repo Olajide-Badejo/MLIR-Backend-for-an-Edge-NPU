@@ -196,3 +196,49 @@ adds nothing that would change it:
 - **The writer's own band search only.** Rejected in N4: Intel's
   segmented split is a public rule, so the writer takes it where its views
   allow and searches only where they do not.
+
+## Addendum (2026-12-27): N4-C, the device lost and D-0113
+
+The owner approved the four sha256 values above and the attended run
+(`scripts/n4_device_run.py`) ran as N4-C, after N4 merged (5aad3ae).
+
+- Calls 1 to 12 ran and passed: the installed `resnet_block` and
+  `mb_conv` blobs, Intel's one-tile network reference and the writer's
+  one-tile network, three seeds each. Every output is within the FP16
+  tolerance; Intel's one-tile reference is bit for bit the installed blob
+  and the writer's one-tile blob is within tolerance of both (at most
+  0.00048828125 apart); the writer's one-tile blob over the installed
+  blob is 0.807, inside [0.7, 2.0]
+  (`experiments/n4/device-run-partial-eval.json`, evaluated offline from
+  the run directories).
+- Call 13, the writer's `mb_conv` on three tiles (189463a6), lost the
+  device: `ZE_RESULT_ERROR_DEVICE_LOST` from the wait of its first
+  execution, about 61 s after the call started, not npu-run's timeout at
+  10 s. The run stopped there and wrote the partial record
+  (`experiments/n4/device-run.json`, committed unedited at 25516b1). The
+  device came back without intervention and the health check passed.
+  The prediction `n4-multi-tile-network` is falsified.
+- The fault (D-0113, HARDWARE_NOTES PLAN-22): a variant's IDU workload is
+  the input range its output needs, `(o - 1) * s + k` less the pads that
+  fall outside the input, clipped to the input. The writer wrote the
+  output band's rows (19, 18, 19 where each tile's band needs 20), so the
+  DPU was told to read fewer rows than its output needs. The writer and
+  N3's emitter now take the range from one rule
+  (`inputForOutput`, `lib/Target/NPUNative/Encoding.h`, 1ab2908), and the
+  validator's sixth check, `idu_workloads`, fails on both three-tile
+  blobs of N4 and passes on 32 Intel blob files, the fixed blobs and N3's.
+- That D-0113 was what lost the device is the likeliest reading, not a
+  shown one: every other mechanism of the failed blob compared equal to
+  Intel's three-tile blob or follows the same rule, and the one-tile
+  blobs, whose workloads the rule leaves unchanged, ran cleanly.
+- The fix leaves the one-tile blobs byte for byte (2059872b, N3's
+  5e0263b9) and the default path unchanged; it changes three fields of
+  the `mb_conv` blob (ca7f3cfe) and six of the network blob (716b4aa0).
+  The prediction of the second attended run
+  (`experiments/predictions/n4c-device-run.md`) was committed at 2ae11b1
+  before the fixed blobs were compared; the two fixed blobs wait for the
+  owner's approval (`docs/OPTION2.md`, `docs/PHASE_STATE.md`).
+
+The consequence "whether the blobs run" is answered for the one-tile
+network (it runs and computes the right outputs) and open for the
+three-tile blobs until the second attended run.
