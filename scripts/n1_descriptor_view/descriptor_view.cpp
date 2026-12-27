@@ -18,7 +18,8 @@
 // a field: names, offsets and widths all come from the generated classes.
 //
 // Input, one descriptor per line on stdin: a kind and the hex string,
-//   invariant|variant|dma|barrier <hex>
+//   invariant|variant|dma|barrier|work_item|mapped_inference|
+//   managed_mapped_inference|nnrt_config <hex>
 // Output, one JSON object per line: {"kind", "bytes", "registers": [{"name",
 // "offset", "size", "fields": [{"name", "bit", "width", "type", "value"}]}]}
 // or {"error": "..."}.
@@ -140,6 +141,15 @@ int main() {
       std::cout << view<d50::DMARegister>(kind, hex) << "\n";
     else if (kind == "barrier")
       std::cout << view<d50::VpuTaskBarrierMap>(kind, hex) << "\n";
+    // N3 (ADR 0066): the program structures of the native emitter.
+    else if (kind == "work_item")
+      std::cout << view<d50::WorkItem>(kind, hex) << "\n";
+    else if (kind == "mapped_inference")
+      std::cout << view<d50::VpuMappedInference>(kind, hex) << "\n";
+    else if (kind == "managed_mapped_inference")
+      std::cout << view<d50::VpuManagedMappedInference>(kind, hex) << "\n";
+    else if (kind == "nnrt_config")
+      std::cout << view<d50::VpuNNRTConfig>(kind, hex) << "\n";
     else
       std::cout << "{\"error\":\"unknown kind " << kind << "\"}\n";
   }

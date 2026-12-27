@@ -7,7 +7,7 @@
         [--mode offline|device|both] [--compiler-type PLUGIN|DRIVER]
         [--repeats N] [--level O0|O1|O2]
         [--quantize CALIBRATION.json --quantize-config CONFIG [--keep-float A,B]]
-        [--no-fold-hard-sigmoid] [--backend openvino|hybrid [--intel-tools DIR]]
+        [--no-fold-hard-sigmoid] [--backend openvino|hybrid|native [--intel-tools DIR]]
 
 Writes NAME.npu.mlir, NAME.ovir.mlir, NAME.xml, NAME.bin, NAME.blob and
 NAME.manifest.json into DIR and prints the manifest's summary.
@@ -22,7 +22,12 @@ route: the INT8 pass, then the -O0 lowering.
 ``--backend hybrid`` (N2, ADR 0065) replaces OpenVINO's compile with this
 project's IE dialect text (``NAME.ie.mlir``) and Intel's self-built backend
 (``vpux-opt`` and ``vpux-translate`` from ``--intel-tools``, by default N0's
-build); offline only, and no OpenVINO device query is made. The default,
+build); offline only, and no OpenVINO device query is made.
+``--backend native`` (N3, ADR 0066) writes the blob with this project's own
+emitter (``npu-translate --ovir-to-native``): one FP16 convolution, with an
+optional bias, on one tile of the 5010, at ``-O0`` and offline only; any
+other model is refused by name. It also writes ``NAME.native.trace.tsv``,
+every value the emitter set with the rule it follows. The default,
 ``openvino``, is the path of every release.
 
 Exit status: 0 compiled; 1 a stage failed (the message names it); 3 the
@@ -90,10 +95,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--backend",
-        choices=("openvino", "hybrid"),
+        choices=("openvino", "hybrid", "native"),
         default="openvino",
-        help="openvino (the default) or hybrid: IE text through Intel's "
-        "self-built backend (N2)",
+        help="openvino (the default), hybrid: IE text through Intel's "
+        "self-built backend (N2), or native: this project's own emitter of "
+        "one FP16 convolution on one tile (N3)",
     )
     parser.add_argument(
         "--intel-tools",
@@ -106,6 +112,10 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--intel-tools goes with --backend hybrid")
     if args.backend == "hybrid" and args.mode != "offline":
         parser.error("--backend hybrid compiles offline only")
+    if args.backend == "native" and args.mode != "offline":
+        parser.error("--backend native compiles offline only")
+    if args.backend == "native" and (args.level != "O0" or args.quantize):
+        parser.error("--backend native writes FP16 at -O0 only")
     if (args.quantize is None) != (args.quantize_config is None):
         parser.error("--quantize and --quantize-config go together")
     keep = tuple(n for n in args.keep_float.split(",") if n)
@@ -141,6 +151,14 @@ def main(argv: list[str] | None = None) -> int:
     except CompileError as exc:
         print(f"npu-compile: {exc}", file=sys.stderr)
         return 1
+    if args.backend == "native":
+        record = manifest["compiles"]["native"]
+        print(
+            f"{manifest['name']}: native blob {record['blob_bytes']} bytes "
+            f"sha256 {record['blob_sha256'][:16]} emit {record['ms']} ms "
+            f"deterministic {record['deterministic']}"
+        )
+        return 0
     if args.backend == "hybrid":
         record = manifest["compiles"]["hybrid"]
         print(

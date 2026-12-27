@@ -23,9 +23,11 @@
 #include "NPU/GitVersion.h"
 #include "NPU/ObjDump/Decoder.h"
 #include "NPU/ObjDump/ElfInventory.h"
+#include "NPU/Target/NPUNative/Elf.h"
 
 #include "llvm/ADT/StringExtras.h"
 #include "llvm/Support/CommandLine.h"
+#include "llvm/Support/FileSystem.h"
 #include "llvm/Support/FormatVariadic.h"
 #include "llvm/Support/InitLLVM.h"
 #include "llvm/Support/JSON.h"
@@ -65,6 +67,14 @@ cl::opt<bool> allFields("all-fields",
                                  "them)"),
                         cl::cat(category));
 
+cl::opt<std::string> roundTripOut(
+    "round-trip",
+    cl::desc("Read the blob's ELF with the native backend's reader, write "
+             "it again with its writer (N3, ADR 0066), append the bytes "
+             "after the ELF unchanged, write the result to <path> and fail "
+             "unless it equals the input byte for byte"),
+    cl::value_desc("path"), cl::cat(category));
+
 int failWith(llvm::StringRef file, const llvm::Twine &reason) {
   llvm::errs() << "npu-objdump: error: " << file << ": " << reason << "\n";
   return 1;
@@ -87,6 +97,31 @@ int main(int argc, char **argv) {
     return failWith(fileName,
                     "cannot read: " + bufferOrErr.getError().message());
   llvm::StringRef bytes = (*bufferOrErr)->getBuffer();
+
+  if (!roundTripOut.empty()) {
+    llvm::Expected<npu::native::RoundTrip> rt =
+        npu::native::roundTrip(llvm::arrayRefFromStringRef(bytes));
+    if (!rt)
+      return failWith(fileName,
+                      "round trip: " + llvm::toString(rt.takeError()));
+    std::error_code ec;
+    llvm::raw_fd_ostream os(roundTripOut, ec, llvm::sys::fs::OF_None);
+    if (ec)
+      return failWith(fileName,
+                      "cannot write " + roundTripOut + ": " + ec.message());
+    os.write(reinterpret_cast<const char *>(rt->rewritten.data()),
+             rt->rewritten.size());
+    os.close();
+    llvm::outs() << llvm::formatv("{0}: round trip: {1} ELF bytes, {2} "
+                                  "bytes after the ELF: ",
+                                  fileName, rt->elfBytes, rt->trailingBytes);
+    if (rt->firstDifference >= 0) {
+      llvm::outs() << "differs at byte " << rt->firstDifference << "\n";
+      return 1;
+    }
+    llvm::outs() << "identical\n";
+    return 0;
+  }
 
   llvm::Expected<Inventory> inv = buildInventory(bytes);
   if (!inv)

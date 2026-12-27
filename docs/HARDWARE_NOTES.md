@@ -130,6 +130,23 @@ After the cross-check:
 | ELF-11 | The compatibility string has the form `compiler=<major>.<minor>;npu=<platform>;t=<tiles>;elf=<x.y.z>;mi=<x.y.z>`. | NC `VC/src/backend/export_utils.cpp`:17; `VC/src/dialect/ELF/transforms/passes/add_compatibility_string.cpp`:41-55 | none | checked on all seven |
 | ELF-12 | Each tile's CMX is a logical section `buffer.CMX_NN.<tile>` of type `CMX_WORKSPACE`, and the CMX task buffers a logical section `program.metadata.cmx` of type `CMX_METADATA`; neither has bytes in the file. Each section has one `STT_SECTION` symbol; the network inputs and outputs have their own symbol tables flagged `VPU_SHF_JIT` with `USERINPUT` or `USEROUTPUT`. | NC `VC/src/dialect/ELF/transforms/passes/set_cmx_symbol_value.cpp`:71-77; NE `vpu_extensions.hpp`:211-212, 224-226 | none | checked on all seven |
 
+### ELF writer layout (N3)
+
+Facts the native backend's ELF writer (N3, ADR 0066) follows. They are
+checked by its round trip: every Intel blob in the N0 to N3 work
+directories (86 files, among them the seven N1 members, the N2 hybrids,
+the N0 blob that ran and the one-tile reference of N3) is read into the
+writer's model and written again, and every one comes back byte for byte.
+
+| ID | Fact | Source | Eleven files | Status |
+|---|---|---|---|---|
+| ELFW-01 | The ELF header is 64 bit little endian with `EI_VERSION`, `e_version` and `e_machine` zero (`EV_NONE`, `EM_NONE`), type `ET_REL`, OS ABI and ABI version zero, no program headers. | NE `core/src/writer.cpp`, `generateELFHeader`, 164-183 | none | checked by the round trip of 86 blobs |
+| ELFW-02 | Section 1 is the section name table `.strtab` and section 2 the symbol name table `.symstrtab`; `e_shstrndx` is 1. Each string table starts with a NUL and appends every non-empty name with its NUL, without sharing; an empty name is offset 0. Section names are appended in section order as each section is finalised; symbol names are appended by each symbol table's finalisation, in section order. | NE `core/src/writer.cpp`:32-34, 40-45; `core/src/writer/string_section.cpp`:15, 18-29; `core/src/writer/symbol_section.cpp`:35-52 | none | checked by the round trip of 86 blobs |
+| ELFW-03 | A symbol table's entries are sorted by binding (stable), its `sh_link` is the symbol name table and its first entry is the null symbol. | NE `core/src/writer/symbol_section.cpp`:35-42 | none | checked by the round trip of 86 blobs |
+| ELFW-04 | The section header table follows the ELF header at offset 64 (the header size aligned to the entry size), and the section data follows the table. Every section, in index order, moves the cursor up to its alignment; a section gets file bytes and a non-zero offset only if it is not an empty (logical) section and has data. A section's default alignment is 4. | NE `core/src/writer.cpp`:47-50, 60-77; `core/src/writer/section.cpp`:27 | none | checked by the round trip of 86 blobs |
+| ELFW-05 | A logical section (`ELF.CreateLogicalSection`) is written as an empty section: it has a size and no bytes. The network inputs and outputs, `buffer.DDR.*`, `program.metadata.cmx` and `buffer.CMX_NN.*` are logical. | NC `VC/src/dialect/ELF/IR/ops/create_logical_section.cpp`:50; NE `core/src/writer.cpp`:149-152 | none | checked by the round trip of 86 blobs |
+| ELFW-06 | OpenVINO hands the driver the blob's ELF padded with zeros to a 4096 byte boundary; the container record after the padding (ending in `OVNPU`) stays with the plugin. | OpenVINO 88f8c6bf `src/plugins/intel_npu/src/plugin/src/metadata.cpp`:659-668; `blob_format_importers.cpp`:278-290, 316-319 | none | from the source; the round trip keeps the bytes after the ELF unchanged |
+
 ## CMX layout
 
 | ID | Fact | Source | Eleven files | Status |
@@ -199,6 +216,47 @@ The field layout is the generated table [below](#generated-dma).
 | DMA-05 | Bits 21 to 26 of `dma_dst` select the tiles listed in the DMA's tile indexes (a broadcast when more than one), unless the destination is a hardware register, whose absolute address is used. | NC `dma_composer.cpp`:216-231, 308 | none | checked on all seven |
 | DMA-06 | `dma_link_address` carries the tile bits of the next DMA's task buffer; the address itself comes from a relocation (ELF-07). | NC `dma_composer.cpp`:236-246, 313 | none | checked on all seven |
 | DMA-07 | `memset_en` is set for a DMA that moves nothing (a synchronisation DMA, source width 0). | NC `dma_composer.cpp`:360-367 | none | checked on all seven |
+
+## Program structures (N3)
+
+The four program structures N3 added to the generated tables (work item,
+mapped inference, managed mapped inference, NN runtime configuration). Their
+field rows are [generated](#generated-work-item) like the others; the
+cross-check of `scripts/n3_reference.py` read every one of them in the N3
+one-tile reference through Intel's generated classes and found every field
+equal to npu-objdump's (`experiments/n3/reference-compile.json`).
+
+| ID | Fact | Source | Eleven files | Status |
+|---|---|---|---|---|
+| PRG-01 | The work items go to `program.workItem` (one 64 byte `WorkItem` each) and the NN runtime configuration to `program.nnrt_config` (one 112 byte `VpuNNRTConfig`). | NC `VC/src/dialect/VPUASM/ops/work_item.cpp`:20; `VC/src/dialect/VPUASM/ops/nnrt_config.cpp`:20; `types.td`, `WorkItem` and `VpuNNRTConfig` | none | checked on the N3 one-tile reference |
+| PRG-02 | The mapped inference (1728 bytes) and the managed mapped inference (704 bytes) share the section `program.mapped_inference`, the mapped inference first. | NC `VC/src/dialect/VPUASM/ops/mapped_inference.cpp`:20; `VC/src/dialect/VPUASM/ops/mapped_inference_managed.cpp`:20; `types.td`, `VpuMappedInference`, `VpuManagedMappedInference` | none | checked on the N3 one-tile reference |
+
+## Program plan for one convolution on one tile (N3)
+
+Facts the native emitter (N3, ADR 0066) follows beyond the ones above, for
+the layer it covers on one tile. The plan itself (which tasks, in which
+order, with which barriers and buffers) is the one the self-built compiler
+prints for `mb_conv_c64_h56_k3_f16` with one DPU group
+(`experiments/n3/reference-compile.json`); the values below are the rules
+that fill it. A fact is checked when the emitter's blob, written by it,
+equals Intel's one-tile reference in the places it governs
+(`experiments/n3/comparison.json`: every decoded field, symbol, relocation
+and section byte equal outside `perf.metrics` ticks and activity factor
+and `info.compiler.hash`).
+
+| ID | Fact | Source | Eleven files | Status |
+|---|---|---|---|---|
+| PLAN-01 | The 5010's hardware FIFOs: the DPU FIFO of tile `t` at 0x2F000000 + 0x20 `t`, eight SHAVE FIFOs from 0x2F00C000 in steps of 0x20, and the barrier FIFO at 0x2F010000. A DMA writing one of them uses the absolute address (DMA-05). | NC `VC/src/NPU50XX/dialect/VPU/impl/wlm_register_config.cpp`:12, 19, 24; passed to the pipeline by `VC/src/dialect/VPU/transforms/passes/setup_npu_constraint.cpp`:157-167 | none | checked on the N3 one-tile reference |
+| PLAN-02 | The 5010 has 16 physical barriers per tile and uses a barrier FIFO depth of 4. One DMA programs every physical barrier of the program: it copies one 32-bit configuration word per FIFO entry (16 bytes a barrier) from the constant section to the barrier FIFO, each barrier's 16 bytes to its own 32 byte slot (`getBarrierFifoAddr`). | NC `VC/src/dialect/VPU/IR/attributes.cpp`:55-56; `wlm_register_config.cpp`:13-15; `VC/src/dialect/VPUMI40XX/passes/add_barrier_configuration_ops.cpp`:100-119, 136-160 | none | checked on the N3 one-tile reference |
+| PLAN-03 | A barrier configuration word holds the producer count in bits 0 to 7, the producer interrupt in 8 to 15, the consumer count in 16 to 23 and the consumer interrupt in 24 to 31. With `ALL_BARRIER_DMAS_SCHEDULED` no interrupt is set except the final barrier's producer interrupt, and the final barrier counts one consumer more than the tasks that wait on it (the runtime), as every architecture but NPU60XX requires. | NC `add_barrier_configuration_ops.cpp`:52-62, 66-70; `VC/src/dialect/config/utils/config_option_utils.cpp`:284-292 | none | checked on the N3 one-tile reference |
+| PLAN-04 | A task's descriptors are copied from their DDR section into the CMX metadata range by fetch DMAs before it runs, a group of tasks at a time; the slot of a task in the range is fixed by its type, tile and index, the tasks of a group placed at the end of the group's half. | NC `VC/src/dialect/VPUMI40XX/passes/unroll_fetch_task_ops.cpp`; `VC/src/dialect/VPUMI40XX/passes/resolve_WLM_task_locations.cpp`:35-135 | none | checked on the N3 one-tile reference |
+| PLAN-05 | A DPU task group starts when an enqueue DMA writes one 32-bit word to its tile's DPU FIFO: the CMX address of the group's first variant, offset into the metadata range plus the range's offset, shifted right by 5. | NC `VC/src/dialect/VPUMI40XX/passes/update_enqueue_dma_input_and_output.cpp`:102-113, 158-170 | none | checked on the N3 one-tile reference |
+| PLAN-06 | An FP16 convolution's weight table has one 16 byte entry per output channel: the CMX address of the channel's weights, the sparsity pointer 0xFFFFFF of a dense operation, the scale 1.0 and the bias, both as 32-bit floats. The table and the weights are fused into one constant and placed together. | NC `VC/src/dialect/const/attributes/relocate_weights_table.cpp`; `VC/src/dialect/VPUIP/transforms/passes/patch_weights_table.cpp`; `VC/include/vpux/compiler/dialect/VPU/utils/nce_sparsity.hpp`:31; `VC/src/NPU50XX/dialect/VPU/impl/nce_sparsity_converters.cpp`; `VC/src/dialect/VPU/transforms/passes/fuse_constants.cpp` | none | checked on the N3 one-tile reference |
+| PLAN-07 | An NCHW FP16 input whose H*W is a multiple of 16 is made NHWC on the DPU by an NCE permute: the input viewed as a 16 channel tensor, added to itself as an elementwise task with the PPE scale halved, written in the permuted order. | NC `VC/src/dialect/IE/transforms/passes/adjust_input_shape.cpp`:1252-1282; `VC/src/NPU50XX/dialect/VPU/impl/ppe_factory.cpp`:574-579; `VC/src/conversion/passes/VPU2VPUIP/bufferize_vpu_nce_ops_interface.cpp`:979-1059 | none | checked on the N3 one-tile reference |
+| PLAN-08 | An output whose innermost dimension in memory is not a multiple of the channel alignment (16 for FP16) is written super-dense. | NC `VC/src/dialect/VPU/utils/nce_sparsity.cpp`:443-451 | VPU `utils/nce_invariant.cpp` (the alignment) | checked on the N3 one-tile reference |
+| PLAN-09 | A relocation whose symbol has a value at compile time (ELF-06) is applied by its type's formula: `R_VPU_LO_21` keeps the low 21 bits of symbol plus addend, `R_VPU_LO_21_RSHIFT_4` shifts them right by 4, `R_VPU_LO_21_SUM` adds them to the field, `R_VPU_64_BIT_OR_B21_B26_UNSET` ORs the value with bits 21 to 26 cleared, and the `R_VPU_16_LSB_21_RSHIFT_5` family keeps 16 bits of the address shifted right by 5, placed at 0, at 16 or at a custom shift. | NE `core/include/vpux_elf/types/vpu_extensions.hpp`; NC `VC/include/vpux/compiler/dialect/ELF/utils/relocation_functions.hpp` | none | checked on the N3 one-tile reference |
+| PLAN-10 | `perf.metrics` is one 320 byte `VpuPerformanceMetrics`: the frequency base and step and the bandwidth base and step (5010: 1000 and 250 MHz, 2000 and 100 MB/s), a 5 by 5 table of ticks, a 5 by 5 table of scalability and the activity factor. Without an inference time the ticks are 0 and the activity factor takes its default. | NE `3rdparty/nnrt/details/api/vpu_pwrmgr_api.h`:32-46; NC `VC/include/vpux/compiler/dialect/VPUASM/performance_metrics_utils.hpp`; `VC/src/dialect/VPU/utils/performance_metrics.cpp`; `VC/include/vpux/compiler/NPU50XX/dialect/config/constraints.hpp`:15-17 | VPUASM `performance_metrics_utils.hpp` | the frequency, bandwidth and scalability tables checked on the N3 one-tile reference; Intel's ticks and activity factor come from its cost model and are not written by the emitter |
+| PLAN-11 | Whether a DMA is split across the two DMA ports is decided by the compiler's cost model: a DMA becomes a split candidate when the inference simulator finds idle time on the other port that fits the split DMA's cost. No public rule gives the outcome without the cost model. | NC `VC/src/dialect/VPUIP/transforms/passes/detect_dma_split_candidate.cpp`:290-296; `VC/src/dialect/VPUIP/transforms/passes/split_dma_to_balance_load.cpp`:372-395 | none | the N3 one-tile reference splits its input and output; three smaller layers do not (`experiments/n3/comparison.json`) |
 
 ## Outside these notes
 
@@ -728,3 +786,407 @@ position from another.
 | BAR-F007 | `tb_enqueue_count` | 0x010 | 4 | `tb_enqueue_count` | 31:0 | UINT | 1322 | not exercised by these members |
 | BAR-F008 | `tb_reserved_next_enqueue_id` | 0x014 | 4 | `tb_reserved_next_enqueue_id` | 31:0 | UINT | 1325 | not exercised by these members |
 <!-- END GENERATED managed_barrier -->
+
+### Generated: work item
+
+`WorkItem`, 64 bytes (added by N3).
+
+<!-- BEGIN GENERATED work_item -->
+| ID | Register | Offset | Bytes | Field | Bits | Type | Source line | Status |
+|---|---|---|---|---|---|---|---|---|
+| WI-F001 | `desc_ptr` | 0x000 | 8 | `desc_ptr` | 63:0 | UINT | 1261 | not exercised by the N3 one-tile reference |
+| WI-F002 | `wi_type` | 0x008 | 1 | `wi_type` | 7:0 | UINT | 1264 | checked on the N3 one-tile reference |
+| WI-F003 | `wi_unit` | 0x009 | 1 | `wi_unit` | 7:0 | UINT | 1267 | checked on the N3 one-tile reference |
+| WI-F004 | `wi_sub_unit` | 0x00A | 1 | `wi_sub_unit` | 7:0 | UINT | 1270 | checked on the N3 one-tile reference |
+| WI-F005 | `pad0_8_0` | 0x00B | 1 | `pad0_8_0` | 7:0 | UINT | 1273 | not exercised by the N3 one-tile reference |
+| WI-F006 | `next_workitem_idx` | 0x00C | 4 | `next_workitem_idx` | 31:0 | UINT | 1276 | not exercised by the N3 one-tile reference |
+| WI-F007 | `pad1_8_0` | 0x010 | 8 | `pad1_8_0` | 63:0 | UINT | 1280 | not exercised by the N3 one-tile reference |
+| WI-F008 | `pad1_8_1` | 0x018 | 8 | `pad1_8_1` | 63:0 | UINT | 1283 | not exercised by the N3 one-tile reference |
+| WI-F009 | `pad1_8_2` | 0x020 | 8 | `pad1_8_2` | 63:0 | UINT | 1286 | not exercised by the N3 one-tile reference |
+| WI-F010 | `pad1_8_3` | 0x028 | 8 | `pad1_8_3` | 63:0 | UINT | 1289 | not exercised by the N3 one-tile reference |
+| WI-F011 | `pad1_8_4` | 0x030 | 8 | `pad1_8_4` | 63:0 | UINT | 1292 | not exercised by the N3 one-tile reference |
+| WI-F012 | `pad1_8_5` | 0x038 | 8 | `pad1_8_5` | 63:0 | UINT | 1295 | not exercised by the N3 one-tile reference |
+<!-- END GENERATED work_item -->
+
+### Generated: mapped inference
+
+`VpuMappedInference`, 1728 bytes (added by N3).
+
+<!-- BEGIN GENERATED mapped_inference -->
+| ID | Register | Offset | Bytes | Field | Bits | Type | Source line | Status |
+|---|---|---|---|---|---|---|---|---|
+| MI-F001 | `miVpuNNRTApiVer` | 0x000 | 4 | `miVpuNNRTApiVer` | 31:0 | UINT | 1358 | checked on the N3 one-tile reference |
+| MI-F002 | `miPad0` | 0x004 | 4 | `miPad0` | 31:0 | UINT | 1361 | not exercised by the N3 one-tile reference |
+| MI-F003 | `miReserved0` | 0x008 | 8 | `miReserved0` | 63:0 | UINT | 1364 | not exercised by the N3 one-tile reference |
+| MI-F004 | `miLogAddrDmaHwp` | 0x010 | 8 | `miLogAddrDmaHwp` | 63:0 | UINT | 1367 | not exercised by the N3 one-tile reference |
+| MI-F005 | `miTcReserved1` | 0x018 | 4 | `miTcReserved1` | 31:0 | UINT | 1371 | not exercised by the N3 one-tile reference |
+| MI-F006 | `miTcReserved2` | 0x01C | 4 | `miTcReserved2` | 31:0 | UINT | 1374 | not exercised by the N3 one-tile reference |
+| MI-F007 | `miTcDmaDDRCount` | 0x020 | 4 | `miTcDmaDDRCount` | 31:0 | UINT | 1377 | checked on the N3 one-tile reference |
+| MI-F008 | `miTcDmaCMXCount` | 0x024 | 4 | `miTcDmaCMXCount` | 31:0 | UINT | 1380 | checked on the N3 one-tile reference |
+| MI-F009 | `miDPUInvariantCount` | 0x028 | 4 | `miDPUInvariantCount` | 31:0 | UINT | 1383 | checked on the N3 one-tile reference |
+| MI-F010 | `miTcDPUVariantCount` | 0x02C | 4 | `miTcDPUVariantCount` | 31:0 | UINT | 1386 | checked on the N3 one-tile reference |
+| MI-F011 | `miTcActRangeCount` | 0x030 | 4 | `miTcActRangeCount` | 31:0 | UINT | 1389 | checked on the N3 one-tile reference |
+| MI-F012 | `miTcActInvoCount` | 0x034 | 4 | `miTcActInvoCount` | 31:0 | UINT | 1392 | checked on the N3 one-tile reference |
+| MI-F013 | `miTcMediaDeprecated` | 0x038 | 4 | `miTcMediaDeprecated` | 31:0 | UINT | 1396 | not exercised by the N3 one-tile reference |
+| MI-F014 | `miTaskStorageSize` | 0x03C | 4 | `miTaskStorageSize` | 31:0 | UINT | 1400 | not exercised by the N3 one-tile reference |
+| MI-F015 | `taskReferenceR1_DMA_DDR_0` | 0x040 | 8 | `taskReferenceR1_DMA_DDR_0` | 63:0 | UINT | 1405 | not exercised by the N3 one-tile reference |
+| MI-F016 | `taskReferenceR2_DMA_DDR_0` | 0x048 | 8 | `taskReferenceR2_DMA_DDR_0` | 63:0 | UINT | 1407 | not exercised by the N3 one-tile reference |
+| MI-F017 | `taskReferenceR3_DMA_DDR_0` | 0x050 | 8 | `taskReferenceR3_DMA_DDR_0` | 63:0 | UINT | 1409 | not exercised by the N3 one-tile reference |
+| MI-F018 | `taskReferenceAddr_DMA_DDR_0` | 0x058 | 8 | `taskReferenceAddr_DMA_DDR_0` | 63:0 | UINT | 1411 | not exercised by the N3 one-tile reference |
+| MI-F019 | `taskReferenceCount_DMA_DDR_0` | 0x060 | 8 | `taskReferenceCount_DMA_DDR_0` | 63:0 | UINT | 1413 | checked on the N3 one-tile reference |
+| MI-F020 | `taskReferenceR1_DMA_DDR_1` | 0x068 | 8 | `taskReferenceR1_DMA_DDR_1` | 63:0 | UINT | 1416 | not exercised by the N3 one-tile reference |
+| MI-F021 | `taskReferenceR2_DMA_DDR_1` | 0x070 | 8 | `taskReferenceR2_DMA_DDR_1` | 63:0 | UINT | 1418 | not exercised by the N3 one-tile reference |
+| MI-F022 | `taskReferenceR3_DMA_DDR_1` | 0x078 | 8 | `taskReferenceR3_DMA_DDR_1` | 63:0 | UINT | 1420 | not exercised by the N3 one-tile reference |
+| MI-F023 | `taskReferenceAddr_DMA_DDR_1` | 0x080 | 8 | `taskReferenceAddr_DMA_DDR_1` | 63:0 | UINT | 1422 | not exercised by the N3 one-tile reference |
+| MI-F024 | `taskReferenceCount_DMA_DDR_1` | 0x088 | 8 | `taskReferenceCount_DMA_DDR_1` | 63:0 | UINT | 1424 | checked on the N3 one-tile reference |
+| MI-F025 | `taskReferenceR1_DMA_DDR_2` | 0x090 | 8 | `taskReferenceR1_DMA_DDR_2` | 63:0 | UINT | 1427 | not exercised by the N3 one-tile reference |
+| MI-F026 | `taskReferenceR2_DMA_DDR_2` | 0x098 | 8 | `taskReferenceR2_DMA_DDR_2` | 63:0 | UINT | 1429 | not exercised by the N3 one-tile reference |
+| MI-F027 | `taskReferenceR3_DMA_DDR_2` | 0x0A0 | 8 | `taskReferenceR3_DMA_DDR_2` | 63:0 | UINT | 1431 | not exercised by the N3 one-tile reference |
+| MI-F028 | `taskReferenceAddr_DMA_DDR_2` | 0x0A8 | 8 | `taskReferenceAddr_DMA_DDR_2` | 63:0 | UINT | 1433 | not exercised by the N3 one-tile reference |
+| MI-F029 | `taskReferenceCount_DMA_DDR_2` | 0x0B0 | 8 | `taskReferenceCount_DMA_DDR_2` | 63:0 | UINT | 1435 | not exercised by the N3 one-tile reference |
+| MI-F030 | `taskReferenceR1_DMA_DDR_3` | 0x0B8 | 8 | `taskReferenceR1_DMA_DDR_3` | 63:0 | UINT | 1438 | not exercised by the N3 one-tile reference |
+| MI-F031 | `taskReferenceR2_DMA_DDR_3` | 0x0C0 | 8 | `taskReferenceR2_DMA_DDR_3` | 63:0 | UINT | 1440 | not exercised by the N3 one-tile reference |
+| MI-F032 | `taskReferenceR3_DMA_DDR_3` | 0x0C8 | 8 | `taskReferenceR3_DMA_DDR_3` | 63:0 | UINT | 1442 | not exercised by the N3 one-tile reference |
+| MI-F033 | `taskReferenceAddr_DMA_DDR_3` | 0x0D0 | 8 | `taskReferenceAddr_DMA_DDR_3` | 63:0 | UINT | 1444 | not exercised by the N3 one-tile reference |
+| MI-F034 | `taskReferenceCount_DMA_DDR_3` | 0x0D8 | 8 | `taskReferenceCount_DMA_DDR_3` | 63:0 | UINT | 1446 | not exercised by the N3 one-tile reference |
+| MI-F035 | `taskReferenceR1_DMA_DDR_4` | 0x0E0 | 8 | `taskReferenceR1_DMA_DDR_4` | 63:0 | UINT | 1449 | not exercised by the N3 one-tile reference |
+| MI-F036 | `taskReferenceR2_DMA_DDR_4` | 0x0E8 | 8 | `taskReferenceR2_DMA_DDR_4` | 63:0 | UINT | 1451 | not exercised by the N3 one-tile reference |
+| MI-F037 | `taskReferenceR3_DMA_DDR_4` | 0x0F0 | 8 | `taskReferenceR3_DMA_DDR_4` | 63:0 | UINT | 1453 | not exercised by the N3 one-tile reference |
+| MI-F038 | `taskReferenceAddr_DMA_DDR_4` | 0x0F8 | 8 | `taskReferenceAddr_DMA_DDR_4` | 63:0 | UINT | 1455 | not exercised by the N3 one-tile reference |
+| MI-F039 | `taskReferenceCount_DMA_DDR_4` | 0x100 | 8 | `taskReferenceCount_DMA_DDR_4` | 63:0 | UINT | 1457 | not exercised by the N3 one-tile reference |
+| MI-F040 | `taskReferenceR1_DMA_DDR_5` | 0x108 | 8 | `taskReferenceR1_DMA_DDR_5` | 63:0 | UINT | 1460 | not exercised by the N3 one-tile reference |
+| MI-F041 | `taskReferenceR2_DMA_DDR_5` | 0x110 | 8 | `taskReferenceR2_DMA_DDR_5` | 63:0 | UINT | 1462 | not exercised by the N3 one-tile reference |
+| MI-F042 | `taskReferenceR3_DMA_DDR_5` | 0x118 | 8 | `taskReferenceR3_DMA_DDR_5` | 63:0 | UINT | 1464 | not exercised by the N3 one-tile reference |
+| MI-F043 | `taskReferenceAddr_DMA_DDR_5` | 0x120 | 8 | `taskReferenceAddr_DMA_DDR_5` | 63:0 | UINT | 1466 | not exercised by the N3 one-tile reference |
+| MI-F044 | `taskReferenceCount_DMA_DDR_5` | 0x128 | 8 | `taskReferenceCount_DMA_DDR_5` | 63:0 | UINT | 1468 | not exercised by the N3 one-tile reference |
+| MI-F045 | `taskReferenceR1_DMA_CMX_0` | 0x130 | 8 | `taskReferenceR1_DMA_CMX_0` | 63:0 | UINT | 1472 | not exercised by the N3 one-tile reference |
+| MI-F046 | `taskReferenceR2_DMA_CMX_0` | 0x138 | 8 | `taskReferenceR2_DMA_CMX_0` | 63:0 | UINT | 1474 | not exercised by the N3 one-tile reference |
+| MI-F047 | `taskReferenceR3_DMA_CMX_0` | 0x140 | 8 | `taskReferenceR3_DMA_CMX_0` | 63:0 | UINT | 1476 | not exercised by the N3 one-tile reference |
+| MI-F048 | `taskReferenceAddr_DMA_CMX_0` | 0x148 | 8 | `taskReferenceAddr_DMA_CMX_0` | 63:0 | UINT | 1478 | not exercised by the N3 one-tile reference |
+| MI-F049 | `taskReferenceCount_DMA_CMX_0` | 0x150 | 8 | `taskReferenceCount_DMA_CMX_0` | 63:0 | UINT | 1480 | checked on the N3 one-tile reference |
+| MI-F050 | `taskReferenceR1_DMA_CMX_1` | 0x158 | 8 | `taskReferenceR1_DMA_CMX_1` | 63:0 | UINT | 1483 | not exercised by the N3 one-tile reference |
+| MI-F051 | `taskReferenceR2_DMA_CMX_1` | 0x160 | 8 | `taskReferenceR2_DMA_CMX_1` | 63:0 | UINT | 1485 | not exercised by the N3 one-tile reference |
+| MI-F052 | `taskReferenceR3_DMA_CMX_1` | 0x168 | 8 | `taskReferenceR3_DMA_CMX_1` | 63:0 | UINT | 1487 | not exercised by the N3 one-tile reference |
+| MI-F053 | `taskReferenceAddr_DMA_CMX_1` | 0x170 | 8 | `taskReferenceAddr_DMA_CMX_1` | 63:0 | UINT | 1489 | not exercised by the N3 one-tile reference |
+| MI-F054 | `taskReferenceCount_DMA_CMX_1` | 0x178 | 8 | `taskReferenceCount_DMA_CMX_1` | 63:0 | UINT | 1491 | checked on the N3 one-tile reference |
+| MI-F055 | `taskReferenceR1_DMA_CMX_2` | 0x180 | 8 | `taskReferenceR1_DMA_CMX_2` | 63:0 | UINT | 1494 | not exercised by the N3 one-tile reference |
+| MI-F056 | `taskReferenceR2_DMA_CMX_2` | 0x188 | 8 | `taskReferenceR2_DMA_CMX_2` | 63:0 | UINT | 1496 | not exercised by the N3 one-tile reference |
+| MI-F057 | `taskReferenceR3_DMA_CMX_2` | 0x190 | 8 | `taskReferenceR3_DMA_CMX_2` | 63:0 | UINT | 1498 | not exercised by the N3 one-tile reference |
+| MI-F058 | `taskReferenceAddr_DMA_CMX_2` | 0x198 | 8 | `taskReferenceAddr_DMA_CMX_2` | 63:0 | UINT | 1500 | not exercised by the N3 one-tile reference |
+| MI-F059 | `taskReferenceCount_DMA_CMX_2` | 0x1A0 | 8 | `taskReferenceCount_DMA_CMX_2` | 63:0 | UINT | 1502 | not exercised by the N3 one-tile reference |
+| MI-F060 | `taskReferenceR1_DMA_CMX_3` | 0x1A8 | 8 | `taskReferenceR1_DMA_CMX_3` | 63:0 | UINT | 1505 | not exercised by the N3 one-tile reference |
+| MI-F061 | `taskReferenceR2_DMA_CMX_3` | 0x1B0 | 8 | `taskReferenceR2_DMA_CMX_3` | 63:0 | UINT | 1507 | not exercised by the N3 one-tile reference |
+| MI-F062 | `taskReferenceR3_DMA_CMX_3` | 0x1B8 | 8 | `taskReferenceR3_DMA_CMX_3` | 63:0 | UINT | 1509 | not exercised by the N3 one-tile reference |
+| MI-F063 | `taskReferenceAddr_DMA_CMX_3` | 0x1C0 | 8 | `taskReferenceAddr_DMA_CMX_3` | 63:0 | UINT | 1511 | not exercised by the N3 one-tile reference |
+| MI-F064 | `taskReferenceCount_DMA_CMX_3` | 0x1C8 | 8 | `taskReferenceCount_DMA_CMX_3` | 63:0 | UINT | 1513 | not exercised by the N3 one-tile reference |
+| MI-F065 | `taskReferenceR1_DMA_CMX_4` | 0x1D0 | 8 | `taskReferenceR1_DMA_CMX_4` | 63:0 | UINT | 1516 | not exercised by the N3 one-tile reference |
+| MI-F066 | `taskReferenceR2_DMA_CMX_4` | 0x1D8 | 8 | `taskReferenceR2_DMA_CMX_4` | 63:0 | UINT | 1518 | not exercised by the N3 one-tile reference |
+| MI-F067 | `taskReferenceR3_DMA_CMX_4` | 0x1E0 | 8 | `taskReferenceR3_DMA_CMX_4` | 63:0 | UINT | 1520 | not exercised by the N3 one-tile reference |
+| MI-F068 | `taskReferenceAddr_DMA_CMX_4` | 0x1E8 | 8 | `taskReferenceAddr_DMA_CMX_4` | 63:0 | UINT | 1522 | not exercised by the N3 one-tile reference |
+| MI-F069 | `taskReferenceCount_DMA_CMX_4` | 0x1F0 | 8 | `taskReferenceCount_DMA_CMX_4` | 63:0 | UINT | 1524 | not exercised by the N3 one-tile reference |
+| MI-F070 | `taskReferenceR1_DMA_CMX_5` | 0x1F8 | 8 | `taskReferenceR1_DMA_CMX_5` | 63:0 | UINT | 1527 | not exercised by the N3 one-tile reference |
+| MI-F071 | `taskReferenceR2_DMA_CMX_5` | 0x200 | 8 | `taskReferenceR2_DMA_CMX_5` | 63:0 | UINT | 1529 | not exercised by the N3 one-tile reference |
+| MI-F072 | `taskReferenceR3_DMA_CMX_5` | 0x208 | 8 | `taskReferenceR3_DMA_CMX_5` | 63:0 | UINT | 1531 | not exercised by the N3 one-tile reference |
+| MI-F073 | `taskReferenceAddr_DMA_CMX_5` | 0x210 | 8 | `taskReferenceAddr_DMA_CMX_5` | 63:0 | UINT | 1533 | not exercised by the N3 one-tile reference |
+| MI-F074 | `taskReferenceCount_DMA_CMX_5` | 0x218 | 8 | `taskReferenceCount_DMA_CMX_5` | 63:0 | UINT | 1535 | not exercised by the N3 one-tile reference |
+| MI-F075 | `taskReferenceR1_DPU_inv_0` | 0x220 | 8 | `taskReferenceR1_DPU_inv_0` | 63:0 | UINT | 1539 | not exercised by the N3 one-tile reference |
+| MI-F076 | `taskReferenceR2_DPU_inv_0` | 0x228 | 8 | `taskReferenceR2_DPU_inv_0` | 63:0 | UINT | 1541 | not exercised by the N3 one-tile reference |
+| MI-F077 | `taskReferenceR3_DPU_inv_0` | 0x230 | 8 | `taskReferenceR3_DPU_inv_0` | 63:0 | UINT | 1543 | not exercised by the N3 one-tile reference |
+| MI-F078 | `taskReferenceAddr_DPU_inv_0` | 0x238 | 8 | `taskReferenceAddr_DPU_inv_0` | 63:0 | UINT | 1545 | not exercised by the N3 one-tile reference |
+| MI-F079 | `taskReferenceCount_DPU_inv_0` | 0x240 | 8 | `taskReferenceCount_DPU_inv_0` | 63:0 | UINT | 1547 | checked on the N3 one-tile reference |
+| MI-F080 | `taskReferenceR1_DPU_inv_1` | 0x248 | 8 | `taskReferenceR1_DPU_inv_1` | 63:0 | UINT | 1550 | not exercised by the N3 one-tile reference |
+| MI-F081 | `taskReferenceR2_DPU_inv_1` | 0x250 | 8 | `taskReferenceR2_DPU_inv_1` | 63:0 | UINT | 1552 | not exercised by the N3 one-tile reference |
+| MI-F082 | `taskReferenceR3_DPU_inv_1` | 0x258 | 8 | `taskReferenceR3_DPU_inv_1` | 63:0 | UINT | 1554 | not exercised by the N3 one-tile reference |
+| MI-F083 | `taskReferenceAddr_DPU_inv_1` | 0x260 | 8 | `taskReferenceAddr_DPU_inv_1` | 63:0 | UINT | 1556 | not exercised by the N3 one-tile reference |
+| MI-F084 | `taskReferenceCount_DPU_inv_1` | 0x268 | 8 | `taskReferenceCount_DPU_inv_1` | 63:0 | UINT | 1558 | not exercised by the N3 one-tile reference |
+| MI-F085 | `taskReferenceR1_DPU_inv_2` | 0x270 | 8 | `taskReferenceR1_DPU_inv_2` | 63:0 | UINT | 1561 | not exercised by the N3 one-tile reference |
+| MI-F086 | `taskReferenceR2_DPU_inv_2` | 0x278 | 8 | `taskReferenceR2_DPU_inv_2` | 63:0 | UINT | 1563 | not exercised by the N3 one-tile reference |
+| MI-F087 | `taskReferenceR3_DPU_inv_2` | 0x280 | 8 | `taskReferenceR3_DPU_inv_2` | 63:0 | UINT | 1565 | not exercised by the N3 one-tile reference |
+| MI-F088 | `taskReferenceAddr_DPU_inv_2` | 0x288 | 8 | `taskReferenceAddr_DPU_inv_2` | 63:0 | UINT | 1567 | not exercised by the N3 one-tile reference |
+| MI-F089 | `taskReferenceCount_DPU_inv_2` | 0x290 | 8 | `taskReferenceCount_DPU_inv_2` | 63:0 | UINT | 1569 | not exercised by the N3 one-tile reference |
+| MI-F090 | `taskReferenceR1_DPU_inv_3` | 0x298 | 8 | `taskReferenceR1_DPU_inv_3` | 63:0 | UINT | 1572 | not exercised by the N3 one-tile reference |
+| MI-F091 | `taskReferenceR2_DPU_inv_3` | 0x2A0 | 8 | `taskReferenceR2_DPU_inv_3` | 63:0 | UINT | 1574 | not exercised by the N3 one-tile reference |
+| MI-F092 | `taskReferenceR3_DPU_inv_3` | 0x2A8 | 8 | `taskReferenceR3_DPU_inv_3` | 63:0 | UINT | 1576 | not exercised by the N3 one-tile reference |
+| MI-F093 | `taskReferenceAddr_DPU_inv_3` | 0x2B0 | 8 | `taskReferenceAddr_DPU_inv_3` | 63:0 | UINT | 1578 | not exercised by the N3 one-tile reference |
+| MI-F094 | `taskReferenceCount_DPU_inv_3` | 0x2B8 | 8 | `taskReferenceCount_DPU_inv_3` | 63:0 | UINT | 1580 | not exercised by the N3 one-tile reference |
+| MI-F095 | `taskReferenceR1_DPU_inv_4` | 0x2C0 | 8 | `taskReferenceR1_DPU_inv_4` | 63:0 | UINT | 1583 | not exercised by the N3 one-tile reference |
+| MI-F096 | `taskReferenceR2_DPU_inv_4` | 0x2C8 | 8 | `taskReferenceR2_DPU_inv_4` | 63:0 | UINT | 1585 | not exercised by the N3 one-tile reference |
+| MI-F097 | `taskReferenceR3_DPU_inv_4` | 0x2D0 | 8 | `taskReferenceR3_DPU_inv_4` | 63:0 | UINT | 1587 | not exercised by the N3 one-tile reference |
+| MI-F098 | `taskReferenceAddr_DPU_inv_4` | 0x2D8 | 8 | `taskReferenceAddr_DPU_inv_4` | 63:0 | UINT | 1589 | not exercised by the N3 one-tile reference |
+| MI-F099 | `taskReferenceCount_DPU_inv_4` | 0x2E0 | 8 | `taskReferenceCount_DPU_inv_4` | 63:0 | UINT | 1591 | not exercised by the N3 one-tile reference |
+| MI-F100 | `taskReferenceR1_DPU_inv_5` | 0x2E8 | 8 | `taskReferenceR1_DPU_inv_5` | 63:0 | UINT | 1594 | not exercised by the N3 one-tile reference |
+| MI-F101 | `taskReferenceR2_DPU_inv_5` | 0x2F0 | 8 | `taskReferenceR2_DPU_inv_5` | 63:0 | UINT | 1596 | not exercised by the N3 one-tile reference |
+| MI-F102 | `taskReferenceR3_DPU_inv_5` | 0x2F8 | 8 | `taskReferenceR3_DPU_inv_5` | 63:0 | UINT | 1598 | not exercised by the N3 one-tile reference |
+| MI-F103 | `taskReferenceAddr_DPU_inv_5` | 0x300 | 8 | `taskReferenceAddr_DPU_inv_5` | 63:0 | UINT | 1600 | not exercised by the N3 one-tile reference |
+| MI-F104 | `taskReferenceCount_DPU_inv_5` | 0x308 | 8 | `taskReferenceCount_DPU_inv_5` | 63:0 | UINT | 1602 | not exercised by the N3 one-tile reference |
+| MI-F105 | `taskReferenceR1_DPU_var_0` | 0x310 | 8 | `taskReferenceR1_DPU_var_0` | 63:0 | UINT | 1606 | not exercised by the N3 one-tile reference |
+| MI-F106 | `taskReferenceR2_DPU_var_0` | 0x318 | 8 | `taskReferenceR2_DPU_var_0` | 63:0 | UINT | 1608 | not exercised by the N3 one-tile reference |
+| MI-F107 | `taskReferenceR3_DPU_var_0` | 0x320 | 8 | `taskReferenceR3_DPU_var_0` | 63:0 | UINT | 1610 | not exercised by the N3 one-tile reference |
+| MI-F108 | `taskReferenceAddr_DPU_var_0` | 0x328 | 8 | `taskReferenceAddr_DPU_var_0` | 63:0 | UINT | 1612 | not exercised by the N3 one-tile reference |
+| MI-F109 | `taskReferenceCount_DPU_var_0` | 0x330 | 8 | `taskReferenceCount_DPU_var_0` | 63:0 | UINT | 1614 | checked on the N3 one-tile reference |
+| MI-F110 | `taskReferenceR1_DPU_var_1` | 0x338 | 8 | `taskReferenceR1_DPU_var_1` | 63:0 | UINT | 1617 | not exercised by the N3 one-tile reference |
+| MI-F111 | `taskReferenceR2_DPU_var_1` | 0x340 | 8 | `taskReferenceR2_DPU_var_1` | 63:0 | UINT | 1619 | not exercised by the N3 one-tile reference |
+| MI-F112 | `taskReferenceR3_DPU_var_1` | 0x348 | 8 | `taskReferenceR3_DPU_var_1` | 63:0 | UINT | 1621 | not exercised by the N3 one-tile reference |
+| MI-F113 | `taskReferenceAddr_DPU_var_1` | 0x350 | 8 | `taskReferenceAddr_DPU_var_1` | 63:0 | UINT | 1623 | not exercised by the N3 one-tile reference |
+| MI-F114 | `taskReferenceCount_DPU_var_1` | 0x358 | 8 | `taskReferenceCount_DPU_var_1` | 63:0 | UINT | 1625 | not exercised by the N3 one-tile reference |
+| MI-F115 | `taskReferenceR1_DPU_var_2` | 0x360 | 8 | `taskReferenceR1_DPU_var_2` | 63:0 | UINT | 1628 | not exercised by the N3 one-tile reference |
+| MI-F116 | `taskReferenceR2_DPU_var_2` | 0x368 | 8 | `taskReferenceR2_DPU_var_2` | 63:0 | UINT | 1630 | not exercised by the N3 one-tile reference |
+| MI-F117 | `taskReferenceR3_DPU_var_2` | 0x370 | 8 | `taskReferenceR3_DPU_var_2` | 63:0 | UINT | 1632 | not exercised by the N3 one-tile reference |
+| MI-F118 | `taskReferenceAddr_DPU_var_2` | 0x378 | 8 | `taskReferenceAddr_DPU_var_2` | 63:0 | UINT | 1634 | not exercised by the N3 one-tile reference |
+| MI-F119 | `taskReferenceCount_DPU_var_2` | 0x380 | 8 | `taskReferenceCount_DPU_var_2` | 63:0 | UINT | 1636 | not exercised by the N3 one-tile reference |
+| MI-F120 | `taskReferenceR1_DPU_var_3` | 0x388 | 8 | `taskReferenceR1_DPU_var_3` | 63:0 | UINT | 1639 | not exercised by the N3 one-tile reference |
+| MI-F121 | `taskReferenceR2_DPU_var_3` | 0x390 | 8 | `taskReferenceR2_DPU_var_3` | 63:0 | UINT | 1641 | not exercised by the N3 one-tile reference |
+| MI-F122 | `taskReferenceR3_DPU_var_3` | 0x398 | 8 | `taskReferenceR3_DPU_var_3` | 63:0 | UINT | 1643 | not exercised by the N3 one-tile reference |
+| MI-F123 | `taskReferenceAddr_DPU_var_3` | 0x3A0 | 8 | `taskReferenceAddr_DPU_var_3` | 63:0 | UINT | 1645 | not exercised by the N3 one-tile reference |
+| MI-F124 | `taskReferenceCount_DPU_var_3` | 0x3A8 | 8 | `taskReferenceCount_DPU_var_3` | 63:0 | UINT | 1647 | not exercised by the N3 one-tile reference |
+| MI-F125 | `taskReferenceR1_DPU_var_4` | 0x3B0 | 8 | `taskReferenceR1_DPU_var_4` | 63:0 | UINT | 1650 | not exercised by the N3 one-tile reference |
+| MI-F126 | `taskReferenceR2_DPU_var_4` | 0x3B8 | 8 | `taskReferenceR2_DPU_var_4` | 63:0 | UINT | 1652 | not exercised by the N3 one-tile reference |
+| MI-F127 | `taskReferenceR3_DPU_var_4` | 0x3C0 | 8 | `taskReferenceR3_DPU_var_4` | 63:0 | UINT | 1654 | not exercised by the N3 one-tile reference |
+| MI-F128 | `taskReferenceAddr_DPU_var_4` | 0x3C8 | 8 | `taskReferenceAddr_DPU_var_4` | 63:0 | UINT | 1656 | not exercised by the N3 one-tile reference |
+| MI-F129 | `taskReferenceCount_DPU_var_4` | 0x3D0 | 8 | `taskReferenceCount_DPU_var_4` | 63:0 | UINT | 1658 | not exercised by the N3 one-tile reference |
+| MI-F130 | `taskReferenceR1_DPU_var_5` | 0x3D8 | 8 | `taskReferenceR1_DPU_var_5` | 63:0 | UINT | 1661 | not exercised by the N3 one-tile reference |
+| MI-F131 | `taskReferenceR2_DPU_var_5` | 0x3E0 | 8 | `taskReferenceR2_DPU_var_5` | 63:0 | UINT | 1663 | not exercised by the N3 one-tile reference |
+| MI-F132 | `taskReferenceR3_DPU_var_5` | 0x3E8 | 8 | `taskReferenceR3_DPU_var_5` | 63:0 | UINT | 1665 | not exercised by the N3 one-tile reference |
+| MI-F133 | `taskReferenceAddr_DPU_var_5` | 0x3F0 | 8 | `taskReferenceAddr_DPU_var_5` | 63:0 | UINT | 1667 | not exercised by the N3 one-tile reference |
+| MI-F134 | `taskReferenceCount_DPU_var_5` | 0x3F8 | 8 | `taskReferenceCount_DPU_var_5` | 63:0 | UINT | 1669 | not exercised by the N3 one-tile reference |
+| MI-F135 | `taskReferenceR1_ActKernel_range_0` | 0x400 | 8 | `taskReferenceR1_ActKernel_range_0` | 63:0 | UINT | 1673 | not exercised by the N3 one-tile reference |
+| MI-F136 | `taskReferenceR2_ActKernel_range_0` | 0x408 | 8 | `taskReferenceR2_ActKernel_range_0` | 63:0 | UINT | 1675 | not exercised by the N3 one-tile reference |
+| MI-F137 | `taskReferenceR3_ActKernel_range_0` | 0x410 | 8 | `taskReferenceR3_ActKernel_range_0` | 63:0 | UINT | 1677 | not exercised by the N3 one-tile reference |
+| MI-F138 | `taskReferenceAddr_ActKernel_range_0` | 0x418 | 8 | `taskReferenceAddr_ActKernel_range_0` | 63:0 | UINT | 1679 | not exercised by the N3 one-tile reference |
+| MI-F139 | `taskReferenceCount_ActKernel_range_0` | 0x420 | 8 | `taskReferenceCount_ActKernel_range_0` | 63:0 | UINT | 1681 | not exercised by the N3 one-tile reference |
+| MI-F140 | `taskReferenceR1_ActKernel_range_1` | 0x428 | 8 | `taskReferenceR1_ActKernel_range_1` | 63:0 | UINT | 1684 | not exercised by the N3 one-tile reference |
+| MI-F141 | `taskReferenceR2_ActKernel_range_1` | 0x430 | 8 | `taskReferenceR2_ActKernel_range_1` | 63:0 | UINT | 1686 | not exercised by the N3 one-tile reference |
+| MI-F142 | `taskReferenceR3_ActKernel_range_1` | 0x438 | 8 | `taskReferenceR3_ActKernel_range_1` | 63:0 | UINT | 1688 | not exercised by the N3 one-tile reference |
+| MI-F143 | `taskReferenceAddr_ActKernel_range_1` | 0x440 | 8 | `taskReferenceAddr_ActKernel_range_1` | 63:0 | UINT | 1690 | not exercised by the N3 one-tile reference |
+| MI-F144 | `taskReferenceCount_ActKernel_range_1` | 0x448 | 8 | `taskReferenceCount_ActKernel_range_1` | 63:0 | UINT | 1692 | not exercised by the N3 one-tile reference |
+| MI-F145 | `taskReferenceR1_ActKernel_range_2` | 0x450 | 8 | `taskReferenceR1_ActKernel_range_2` | 63:0 | UINT | 1695 | not exercised by the N3 one-tile reference |
+| MI-F146 | `taskReferenceR2_ActKernel_range_2` | 0x458 | 8 | `taskReferenceR2_ActKernel_range_2` | 63:0 | UINT | 1697 | not exercised by the N3 one-tile reference |
+| MI-F147 | `taskReferenceR3_ActKernel_range_2` | 0x460 | 8 | `taskReferenceR3_ActKernel_range_2` | 63:0 | UINT | 1699 | not exercised by the N3 one-tile reference |
+| MI-F148 | `taskReferenceAddr_ActKernel_range_2` | 0x468 | 8 | `taskReferenceAddr_ActKernel_range_2` | 63:0 | UINT | 1701 | not exercised by the N3 one-tile reference |
+| MI-F149 | `taskReferenceCount_ActKernel_range_2` | 0x470 | 8 | `taskReferenceCount_ActKernel_range_2` | 63:0 | UINT | 1703 | not exercised by the N3 one-tile reference |
+| MI-F150 | `taskReferenceR1_ActKernel_range_3` | 0x478 | 8 | `taskReferenceR1_ActKernel_range_3` | 63:0 | UINT | 1706 | not exercised by the N3 one-tile reference |
+| MI-F151 | `taskReferenceR2_ActKernel_range_3` | 0x480 | 8 | `taskReferenceR2_ActKernel_range_3` | 63:0 | UINT | 1708 | not exercised by the N3 one-tile reference |
+| MI-F152 | `taskReferenceR3_ActKernel_range_3` | 0x488 | 8 | `taskReferenceR3_ActKernel_range_3` | 63:0 | UINT | 1710 | not exercised by the N3 one-tile reference |
+| MI-F153 | `taskReferenceAddr_ActKernel_range_3` | 0x490 | 8 | `taskReferenceAddr_ActKernel_range_3` | 63:0 | UINT | 1712 | not exercised by the N3 one-tile reference |
+| MI-F154 | `taskReferenceCount_ActKernel_range_3` | 0x498 | 8 | `taskReferenceCount_ActKernel_range_3` | 63:0 | UINT | 1714 | not exercised by the N3 one-tile reference |
+| MI-F155 | `taskReferenceR1_ActKernel_range_4` | 0x4A0 | 8 | `taskReferenceR1_ActKernel_range_4` | 63:0 | UINT | 1717 | not exercised by the N3 one-tile reference |
+| MI-F156 | `taskReferenceR2_ActKernel_range_4` | 0x4A8 | 8 | `taskReferenceR2_ActKernel_range_4` | 63:0 | UINT | 1719 | not exercised by the N3 one-tile reference |
+| MI-F157 | `taskReferenceR3_ActKernel_range_4` | 0x4B0 | 8 | `taskReferenceR3_ActKernel_range_4` | 63:0 | UINT | 1721 | not exercised by the N3 one-tile reference |
+| MI-F158 | `taskReferenceAddr_ActKernel_range_4` | 0x4B8 | 8 | `taskReferenceAddr_ActKernel_range_4` | 63:0 | UINT | 1723 | not exercised by the N3 one-tile reference |
+| MI-F159 | `taskReferenceCount_ActKernel_range_4` | 0x4C0 | 8 | `taskReferenceCount_ActKernel_range_4` | 63:0 | UINT | 1725 | not exercised by the N3 one-tile reference |
+| MI-F160 | `taskReferenceR1_ActKernel_range_5` | 0x4C8 | 8 | `taskReferenceR1_ActKernel_range_5` | 63:0 | UINT | 1728 | not exercised by the N3 one-tile reference |
+| MI-F161 | `taskReferenceR2_ActKernel_range_5` | 0x4D0 | 8 | `taskReferenceR2_ActKernel_range_5` | 63:0 | UINT | 1730 | not exercised by the N3 one-tile reference |
+| MI-F162 | `taskReferenceR3_ActKernel_range_5` | 0x4D8 | 8 | `taskReferenceR3_ActKernel_range_5` | 63:0 | UINT | 1732 | not exercised by the N3 one-tile reference |
+| MI-F163 | `taskReferenceAddr_ActKernel_range_5` | 0x4E0 | 8 | `taskReferenceAddr_ActKernel_range_5` | 63:0 | UINT | 1734 | not exercised by the N3 one-tile reference |
+| MI-F164 | `taskReferenceCount_ActKernel_range_5` | 0x4E8 | 8 | `taskReferenceCount_ActKernel_range_5` | 63:0 | UINT | 1736 | not exercised by the N3 one-tile reference |
+| MI-F165 | `taskReferenceR1_ActKernel_invo_0` | 0x4F0 | 8 | `taskReferenceR1_ActKernel_invo_0` | 63:0 | UINT | 1740 | not exercised by the N3 one-tile reference |
+| MI-F166 | `taskReferenceR2_ActKernel_invo_0` | 0x4F8 | 8 | `taskReferenceR2_ActKernel_invo_0` | 63:0 | UINT | 1742 | not exercised by the N3 one-tile reference |
+| MI-F167 | `taskReferenceR3_ActKernel_invo_0` | 0x500 | 8 | `taskReferenceR3_ActKernel_invo_0` | 63:0 | UINT | 1744 | not exercised by the N3 one-tile reference |
+| MI-F168 | `taskReferenceAddr_ActKernel_invo_0` | 0x508 | 8 | `taskReferenceAddr_ActKernel_invo_0` | 63:0 | UINT | 1746 | not exercised by the N3 one-tile reference |
+| MI-F169 | `taskReferenceCount_ActKernel_invo_0` | 0x510 | 8 | `taskReferenceCount_ActKernel_invo_0` | 63:0 | UINT | 1748 | not exercised by the N3 one-tile reference |
+| MI-F170 | `taskReferenceR1_ActKernel_invo_1` | 0x518 | 8 | `taskReferenceR1_ActKernel_invo_1` | 63:0 | UINT | 1751 | not exercised by the N3 one-tile reference |
+| MI-F171 | `taskReferenceR2_ActKernel_invo_1` | 0x520 | 8 | `taskReferenceR2_ActKernel_invo_1` | 63:0 | UINT | 1753 | not exercised by the N3 one-tile reference |
+| MI-F172 | `taskReferenceR3_ActKernel_invo_1` | 0x528 | 8 | `taskReferenceR3_ActKernel_invo_1` | 63:0 | UINT | 1755 | not exercised by the N3 one-tile reference |
+| MI-F173 | `taskReferenceAddr_ActKernel_invo_1` | 0x530 | 8 | `taskReferenceAddr_ActKernel_invo_1` | 63:0 | UINT | 1757 | not exercised by the N3 one-tile reference |
+| MI-F174 | `taskReferenceCount_ActKernel_invo_1` | 0x538 | 8 | `taskReferenceCount_ActKernel_invo_1` | 63:0 | UINT | 1759 | not exercised by the N3 one-tile reference |
+| MI-F175 | `taskReferenceR1_ActKernel_invo_2` | 0x540 | 8 | `taskReferenceR1_ActKernel_invo_2` | 63:0 | UINT | 1762 | not exercised by the N3 one-tile reference |
+| MI-F176 | `taskReferenceR2_ActKernel_invo_2` | 0x548 | 8 | `taskReferenceR2_ActKernel_invo_2` | 63:0 | UINT | 1764 | not exercised by the N3 one-tile reference |
+| MI-F177 | `taskReferenceR3_ActKernel_invo_2` | 0x550 | 8 | `taskReferenceR3_ActKernel_invo_2` | 63:0 | UINT | 1766 | not exercised by the N3 one-tile reference |
+| MI-F178 | `taskReferenceAddr_ActKernel_invo_2` | 0x558 | 8 | `taskReferenceAddr_ActKernel_invo_2` | 63:0 | UINT | 1768 | not exercised by the N3 one-tile reference |
+| MI-F179 | `taskReferenceCount_ActKernel_invo_2` | 0x560 | 8 | `taskReferenceCount_ActKernel_invo_2` | 63:0 | UINT | 1770 | not exercised by the N3 one-tile reference |
+| MI-F180 | `taskReferenceR1_ActKernel_invo_3` | 0x568 | 8 | `taskReferenceR1_ActKernel_invo_3` | 63:0 | UINT | 1773 | not exercised by the N3 one-tile reference |
+| MI-F181 | `taskReferenceR2_ActKernel_invo_3` | 0x570 | 8 | `taskReferenceR2_ActKernel_invo_3` | 63:0 | UINT | 1775 | not exercised by the N3 one-tile reference |
+| MI-F182 | `taskReferenceR3_ActKernel_invo_3` | 0x578 | 8 | `taskReferenceR3_ActKernel_invo_3` | 63:0 | UINT | 1777 | not exercised by the N3 one-tile reference |
+| MI-F183 | `taskReferenceAddr_ActKernel_invo_3` | 0x580 | 8 | `taskReferenceAddr_ActKernel_invo_3` | 63:0 | UINT | 1779 | not exercised by the N3 one-tile reference |
+| MI-F184 | `taskReferenceCount_ActKernel_invo_3` | 0x588 | 8 | `taskReferenceCount_ActKernel_invo_3` | 63:0 | UINT | 1781 | not exercised by the N3 one-tile reference |
+| MI-F185 | `taskReferenceR1_ActKernel_invo_4` | 0x590 | 8 | `taskReferenceR1_ActKernel_invo_4` | 63:0 | UINT | 1784 | not exercised by the N3 one-tile reference |
+| MI-F186 | `taskReferenceR2_ActKernel_invo_4` | 0x598 | 8 | `taskReferenceR2_ActKernel_invo_4` | 63:0 | UINT | 1786 | not exercised by the N3 one-tile reference |
+| MI-F187 | `taskReferenceR3_ActKernel_invo_4` | 0x5A0 | 8 | `taskReferenceR3_ActKernel_invo_4` | 63:0 | UINT | 1788 | not exercised by the N3 one-tile reference |
+| MI-F188 | `taskReferenceAddr_ActKernel_invo_4` | 0x5A8 | 8 | `taskReferenceAddr_ActKernel_invo_4` | 63:0 | UINT | 1790 | not exercised by the N3 one-tile reference |
+| MI-F189 | `taskReferenceCount_ActKernel_invo_4` | 0x5B0 | 8 | `taskReferenceCount_ActKernel_invo_4` | 63:0 | UINT | 1792 | not exercised by the N3 one-tile reference |
+| MI-F190 | `taskReferenceR1_ActKernel_invo_5` | 0x5B8 | 8 | `taskReferenceR1_ActKernel_invo_5` | 63:0 | UINT | 1795 | not exercised by the N3 one-tile reference |
+| MI-F191 | `taskReferenceR2_ActKernel_invo_5` | 0x5C0 | 8 | `taskReferenceR2_ActKernel_invo_5` | 63:0 | UINT | 1797 | not exercised by the N3 one-tile reference |
+| MI-F192 | `taskReferenceR3_ActKernel_invo_5` | 0x5C8 | 8 | `taskReferenceR3_ActKernel_invo_5` | 63:0 | UINT | 1799 | not exercised by the N3 one-tile reference |
+| MI-F193 | `taskReferenceAddr_ActKernel_invo_5` | 0x5D0 | 8 | `taskReferenceAddr_ActKernel_invo_5` | 63:0 | UINT | 1801 | not exercised by the N3 one-tile reference |
+| MI-F194 | `taskReferenceCount_ActKernel_invo_5` | 0x5D8 | 8 | `taskReferenceCount_ActKernel_invo_5` | 63:0 | UINT | 1803 | not exercised by the N3 one-tile reference |
+| MI-F195 | `miMediaDeprecated_0` | 0x5E0 | 8 | `miMediaDeprecated_0` | 63:0 | UINT | 1807 | not exercised by the N3 one-tile reference |
+| MI-F196 | `miMediaDeprecated_1` | 0x5E8 | 8 | `miMediaDeprecated_1` | 63:0 | UINT | 1809 | not exercised by the N3 one-tile reference |
+| MI-F197 | `miMediaDeprecated_2` | 0x5F0 | 8 | `miMediaDeprecated_2` | 63:0 | UINT | 1811 | not exercised by the N3 one-tile reference |
+| MI-F198 | `miMediaDeprecated_3` | 0x5F8 | 8 | `miMediaDeprecated_3` | 63:0 | UINT | 1813 | not exercised by the N3 one-tile reference |
+| MI-F199 | `miMediaDeprecated_4` | 0x600 | 8 | `miMediaDeprecated_4` | 63:0 | UINT | 1815 | not exercised by the N3 one-tile reference |
+| MI-F200 | `taskReferenceR1_BarrierConfig` | 0x608 | 8 | `taskReferenceR1_BarrierConfig` | 63:0 | UINT | 1819 | not exercised by the N3 one-tile reference |
+| MI-F201 | `taskReferenceR2_BarrierConfig` | 0x610 | 8 | `taskReferenceR2_BarrierConfig` | 63:0 | UINT | 1821 | not exercised by the N3 one-tile reference |
+| MI-F202 | `taskReferenceR3_BarrierConfig` | 0x618 | 8 | `taskReferenceR3_BarrierConfig` | 63:0 | UINT | 1823 | not exercised by the N3 one-tile reference |
+| MI-F203 | `taskReferenceAddr_BarrierConfig` | 0x620 | 8 | `taskReferenceAddr_BarrierConfig` | 63:0 | UINT | 1825 | not exercised by the N3 one-tile reference |
+| MI-F204 | `taskReferenceCount_BarrierConfig` | 0x628 | 8 | `taskReferenceCount_BarrierConfig` | 63:0 | UINT | 1827 | checked on the N3 one-tile reference |
+| MI-F205 | `MiNNRTCfg_reserved` | 0x630 | 8 | `MiNNRTCfg_reserved` | 63:0 | UINT | 1831 | not exercised by the N3 one-tile reference |
+| MI-F206 | `MiNNRTCfg_runtime_entry` | 0x638 | 8 | `MiNNRTCfg_runtime_entry` | 63:0 | UINT | 1834 | not exercised by the N3 one-tile reference |
+| MI-F207 | `MiNNRTCfg_act_rt_window_base` | 0x640 | 8 | `MiNNRTCfg_act_rt_window_base` | 63:0 | UINT | 1837 | not exercised by the N3 one-tile reference |
+| MI-F208 | `MiNNRTCfg_stack_0` | 0x648 | 4 | `MiNNRTCfg_stack_0` | 31:0 | UINT | 1841 | checked on the N3 one-tile reference |
+| MI-F209 | `MiNNRTCfg_stack_1` | 0x64C | 4 | `MiNNRTCfg_stack_1` | 31:0 | UINT | 1843 | checked on the N3 one-tile reference |
+| MI-F210 | `MiNNRTCfg_stack_2` | 0x650 | 4 | `MiNNRTCfg_stack_2` | 31:0 | UINT | 1845 | not exercised by the N3 one-tile reference |
+| MI-F211 | `MiNNRTCfg_stack_3` | 0x654 | 4 | `MiNNRTCfg_stack_3` | 31:0 | UINT | 1847 | not exercised by the N3 one-tile reference |
+| MI-F212 | `MiNNRTCfg_stack_4` | 0x658 | 4 | `MiNNRTCfg_stack_4` | 31:0 | UINT | 1849 | not exercised by the N3 one-tile reference |
+| MI-F213 | `MiNNRTCfg_stack_5` | 0x65C | 4 | `MiNNRTCfg_stack_5` | 31:0 | UINT | 1851 | not exercised by the N3 one-tile reference |
+| MI-F214 | `MiNNRTCfg_stack_6` | 0x660 | 4 | `MiNNRTCfg_stack_6` | 31:0 | UINT | 1853 | not exercised by the N3 one-tile reference |
+| MI-F215 | `MiNNRTCfg_stack_7` | 0x664 | 4 | `MiNNRTCfg_stack_7` | 31:0 | UINT | 1855 | not exercised by the N3 one-tile reference |
+| MI-F216 | `MiNNRTCfg_stack_8` | 0x668 | 4 | `MiNNRTCfg_stack_8` | 31:0 | UINT | 1857 | not exercised by the N3 one-tile reference |
+| MI-F217 | `MiNNRTCfg_stack_9` | 0x66C | 4 | `MiNNRTCfg_stack_9` | 31:0 | UINT | 1859 | not exercised by the N3 one-tile reference |
+| MI-F218 | `MiNNRTCfg_stack_10` | 0x670 | 4 | `MiNNRTCfg_stack_10` | 31:0 | UINT | 1861 | not exercised by the N3 one-tile reference |
+| MI-F219 | `MiNNRTCfg_stack_11` | 0x674 | 4 | `MiNNRTCfg_stack_11` | 31:0 | UINT | 1863 | not exercised by the N3 one-tile reference |
+| MI-F220 | `MiNNRTCfg_stack_size` | 0x678 | 4 | `MiNNRTCfg_stack_size` | 31:0 | UINT | 1866 | checked on the N3 one-tile reference |
+| MI-F221 | `MiNNRTCfg_deprecated1` | 0x67C | 4 | `MiNNRTCfg_deprecated1` | 31:0 | UINT | 1869 | not exercised by the N3 one-tile reference |
+| MI-F222 | `MiNNRTCfg_perf_metrics_mask` | 0x680 | 4 | `MiNNRTCfg_perf_metrics_mask` | 31:0 | UINT | 1872 | not exercised by the N3 one-tile reference |
+| MI-F223 | `MiNNRTCfg_runtime_version` | 0x684 | 4 | `MiNNRTCfg_runtime_version` | 31:0 | UINT | 1875 | not exercised by the N3 one-tile reference |
+| MI-F224 | `MiNNRTCfg_use_schedule_embedded_rt` | 0x688 | 1 | `MiNNRTCfg_use_schedule_embedded_rt` | 7:0 | UINT | 1878 | not exercised by the N3 one-tile reference |
+| MI-F225 | `MiNNRTCfg_deprecated3` | 0x689 | 1 | `MiNNRTCfg_deprecated3` | 7:0 | UINT | 1881 | not exercised by the N3 one-tile reference |
+| MI-F226 | `MiNNRTCfg_pad_6` | 0x68A | 6 | `MiNNRTCfg_pad_6` | 47:0 | UINT | 1884 | not exercised by the N3 one-tile reference |
+| MI-F227 | `MihHwpWorkpointCfgAddr` | 0x690 | 8 | `MihHwpWorkpointCfgAddr` | 63:0 | UINT | 1888 | not exercised by the N3 one-tile reference |
+| MI-F228 | `taskReferenceR1_ManagedInference` | 0x698 | 8 | `taskReferenceR1_ManagedInference` | 63:0 | UINT | 1892 | not exercised by the N3 one-tile reference |
+| MI-F229 | `taskReferenceR2_ManagedInference` | 0x6A0 | 8 | `taskReferenceR2_ManagedInference` | 63:0 | UINT | 1894 | not exercised by the N3 one-tile reference |
+| MI-F230 | `taskReferenceR3_ManagedInference` | 0x6A8 | 8 | `taskReferenceR3_ManagedInference` | 63:0 | UINT | 1896 | not exercised by the N3 one-tile reference |
+| MI-F231 | `taskReferenceAddr_ManagedInference` | 0x6B0 | 8 | `taskReferenceAddr_ManagedInference` | 63:0 | UINT | 1898 | not exercised by the N3 one-tile reference |
+| MI-F232 | `taskReferenceCount_ManagedInference` | 0x6B8 | 8 | `taskReferenceCount_ManagedInference` | 63:0 | UINT | 1900 | not exercised by the N3 one-tile reference |
+<!-- END GENERATED mapped_inference -->
+
+### Generated: managed mapped inference
+
+`VpuManagedMappedInference`, 704 bytes (added by N3).
+
+<!-- BEGIN GENERATED managed_mapped_inference -->
+| ID | Register | Offset | Bytes | Field | Bits | Type | Source line | Status |
+|---|---|---|---|---|---|---|---|---|
+| MMI-F001 | `MMI_vpu_nnrt_api_ver` | 0x000 | 4 | `MMI_vpu_nnrt_api_ver` | 31:0 | UINT | 2067 | checked on the N3 one-tile reference |
+| MMI-F002 | `MMI_final_barrier` | 0x004 | 4 | `MMI_final_barrier` | 31:0 | UINT | 2071 | checked on the N3 one-tile reference |
+| MMI-F003 | `taskReferenceR1_MMI_work_item` | 0x008 | 8 | `taskReferenceR1_MMI_work_item` | 63:0 | UINT | 2075 | not exercised by the N3 one-tile reference |
+| MMI-F004 | `taskReferenceR2_MMI_work_item` | 0x010 | 8 | `taskReferenceR2_MMI_work_item` | 63:0 | UINT | 2077 | not exercised by the N3 one-tile reference |
+| MMI-F005 | `taskReferenceR3_MMI_work_item` | 0x018 | 8 | `taskReferenceR3_MMI_work_item` | 63:0 | UINT | 2079 | not exercised by the N3 one-tile reference |
+| MMI-F006 | `taskReferenceAddr_MMI_work_item` | 0x020 | 8 | `taskReferenceAddr_MMI_work_item` | 63:0 | UINT | 2081 | not exercised by the N3 one-tile reference |
+| MMI-F007 | `taskReferenceCount_MMI_work_item` | 0x028 | 8 | `taskReferenceCount_MMI_work_item` | 63:0 | UINT | 2083 | checked on the N3 one-tile reference |
+| MMI-F008 | `taskReferenceR1_MMI_task_configs` | 0x030 | 8 | `taskReferenceR1_MMI_task_configs` | 63:0 | UINT | 2087 | not exercised by the N3 one-tile reference |
+| MMI-F009 | `taskReferenceR2_MMI_task_configs` | 0x038 | 8 | `taskReferenceR2_MMI_task_configs` | 63:0 | UINT | 2089 | not exercised by the N3 one-tile reference |
+| MMI-F010 | `taskReferenceR3_MMI_task_configs` | 0x040 | 8 | `taskReferenceR3_MMI_task_configs` | 63:0 | UINT | 2091 | not exercised by the N3 one-tile reference |
+| MMI-F011 | `taskReferenceAddr_MMI_task_configs` | 0x048 | 8 | `taskReferenceAddr_MMI_task_configs` | 63:0 | UINT | 2093 | not exercised by the N3 one-tile reference |
+| MMI-F012 | `taskReferenceCount_MMI_task_configs` | 0x050 | 8 | `taskReferenceCount_MMI_task_configs` | 63:0 | UINT | 2095 | checked on the N3 one-tile reference |
+| MMI-F013 | `taskReferenceR1_MMI_reserved0_0` | 0x058 | 8 | `taskReferenceR1_MMI_reserved0_0` | 63:0 | UINT | 2099 | not exercised by the N3 one-tile reference |
+| MMI-F014 | `taskReferenceR2_MMI_reserved0_0` | 0x060 | 8 | `taskReferenceR2_MMI_reserved0_0` | 63:0 | UINT | 2101 | not exercised by the N3 one-tile reference |
+| MMI-F015 | `taskReferenceR3_MMI_reserved0_0` | 0x068 | 8 | `taskReferenceR3_MMI_reserved0_0` | 63:0 | UINT | 2103 | not exercised by the N3 one-tile reference |
+| MMI-F016 | `taskReferenceAddr_MMI_reserved0_0` | 0x070 | 8 | `taskReferenceAddr_MMI_reserved0_0` | 63:0 | UINT | 2105 | not exercised by the N3 one-tile reference |
+| MMI-F017 | `taskReferenceCount_MMI_reserved0_0` | 0x078 | 8 | `taskReferenceCount_MMI_reserved0_0` | 63:0 | UINT | 2107 | not exercised by the N3 one-tile reference |
+| MMI-F018 | `taskReferenceR1_MMI_reserved0_1` | 0x080 | 8 | `taskReferenceR1_MMI_reserved0_1` | 63:0 | UINT | 2110 | not exercised by the N3 one-tile reference |
+| MMI-F019 | `taskReferenceR2_MMI_reserved0_1` | 0x088 | 8 | `taskReferenceR2_MMI_reserved0_1` | 63:0 | UINT | 2112 | not exercised by the N3 one-tile reference |
+| MMI-F020 | `taskReferenceR3_MMI_reserved0_1` | 0x090 | 8 | `taskReferenceR3_MMI_reserved0_1` | 63:0 | UINT | 2114 | not exercised by the N3 one-tile reference |
+| MMI-F021 | `taskReferenceAddr_MMI_reserved0_1` | 0x098 | 8 | `taskReferenceAddr_MMI_reserved0_1` | 63:0 | UINT | 2116 | not exercised by the N3 one-tile reference |
+| MMI-F022 | `taskReferenceCount_MMI_reserved0_1` | 0x0A0 | 8 | `taskReferenceCount_MMI_reserved0_1` | 63:0 | UINT | 2118 | not exercised by the N3 one-tile reference |
+| MMI-F023 | `taskReferenceR1_MMI_reserved0_2` | 0x0A8 | 8 | `taskReferenceR1_MMI_reserved0_2` | 63:0 | UINT | 2121 | not exercised by the N3 one-tile reference |
+| MMI-F024 | `taskReferenceR2_MMI_reserved0_2` | 0x0B0 | 8 | `taskReferenceR2_MMI_reserved0_2` | 63:0 | UINT | 2123 | not exercised by the N3 one-tile reference |
+| MMI-F025 | `taskReferenceR3_MMI_reserved0_2` | 0x0B8 | 8 | `taskReferenceR3_MMI_reserved0_2` | 63:0 | UINT | 2125 | not exercised by the N3 one-tile reference |
+| MMI-F026 | `taskReferenceAddr_MMI_reserved0_2` | 0x0C0 | 8 | `taskReferenceAddr_MMI_reserved0_2` | 63:0 | UINT | 2127 | not exercised by the N3 one-tile reference |
+| MMI-F027 | `taskReferenceCount_MMI_reserved0_2` | 0x0C8 | 8 | `taskReferenceCount_MMI_reserved0_2` | 63:0 | UINT | 2129 | not exercised by the N3 one-tile reference |
+| MMI-F028 | `taskReferenceR1_MMI_reserved0_3` | 0x0D0 | 8 | `taskReferenceR1_MMI_reserved0_3` | 63:0 | UINT | 2132 | not exercised by the N3 one-tile reference |
+| MMI-F029 | `taskReferenceR2_MMI_reserved0_3` | 0x0D8 | 8 | `taskReferenceR2_MMI_reserved0_3` | 63:0 | UINT | 2134 | not exercised by the N3 one-tile reference |
+| MMI-F030 | `taskReferenceR3_MMI_reserved0_3` | 0x0E0 | 8 | `taskReferenceR3_MMI_reserved0_3` | 63:0 | UINT | 2136 | not exercised by the N3 one-tile reference |
+| MMI-F031 | `taskReferenceAddr_MMI_reserved0_3` | 0x0E8 | 8 | `taskReferenceAddr_MMI_reserved0_3` | 63:0 | UINT | 2138 | not exercised by the N3 one-tile reference |
+| MMI-F032 | `taskReferenceCount_MMI_reserved0_3` | 0x0F0 | 8 | `taskReferenceCount_MMI_reserved0_3` | 63:0 | UINT | 2140 | not exercised by the N3 one-tile reference |
+| MMI-F033 | `taskReferenceR1_MMI_barriers_configuration` | 0x0F8 | 8 | `taskReferenceR1_MMI_barriers_configuration` | 63:0 | UINT (MI 11.5.0) | 2144 | not exercised by the N3 one-tile reference |
+| MMI-F034 | `taskReferenceR2_MMI_barriers_configuration` | 0x100 | 8 | `taskReferenceR2_MMI_barriers_configuration` | 63:0 | UINT (MI 11.5.0) | 2146 | not exercised by the N3 one-tile reference |
+| MMI-F035 | `taskReferenceR3_MMI_barriers_configuration` | 0x108 | 8 | `taskReferenceR3_MMI_barriers_configuration` | 63:0 | UINT (MI 11.5.0) | 2148 | not exercised by the N3 one-tile reference |
+| MMI-F036 | `taskReferenceAddr_MMI_barriers_configuration` | 0x110 | 8 | `taskReferenceAddr_MMI_barriers_configuration` | 63:0 | UINT (MI 11.5.0) | 2150 | not exercised by the N3 one-tile reference |
+| MMI-F037 | `taskReferenceCount_MMI_barriers_configuration` | 0x118 | 8 | `taskReferenceCount_MMI_barriers_configuration` | 63:0 | UINT (MI 11.5.0) | 2152 | not exercised by the N3 one-tile reference |
+| MMI-F038 | `taskReferenceR1_MMI_num_of_barrier_reprogrammings` | 0x120 | 8 | `taskReferenceR1_MMI_num_of_barrier_reprogrammings` | 63:0 | UINT | 2156 | not exercised by the N3 one-tile reference |
+| MMI-F039 | `taskReferenceR2_MMI_num_of_barrier_reprogrammings` | 0x128 | 8 | `taskReferenceR2_MMI_num_of_barrier_reprogrammings` | 63:0 | UINT | 2158 | not exercised by the N3 one-tile reference |
+| MMI-F040 | `taskReferenceR3_MMI_num_of_barrier_reprogrammings` | 0x130 | 8 | `taskReferenceR3_MMI_num_of_barrier_reprogrammings` | 63:0 | UINT | 2160 | not exercised by the N3 one-tile reference |
+| MMI-F041 | `taskReferenceAddr_MMI_num_of_barrier_reprogrammings` | 0x138 | 8 | `taskReferenceAddr_MMI_num_of_barrier_reprogrammings` | 63:0 | UINT | 2162 | not exercised by the N3 one-tile reference |
+| MMI-F042 | `taskReferenceCount_MMI_num_of_barrier_reprogrammings` | 0x140 | 8 | `taskReferenceCount_MMI_num_of_barrier_reprogrammings` | 63:0 | UINT | 2164 | not exercised by the N3 one-tile reference |
+| MMI-F043 | `taskReferenceR1_MMI_initial_barriers` | 0x148 | 8 | `taskReferenceR1_MMI_initial_barriers` | 63:0 | UINT | 2168 | not exercised by the N3 one-tile reference |
+| MMI-F044 | `taskReferenceR2_MMI_initial_barriers` | 0x150 | 8 | `taskReferenceR2_MMI_initial_barriers` | 63:0 | UINT | 2170 | not exercised by the N3 one-tile reference |
+| MMI-F045 | `taskReferenceR3_MMI_initial_barriers` | 0x158 | 8 | `taskReferenceR3_MMI_initial_barriers` | 63:0 | UINT | 2172 | not exercised by the N3 one-tile reference |
+| MMI-F046 | `taskReferenceAddr_MMI_initial_barriers` | 0x160 | 8 | `taskReferenceAddr_MMI_initial_barriers` | 63:0 | UINT | 2174 | not exercised by the N3 one-tile reference |
+| MMI-F047 | `taskReferenceCount_MMI_initial_barriers` | 0x168 | 8 | `taskReferenceCount_MMI_initial_barriers` | 63:0 | UINT | 2176 | not exercised by the N3 one-tile reference |
+| MMI-F048 | `taskReferenceR1_MMI_nnrt_config` | 0x170 | 8 | `taskReferenceR1_MMI_nnrt_config` | 63:0 | UINT | 2180 | not exercised by the N3 one-tile reference |
+| MMI-F049 | `taskReferenceR2_MMI_nnrt_config` | 0x178 | 8 | `taskReferenceR2_MMI_nnrt_config` | 63:0 | UINT | 2182 | not exercised by the N3 one-tile reference |
+| MMI-F050 | `taskReferenceR3_MMI_nnrt_config` | 0x180 | 8 | `taskReferenceR3_MMI_nnrt_config` | 63:0 | UINT | 2184 | not exercised by the N3 one-tile reference |
+| MMI-F051 | `taskReferenceAddr_MMI_nnrt_config` | 0x188 | 8 | `taskReferenceAddr_MMI_nnrt_config` | 63:0 | UINT | 2186 | not exercised by the N3 one-tile reference |
+| MMI-F052 | `taskReferenceCount_MMI_nnrt_config` | 0x190 | 8 | `taskReferenceCount_MMI_nnrt_config` | 63:0 | UINT | 2188 | checked on the N3 one-tile reference |
+| MMI-F053 | `MMI_actshv_used` | 0x198 | 1 | `MMI_actshv_used` | 7:0 | UINT | 2192 | not exercised by the N3 one-tile reference |
+| MMI-F054 | `MMI_dpu_used` | 0x199 | 1 | `MMI_dpu_used` | 7:0 | UINT | 2196 | checked on the N3 one-tile reference |
+| MMI-F055 | `MMI_media_deprecated` | 0x19A | 1 | `MMI_media_deprecated` | 7:0 | UINT | 2200 | not exercised by the N3 one-tile reference |
+| MMI-F056 | `MMI_dma_from_ddr_used` | 0x19B | 1 | `MMI_dma_from_ddr_used` | 7:0 | UINT | 2204 | checked on the N3 one-tile reference |
+| MMI-F057 | `MMI_dma_from_cmx_used` | 0x19C | 1 | `MMI_dma_from_cmx_used` | 7:0 | UINT | 2208 | checked on the N3 one-tile reference |
+| MMI-F058 | `MMI_pad0_` | 0x19D | 2 | `MMI_pad0_` | 15:0 | UINT | 2212 | not exercised by the N3 one-tile reference |
+| MMI-F059 | `MMI_barrier_programming_mode` | 0x19F | 1 | `MMI_barrier_programming_mode` | 7:0 | UINT | 2216 | checked on the N3 one-tile reference |
+| MMI-F060 | `MMI_deprecated_0` | 0x1A0 | 8 | `MMI_deprecated_0` | 63:0 | UINT | 2220 | not exercised by the N3 one-tile reference |
+| MMI-F061 | `MMI_deprecated_1` | 0x1A8 | 8 | `MMI_deprecated_1` | 63:0 | UINT | 2222 | not exercised by the N3 one-tile reference |
+| MMI-F062 | `MMI_deprecated_2` | 0x1B0 | 8 | `MMI_deprecated_2` | 63:0 | UINT | 2224 | not exercised by the N3 one-tile reference |
+| MMI-F063 | `MMI_deprecated_3` | 0x1B8 | 8 | `MMI_deprecated_3` | 63:0 | UINT | 2226 | not exercised by the N3 one-tile reference |
+| MMI-F064 | `MMI_deprecated_4` | 0x1C0 | 8 | `MMI_deprecated_4` | 63:0 | UINT | 2228 | not exercised by the N3 one-tile reference |
+| MMI-F065 | `MMI_barrier_configuration_stride` | 0x1C8 | 4 | `MMI_barrier_configuration_stride` | 31:0 | UINT | 2232 | not exercised by the N3 one-tile reference |
+| MMI-F066 | `MMI_inference_feature_cfg` | 0x1CC | 1 | `MMI_DisableDmaSwFifo` | 0 | UINT | 2237 | checked on the N3 one-tile reference |
+| MMI-F067 | `MMI_inference_feature_cfg` | 0x1CC | 1 | `MMI_ReservedInferenceConfig` | 7:1 | UINT | 2237 | not exercised by the N3 one-tile reference |
+| MMI-F068 | `MMI_pad1_` | 0x1CD | 3 | `MMI_pad1_` | 23:0 | UINT | 2241 | not exercised by the N3 one-tile reference |
+| MMI-F069 | `MMI_model_identifier` | 0x1D0 | 4 | `MMI_model_identifier` | 31:0 | UINT | 2245 | not exercised by the N3 one-tile reference |
+| MMI-F070 | `MMI_pad2_0` | 0x1D4 | 8 | `MMI_pad2_0` | 63:0 | UINT | 2249 | not exercised by the N3 one-tile reference |
+| MMI-F071 | `MMI_pad2_1` | 0x1DC | 8 | `MMI_pad2_1` | 63:0 | UINT | 2252 | not exercised by the N3 one-tile reference |
+| MMI-F072 | `MMI_pad2_2` | 0x1E4 | 8 | `MMI_pad2_2` | 63:0 | UINT | 2255 | not exercised by the N3 one-tile reference |
+| MMI-F073 | `MMI_pad2_3` | 0x1EC | 8 | `MMI_pad2_3` | 63:0 | UINT | 2258 | not exercised by the N3 one-tile reference |
+| MMI-F074 | `MMI_pad2_4` | 0x1F4 | 8 | `MMI_pad2_4` | 63:0 | UINT | 2261 | not exercised by the N3 one-tile reference |
+| MMI-F075 | `MMI_pad2_5` | 0x1FC | 8 | `MMI_pad2_5` | 63:0 | UINT | 2264 | not exercised by the N3 one-tile reference |
+| MMI-F076 | `MMI_pad2_6` | 0x204 | 8 | `MMI_pad2_6` | 63:0 | UINT | 2267 | not exercised by the N3 one-tile reference |
+| MMI-F077 | `MMI_pad2_7` | 0x20C | 8 | `MMI_pad2_7` | 63:0 | UINT | 2270 | not exercised by the N3 one-tile reference |
+| MMI-F078 | `MMI_pad2_8` | 0x214 | 8 | `MMI_pad2_8` | 63:0 | UINT | 2273 | not exercised by the N3 one-tile reference |
+| MMI-F079 | `MMI_pad2_9` | 0x21C | 8 | `MMI_pad2_9` | 63:0 | UINT | 2276 | not exercised by the N3 one-tile reference |
+| MMI-F080 | `MMI_pad2_10` | 0x224 | 8 | `MMI_pad2_10` | 63:0 | UINT | 2279 | not exercised by the N3 one-tile reference |
+| MMI-F081 | `MMI_pad2_11` | 0x22C | 8 | `MMI_pad2_11` | 63:0 | UINT | 2282 | not exercised by the N3 one-tile reference |
+| MMI-F082 | `MMI_pad2_12` | 0x234 | 8 | `MMI_pad2_12` | 63:0 | UINT | 2285 | not exercised by the N3 one-tile reference |
+| MMI-F083 | `MMI_pad2_13` | 0x23C | 8 | `MMI_pad2_13` | 63:0 | UINT | 2288 | not exercised by the N3 one-tile reference |
+| MMI-F084 | `MMI_pad2_14` | 0x244 | 8 | `MMI_pad2_14` | 63:0 | UINT | 2291 | not exercised by the N3 one-tile reference |
+| MMI-F085 | `MMI_pad2_15` | 0x24C | 8 | `MMI_pad2_15` | 63:0 | UINT | 2294 | not exercised by the N3 one-tile reference |
+| MMI-F086 | `MMI_pad2_16` | 0x254 | 8 | `MMI_pad2_16` | 63:0 | UINT | 2297 | not exercised by the N3 one-tile reference |
+| MMI-F087 | `MMI_pad2_17` | 0x25C | 8 | `MMI_pad2_17` | 63:0 | UINT | 2300 | not exercised by the N3 one-tile reference |
+| MMI-F088 | `MMI_pad2_18` | 0x264 | 8 | `MMI_pad2_18` | 63:0 | UINT | 2303 | not exercised by the N3 one-tile reference |
+| MMI-F089 | `MMI_pad2_19` | 0x26C | 8 | `MMI_pad2_19` | 63:0 | UINT | 2306 | not exercised by the N3 one-tile reference |
+| MMI-F090 | `MMI_pad2_20` | 0x274 | 8 | `MMI_pad2_20` | 63:0 | UINT | 2309 | not exercised by the N3 one-tile reference |
+| MMI-F091 | `MMI_pad2_21` | 0x27C | 8 | `MMI_pad2_21` | 63:0 | UINT | 2312 | not exercised by the N3 one-tile reference |
+| MMI-F092 | `MMI_pad2_22` | 0x284 | 8 | `MMI_pad2_22` | 63:0 | UINT | 2315 | not exercised by the N3 one-tile reference |
+| MMI-F093 | `MMI_pad2_23` | 0x28C | 8 | `MMI_pad2_23` | 63:0 | UINT | 2318 | not exercised by the N3 one-tile reference |
+| MMI-F094 | `MMI_pad2_24` | 0x294 | 8 | `MMI_pad2_24` | 63:0 | UINT | 2321 | not exercised by the N3 one-tile reference |
+| MMI-F095 | `MMI_pad2_25` | 0x29C | 8 | `MMI_pad2_25` | 63:0 | UINT | 2324 | not exercised by the N3 one-tile reference |
+| MMI-F096 | `MMI_pad2_26` | 0x2A4 | 8 | `MMI_pad2_26` | 63:0 | UINT | 2327 | not exercised by the N3 one-tile reference |
+| MMI-F097 | `MMI_pad2_27` | 0x2AC | 8 | `MMI_pad2_27` | 63:0 | UINT | 2330 | not exercised by the N3 one-tile reference |
+| MMI-F098 | `MMI_pad2_28` | 0x2B4 | 4 | `MMI_pad2_28` | 31:0 | UINT | 2333 | not exercised by the N3 one-tile reference |
+| MMI-F099 | `MMI_bootstrap_workitems_count` | 0x2B8 | 4 | `MMI_bootstrap_workitems_count` | 31:0 | UINT | 2337 | checked on the N3 one-tile reference |
+| MMI-F100 | `MMI_pad3_` | 0x2BC | 4 | `MMI_pad3_` | 31:0 | UINT | 2341 | not exercised by the N3 one-tile reference |
+<!-- END GENERATED managed_mapped_inference -->
+
+### Generated: NN runtime configuration
+
+`VpuNNRTConfig`, 112 bytes (added by N3).
+
+<!-- BEGIN GENERATED nnrt_config -->
+| ID | Register | Offset | Bytes | Field | Bits | Type | Source line | Status |
+|---|---|---|---|---|---|---|---|---|
+| RT-F001 | `NNRTCfg_reserved` | 0x000 | 8 | `NNRTCfg_reserved` | 63:0 | UINT | 1960 | not exercised by the N3 one-tile reference |
+| RT-F002 | `NNRTCfg_runtime_entry` | 0x008 | 8 | `NNRTCfg_runtime_entry` | 63:0 | UINT | 1963 | not exercised by the N3 one-tile reference |
+| RT-F003 | `NNRTCfg_act_rt_window_base` | 0x010 | 8 | `NNRTCfg_act_rt_window_base` | 63:0 | UINT | 1966 | not exercised by the N3 one-tile reference |
+| RT-F004 | `NNRTCfg_stack_0` | 0x018 | 4 | `NNRTCfg_stack_0` | 31:0 | UINT | 1970 | checked on the N3 one-tile reference |
+| RT-F005 | `NNRTCfg_stack_1` | 0x01C | 4 | `NNRTCfg_stack_1` | 31:0 | UINT | 1972 | checked on the N3 one-tile reference |
+| RT-F006 | `NNRTCfg_stack_2` | 0x020 | 4 | `NNRTCfg_stack_2` | 31:0 | UINT | 1974 | not exercised by the N3 one-tile reference |
+| RT-F007 | `NNRTCfg_stack_3` | 0x024 | 4 | `NNRTCfg_stack_3` | 31:0 | UINT | 1976 | not exercised by the N3 one-tile reference |
+| RT-F008 | `NNRTCfg_stack_4` | 0x028 | 4 | `NNRTCfg_stack_4` | 31:0 | UINT | 1978 | not exercised by the N3 one-tile reference |
+| RT-F009 | `NNRTCfg_stack_5` | 0x02C | 4 | `NNRTCfg_stack_5` | 31:0 | UINT | 1980 | not exercised by the N3 one-tile reference |
+| RT-F010 | `NNRTCfg_stack_6` | 0x030 | 4 | `NNRTCfg_stack_6` | 31:0 | UINT | 1982 | not exercised by the N3 one-tile reference |
+| RT-F011 | `NNRTCfg_stack_7` | 0x034 | 4 | `NNRTCfg_stack_7` | 31:0 | UINT | 1984 | not exercised by the N3 one-tile reference |
+| RT-F012 | `NNRTCfg_stack_8` | 0x038 | 4 | `NNRTCfg_stack_8` | 31:0 | UINT | 1986 | not exercised by the N3 one-tile reference |
+| RT-F013 | `NNRTCfg_stack_9` | 0x03C | 4 | `NNRTCfg_stack_9` | 31:0 | UINT | 1988 | not exercised by the N3 one-tile reference |
+| RT-F014 | `NNRTCfg_stack_10` | 0x040 | 4 | `NNRTCfg_stack_10` | 31:0 | UINT | 1990 | not exercised by the N3 one-tile reference |
+| RT-F015 | `NNRTCfg_stack_11` | 0x044 | 4 | `NNRTCfg_stack_11` | 31:0 | UINT | 1992 | not exercised by the N3 one-tile reference |
+| RT-F016 | `NNRTCfg_stack_size` | 0x048 | 4 | `NNRTCfg_stack_size` | 31:0 | UINT | 1995 | checked on the N3 one-tile reference |
+| RT-F017 | `NNRTCfg_deprecated1` | 0x04C | 4 | `NNRTCfg_deprecated1` | 31:0 | UINT | 1998 | not exercised by the N3 one-tile reference |
+| RT-F018 | `NNRTCfg_perf_metrics_mask` | 0x050 | 4 | `NNRTCfg_perf_metrics_mask` | 31:0 | UINT | 2001 | not exercised by the N3 one-tile reference |
+| RT-F019 | `NNRTCfg_runtime_version` | 0x054 | 4 | `NNRTCfg_runtime_version` | 31:0 | UINT | 2004 | not exercised by the N3 one-tile reference |
+| RT-F020 | `NNRTCfg_use_schedule_embedded_rt` | 0x058 | 1 | `NNRTCfg_use_schedule_embedded_rt` | 7:0 | UINT | 2007 | not exercised by the N3 one-tile reference |
+| RT-F021 | `NNRTCfg_deprecated3` | 0x059 | 1 | `NNRTCfg_deprecated3` | 7:0 | UINT | 2010 | not exercised by the N3 one-tile reference |
+| RT-F022 | `NNRTCfg_pad_6` | 0x05A | 6 | `NNRTCfg_pad_6` | 47:0 | UINT | 2013 | not exercised by the N3 one-tile reference |
+| RT-F023 | `NNRTCfg_logAddrDmaHwp` | 0x060 | 8 | `NNRTCfg_logAddrDmaHwp` | 63:0 | UINT | 2026 | not exercised by the N3 one-tile reference |
+| RT-F024 | `NNRTCfg_HwpCfgAddr` | 0x068 | 8 | `NNRTCfg_HwpCfgAddr` | 63:0 | UINT | 2029 | not exercised by the N3 one-tile reference |
+<!-- END GENERATED nnrt_config -->

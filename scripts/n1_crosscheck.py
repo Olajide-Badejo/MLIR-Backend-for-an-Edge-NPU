@@ -1411,6 +1411,10 @@ def sha256_file(path: Path) -> str:
 
 def iter_rows(tables: dict[str, Any]) -> Iterator[tuple[str, str, str, str]]:
     for kind, table in tables.items():
+        if kind not in PREFIX:
+            # A program structure N3 added (ADR 0066); its rows are checked
+            # by scripts/n3_reference.py, not by the N1 cross-check.
+            continue
         for i, row in enumerate(table["fields"], start=1):
             yield f"{PREFIX[kind]}-F{i:03d}", kind, row[0], row[3]
 

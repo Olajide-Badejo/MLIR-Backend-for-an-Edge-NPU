@@ -143,6 +143,20 @@ process: the hand-off is text. For both N2 models the blob is the
 installed compiler's apart from `info.compiler.hash`. The default route
 above is unchanged.
 
+**The native backend** (Option 2, N3, ADR 0066) is the third, also opt
+in: `npu-compile --backend native` (`npu-translate --ovir-to-native`)
+writes the blob itself, for one FP16 convolution on one tile.
+`lib/Target/NPUNative/OVIRToNative.cpp` reads the layer from the `ovir`
+module and refuses anything else by name; `Emitter.cpp` builds the plan
+Intel's compiler uses for that layer (two DMA ports, an NCE permute, the
+convolution, five barriers, FWLM), computes every descriptor field from a
+cited rule and writes it by register and field name through
+`npu-objdump`'s own register tables (`lib/ObjDump/NPU5010Registers.inc`);
+`Elf.cpp` writes the ELF. No Intel tool and no blob is involved, and no
+blob byte enters it: Intel's one-tile blob only checks it
+(`scripts/n3_compare.py`), and `scripts/n3_validate.py` checks any 5010
+blob statically before a device run.
+
 ## The runtime and the oracle
 
 `npu-run` loads `ze_loader.dll`, creates the graph from a blob through the

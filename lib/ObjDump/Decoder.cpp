@@ -65,6 +65,14 @@ const DescriptorTable kTables[kNumDescriptorKinds] = {
     {DescriptorKind::Dma, kBytes_dma, llvm::ArrayRef<FieldSpec>(kFields_dma)},
     {DescriptorKind::ManagedBarrier, kBytes_managed_barrier,
      llvm::ArrayRef<FieldSpec>(kFields_managed_barrier)},
+    {DescriptorKind::WorkItem, kBytes_work_item,
+     llvm::ArrayRef<FieldSpec>(kFields_work_item)},
+    {DescriptorKind::MappedInference, kBytes_mapped_inference,
+     llvm::ArrayRef<FieldSpec>(kFields_mapped_inference)},
+    {DescriptorKind::ManagedMappedInference, kBytes_managed_mapped_inference,
+     llvm::ArrayRef<FieldSpec>(kFields_managed_mapped_inference)},
+    {DescriptorKind::NnrtConfig, kBytes_nnrt_config,
+     llvm::ArrayRef<FieldSpec>(kFields_nnrt_config)},
 };
 
 /// Relocation type numbers and names of npu_compiler_elf 5f0cf38,
@@ -145,7 +153,14 @@ std::string printable(StringRef raw) {
   return out;
 }
 
-/// The descriptor kind a section holds, from its name (ELF-03).
+/// One descriptor of a section: its kind and byte offset.
+struct Slot {
+  DescriptorKind kind;
+  uint64_t offset;
+};
+
+/// The descriptor kind a section holds whole descriptors of, from its name
+/// (ELF-03, PRG-01).
 std::optional<DescriptorKind> sectionDescriptor(StringRef name) {
   if (name.starts_with("task.dpu.invariant."))
     return DescriptorKind::DpuInvariant;
@@ -155,8 +170,16 @@ std::optional<DescriptorKind> sectionDescriptor(StringRef name) {
     return DescriptorKind::Dma;
   if (name == "program.managedBarrier")
     return DescriptorKind::ManagedBarrier;
+  if (name == "program.workItem")
+    return DescriptorKind::WorkItem;
+  if (name == "program.nnrt_config")
+    return DescriptorKind::NnrtConfig;
   return std::nullopt;
 }
+
+/// The section that holds the mapped inference, followed by the managed
+/// mapped inference when the blob has one (PRG-02).
+constexpr StringRef kMappedInferenceSection = "program.mapped_inference";
 
 /// Why a section in the file is listed and not decoded, or nullopt for a
 /// section the decode reads or that carries no content of its own.
@@ -190,6 +213,14 @@ StringRef npu::objdump::descriptorKindName(DescriptorKind kind) {
     return "dma";
   case DescriptorKind::ManagedBarrier:
     return "managed_barrier";
+  case DescriptorKind::WorkItem:
+    return "work_item";
+  case DescriptorKind::MappedInference:
+    return "mapped_inference";
+  case DescriptorKind::ManagedMappedInference:
+    return "managed_mapped_inference";
+  case DescriptorKind::NnrtConfig:
+    return "nnrt_config";
   }
   llvm_unreachable("unknown descriptor kind");
 }
@@ -308,33 +339,54 @@ Expected<Decode> npu::objdump::decodeBlob(StringRef bytes,
   }
 
   // Descriptors: a descriptor section must hold whole descriptors.
-  std::map<unsigned, DescriptorKind> descriptorSections;
+  std::map<unsigned, std::vector<Slot>> descriptorSections;
   for (const SectionRecord &rec : inv.sections) {
-    std::optional<DescriptorKind> kind = sectionDescriptor(rec.name);
-    if (!kind) {
-      if (std::optional<StringRef> why = notDecodedReason(rec))
-        out.notDecoded.push_back({rec.name, why->str()});
-      continue;
+    std::vector<Slot> slots;
+    if (rec.name == kMappedInferenceSection) {
+      uint32_t mi = descriptorTable(DescriptorKind::MappedInference).bytes;
+      uint32_t mmi =
+          descriptorTable(DescriptorKind::ManagedMappedInference).bytes;
+      if (!rec.inFile || (rec.size != mi && rec.size != uint64_t(mi) + mmi)) {
+        out.notDecoded.push_back(
+            {rec.name, llvm::formatv("{0} bytes: neither a {1} byte mapped "
+                                     "inference nor one followed by a {2} "
+                                     "byte managed mapped inference",
+                                     rec.size, mi, mmi)
+                           .str()});
+        continue;
+      }
+      slots.push_back({DescriptorKind::MappedInference, 0});
+      if (rec.size != mi)
+        slots.push_back({DescriptorKind::ManagedMappedInference, mi});
+    } else {
+      std::optional<DescriptorKind> kind = sectionDescriptor(rec.name);
+      if (!kind) {
+        if (std::optional<StringRef> why = notDecodedReason(rec))
+          out.notDecoded.push_back({rec.name, why->str()});
+        continue;
+      }
+      const DescriptorTable &table = descriptorTable(*kind);
+      if (!rec.inFile)
+        return fail(where(rec) + ": a " + descriptorKindName(*kind) +
+                    " descriptor section with no bytes in the file");
+      if (rec.size % table.bytes != 0)
+        return fail(llvm::formatv("{0}: {1} bytes is not a whole number of "
+                                  "{2} byte {3} descriptors",
+                                  where(rec), rec.size, table.bytes,
+                                  descriptorKindName(*kind))
+                        .str());
+      for (uint64_t at = 0; at < rec.size; at += table.bytes)
+        slots.push_back({*kind, at});
     }
-    const DescriptorTable &table = descriptorTable(*kind);
-    if (!rec.inFile)
-      return fail(where(rec) + ": a " + descriptorKindName(*kind) +
-                  " descriptor section with no bytes in the file");
-    if (rec.size % table.bytes != 0)
-      return fail(llvm::formatv("{0}: {1} bytes is not a whole number of "
-                                "{2} byte {3} descriptors",
-                                where(rec), rec.size, table.bytes,
-                                descriptorKindName(*kind))
-                      .str());
-    descriptorSections[rec.index] = *kind;
-    for (uint64_t at = 0; at < rec.size; at += table.bytes) {
+    for (unsigned i = 0; i < slots.size(); ++i) {
+      const DescriptorTable &table = descriptorTable(slots[i].kind);
       DecodedDescriptor d;
-      d.kind = *kind;
+      d.kind = slots[i].kind;
       d.section = rec.name;
       d.sectionIndex = rec.index;
-      d.index = static_cast<unsigned>(at / table.bytes);
-      d.offset = at;
-      llvm::ArrayRef<uint8_t> desc(base + rec.offset + at, table.bytes);
+      d.index = i;
+      d.offset = slots[i].offset;
+      llvm::ArrayRef<uint8_t> desc(base + rec.offset + d.offset, table.bytes);
       d.values.reserve(table.fields.size());
       for (const FieldSpec &f : table.fields) {
         std::optional<uint64_t> v = readField(desc, f);
@@ -347,6 +399,7 @@ Expected<Decode> npu::objdump::decodeBlob(StringRef bytes,
       }
       out.descriptors.push_back(std::move(d));
     }
+    descriptorSections[rec.index] = std::move(slots);
   }
 
   // Relocations: the target and the symbol table must exist, every symbol
@@ -402,10 +455,19 @@ Expected<Decode> npu::objdump::decodeBlob(StringRef bytes,
                                              "is unknown to the tables",
                                              where(rec), entry, r.type)
                                    .str());
-      if (kindIt != descriptorSections.end()) {
-        const DescriptorTable &table = descriptorTable(kindIt->second);
-        r.descriptor = static_cast<unsigned>(r.offset / table.bytes);
-        uint64_t inner = r.offset % table.bytes;
+      const Slot *slot = nullptr;
+      if (kindIt != descriptorSections.end())
+        for (unsigned i = 0; i < kindIt->second.size(); ++i) {
+          const Slot &s = kindIt->second[i];
+          if (s.offset <= r.offset &&
+              r.offset < s.offset + descriptorTable(s.kind).bytes) {
+            slot = &s;
+            r.descriptor = i;
+          }
+        }
+      if (slot) {
+        const DescriptorTable &table = descriptorTable(slot->kind);
+        uint64_t inner = r.offset - slot->offset;
         // The register that starts at the offset and is wide enough for
         // the relocation (registers can share an offset as alternative
         // views of the same bytes), else any that starts there, else the

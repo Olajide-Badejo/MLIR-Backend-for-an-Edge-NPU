@@ -52,10 +52,15 @@ enum class DescriptorKind : unsigned {
   DpuVariant,
   Dma,
   ManagedBarrier,
+  WorkItem,
+  MappedInference,
+  ManagedMappedInference,
+  NnrtConfig,
 };
-constexpr unsigned kNumDescriptorKinds = 4;
+constexpr unsigned kNumDescriptorKinds = 8;
 
-/// "dpu_invariant", "dpu_variant", "dma", "managed_barrier".
+/// "dpu_invariant", "dpu_variant", "dma", "managed_barrier", "work_item",
+/// "mapped_inference", "managed_mapped_inference", "nnrt_config".
 llvm::StringRef descriptorKindName(DescriptorKind kind);
 
 /// One row of a field table: a field of a register of a descriptor.

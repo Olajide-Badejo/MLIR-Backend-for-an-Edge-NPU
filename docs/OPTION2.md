@@ -6,7 +6,7 @@ SPDX-License-Identifier: MIT
 
 # Option 2: native code generation
 
-*Diataxis type: how-to (with the N0, N1 and N2 results as reference).*
+*Diataxis type: how-to (with the N0 to N3 results as reference).*
 
 ## What Option 2 is
 
@@ -352,6 +352,138 @@ within tolerance. It
 stops at the first failure, prints the recovery steps below and writes
 the partial record to `experiments/n2/device-run.json`. The prediction
 is `experiments/predictions/n2-device-run.md`, committed first.
+
+## N3: the native emitter
+
+**N3 writes the blob itself: `npu-translate --ovir-to-native` (and the
+opt-in `npu-compile --backend native`) writes one FP16 convolution for one
+tile of the 5010 as the ELF the driver loads, every value from a cited
+rule of Intel's public sources (ADR 0066). For `mb_conv_c64_h56_k3_f16`
+its blob has Intel's one-tile reference's 37 sections and every decoded
+field, symbol and relocation; the only differing bytes are the 50 bytes of
+ticks and 3 of activity factor in `perf.metrics` and the 40 of
+`info.compiler.hash`, which the emitter writes differently on purpose.
+Nothing ran on the NPU in N3: the attended run waits for the owner's
+approval of the two blobs below.**
+
+- **The reference** (Stage A, `experiments/n3/reference-compile.json`):
+  Intel's default blob uses all three tiles, so the installed compiler
+  compiled the layer offline with `NPU_TILES=1`, the documented property
+  (110,721 bytes, sha256 `589dcca0...`, deterministic). The self-built
+  compiler with `num-of-dpu-groups=1` gives the same ELF apart from the
+  hash, and its IR before `convert-VPUASM-to-NPUReg50XX` is the plan the
+  emitter follows: two DPU tasks (an NCE permute of the input, then the
+  convolution), ten DMAs on two ports, five barriers, four work items.
+- **The ELF writer** (Stage B): `lib/Target/NPUNative/Elf.cpp` writes an
+  ELF by the rules of Intel's ELF library (ELFW-01 to ELFW-06); reading
+  and writing back every Intel blob in the N0 to N3 work directories (86
+  files) gives each byte for byte (`npu-objdump --round-trip`).
+- **The prediction** (Stage C, `experiments/predictions/n3-native-emitter.md`)
+  was committed before the emitter wrote its first blob: section table
+  equal, bytes outside the hash and `perf.metrics` in [0, 2000] with point
+  0, and for the device run outputs bitwise equal and the two time ratios
+  bracketed. The closeness half is answered: section table equal, 0 bytes.
+- **The emitter** (Stage D): `lib/Target/NPUNative/Emitter.cpp` computes
+  every field by register and field name through the decoder's tables, so
+  the two cannot disagree on a field's place, and records each value with
+  its rule (`--ovir-to-native-trace`; 525 values for the reference layer).
+  It refuses by name anything else: another op, a second convolution or
+  bias add, non-FP16 or non-static boundaries, a dilation, a filter that is
+  not a constant, the DPU's limits, a plan beyond one tile's CMX and a
+  second tile (`--native-tiles`). Each refusal is a lit test.
+- **The comparison** (Stage E, `experiments/n3/comparison.json`, made by
+  `scripts/n3_compare.py`): ELF header and section header table equal; 35
+  of 37 sections byte for byte equal; `perf.metrics` differs in ticks and
+  activity factor only (Intel's come from its cost model; the emitter has
+  none and writes no ticks and the default factor), `info.compiler.hash`
+  holds the emitter's identity. After the ELF, Intel's file carries
+  OpenVINO's container record; the emitter's is the ELF padded to 4096
+  bytes, what OpenVINO hands the driver (ELFW-06).
+- **Other layers:** three more convolutions (32 channels at 28x28 3x3, 16
+  to 32 channels at 16x16 1x1, 32 to 16 channels at 32x32 3x3 stride 2)
+  were emitted and compiled by Intel with one tile. Intel's plan differs
+  from the emitter's there: it does not split the input and output DMAs
+  across the two ports, a choice its cost model makes (PLAN-11), so the
+  blobs differ in structure. The emitter's blobs for them pass the
+  validator; they are not compared further and are not proposed for the
+  device (D-0109).
+- **The validator** (`scripts/n3_validate.py`,
+  `experiments/n3/validator.json`): seven checks over `npu-objdump
+  --decode --json` (decodes whole; CMX layout; DMA addresses over their
+  whole extent; DPU CMX offsets; barrier counts against the tasks; linked
+  and terminated DMA lists with the mapped inference's references; I/O
+  against the model). It passes on the emitter's blob and on all 23 blobs
+  Intel's compilers wrote in N1, N2 and N3, and fails on a blob broken
+  against each check (`test/Python/test_n3_validate.py`).
+- **The default path is unchanged:** P4's blobs byte for byte for the five
+  members of N2's check (`experiments/n3/default-path.json`).
+- **What it does not show:** one layer, FP16, `-O0`, one tile, and no
+  device run yet. Whether the 5010 accepts and executes the emitter's
+  blob, and whether its outputs equal the reference's, is the attended
+  run's question.
+
+### How to emit a blob
+
+From the repository root, with the NPU hidden as always for compiles:
+
+```
+build\bin\npu-translate.exe C:\dev\n0\work\ir\mb_conv_c64_h56_k3_f16.ovir.mlir --ovir-to-native -o conv.blob
+cd python
+..\.venv\Scripts\python -m npu_compile ..\.suite-cache\onnx\microbenchmarks\mb_conv_c64_h56_k3_f16.onnx ^
+  --out-dir C:\dev\n0\work\n3\emit --backend native
+```
+
+`--backend native` works offline and at `-O0` only, writes `NAME.blob`,
+`NAME.native.trace.tsv` and the manifest (`npu-compile-manifest/1+native`),
+and exits 1 with the emitter's refusal for any other model.
+
+The comparison, the validator and the default path check:
+
+```
+.venv\Scripts\python scripts\n3_compare.py compare --native C:\dev\n0\work\n3\emit\mb_conv_c64_h56_k3_f16.blob ^
+  --reference C:\dev\n0\work\n3\ref\conv.tiles1.blob
+.venv\Scripts\python scripts\n3_validate.py C:\dev\n0\work\n3\emit\mb_conv_c64_h56_k3_f16.blob ^
+  --input 1x64x56x56:f16:input --output 1x64x56x56:f16:output
+.venv\Scripts\python scripts\n3_compare.py default-path --work-dir C:\dev\n0\work\n3\default
+```
+
+### The attended run (N3-D, pending the owner's approval)
+
+The blobs to approve:
+
+| Blob | File | sha256 | Bytes | What differs from an Intel-written blob |
+|---|---|---|---|---|
+| Intel's one-tile reference | `C:\dev\n0\work\n3\ref\conv.tiles1.blob` | `589dcca09742d032760d11168251f2ffc5eaf0c3ff2ed3ddc93b59dc8d5bb7fd` | 110,721 | nothing: Intel's installed compiler wrote it, asked for one tile instead of three |
+| The emitter's blob | `C:\dev\n0\work\n3\emit\mb_conv_c64_h56_k3_f16.blob` | `5e0263b99e7df9f0deb1202bde1631209a32abe5040e4cfb80af86a8078c4436` | 110,592 | the performance hints (no ticks, default activity factor), the compiler identity, and no OpenVINO container after the ELF |
+
+Neither has run on the device before. The one-tile reference is the first
+blob this project runs that uses one tile; the emitter's is the first not
+written by Intel's compiler and the first without the plugin's container
+(npu-run hands the driver the whole file; through OpenVINO the driver
+gets exactly the padded ELF).
+
+The dry run (no device; prints the guard and the 12 npu-run commands):
+
+```
+.venv\Scripts\python scripts\n3_device_run.py --dry-run --work C:\dev\n0\work\n3\device-run ^
+  --approved 589dcca09742d032760d11168251f2ffc5eaf0c3ff2ed3ddc93b59dc8d5bb7fd 5e0263b99e7df9f0deb1202bde1631209a32abe5040e4cfb80af86a8078c4436
+```
+
+The real run is the same command without `--dry-run`, from a clean tree,
+on AC power, with the owner at the laptop. The guard refuses unless the
+installed blob is P4's known-good blob at `-O0`, both other blobs' sha256
+are in `--approved`, every blob decodes whole and passes the validator
+with the layer's input and output, the tree is clean, the laptop is on AC
+power and the work directory has no earlier `runs`. Then npu-run runs the
+installed blob, the one-tile reference, the emitter's blob and the
+installed blob again, each on three seeded inputs (12 calls), every call
+under npu-run's timeouts and a process timeout. A pass needs the
+emitter's outputs bit for bit equal to the one-tile reference's, every
+output within the derived FP16 tolerance of the reference interpreter and
+the two installed runs equal; the emitter against the installed blob and
+the device times are recorded. It stops at the first failure, prints the
+recovery steps below and writes the partial record to
+`experiments/n3/device-run.json`.
 
 ## The build recipe
 

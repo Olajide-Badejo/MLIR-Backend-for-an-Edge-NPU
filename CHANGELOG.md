@@ -11,6 +11,50 @@ owner's decision at N0 (2026-12-25): the backend is additive and opt-in,
 and nothing in 3.0.0 breaks. The minor number is assigned when an N phase
 is released.
 
+### Phase N3: this project's own emitter, one convolution on one tile
+
+- **`npu-translate --ovir-to-native`** (`lib/Target/NPUNative`, ADR 0066):
+  writes one FP16 convolution with a constant filter and an optional
+  constant bias add as an NPU 5010 blob for one tile, the ELF the driver
+  loads, every value from a cited rule of Intel's public Apache-2.0
+  sources. Descriptor fields are written by register and field name
+  through `npu-objdump`'s own register tables. `--ovir-to-native-trace`
+  writes every value with its rule. Anything else is refused by a named
+  diagnostic (a lit test for each under `test/Target/NPUNative`), a
+  second tile included (`--native-tiles`).
+- **`npu-compile --backend native`** (opt in, offline, `-O0`): the default
+  front half, then the emitter; writes `NAME.blob`,
+  `NAME.native.trace.tsv` and a `npu-compile-manifest/1+native` manifest.
+  The default backend is unchanged byte for byte for five members
+  (`experiments/n3/default-path.json`).
+- **The native ELF writer** (`lib/Target/NPUNative/Elf.cpp`) and
+  `npu-objdump --round-trip`: reading and writing back every Intel blob in
+  the N0 to N3 work directories (86 files) gives each byte for byte.
+- **Intel's one-tile reference** (`scripts/n3_reference.py`,
+  `experiments/n3/reference-compile.json`): the installed compiler with
+  `NPU_TILES=1`, and the self-built compiler's IR as the plan.
+- **The comparison** (`scripts/n3_compare.py`,
+  `experiments/n3/comparison.json`): for `mb_conv_c64_h56_k3_f16` the
+  emitter's blob has the reference's 37 sections and every decoded field;
+  93 bytes differ, all explained (ticks and activity factor in
+  `perf.metrics`, `info.compiler.hash`), none outside them. The
+  prediction, committed before the emitter's first blob, is confirmed for
+  the closeness half.
+- **The static validator** (`scripts/n3_validate.py`,
+  `experiments/n3/validator.json`): seven checks over `npu-objdump
+  --decode --json`; passes on the emitter's blob and 23 Intel blobs, and
+  fails on a blob broken against each check.
+- **The attended run, prepared** (`scripts/n3_device_run.py`): guarded by
+  the approved sha256 list, the validator, a clean tree, AC power and no
+  earlier outputs; installed, one-tile reference, emitter, installed
+  again, on three seeded inputs. Only its dry run was run; the device run
+  waits for the owner's approval of the two blobs.
+- **D-0107, D-0108**: the validator's barrier count and barrier FIFO
+  window, both wrong in its first draft and fixed before it was committed.
+  **D-0109** (open): at layers other than the reference, Intel's compiler
+  plans the DMAs differently, by its cost model, and the emitter does not
+  follow.
+
 ### Phase N2: the hybrid path, this project's IR finished by Intel's backend
 
 - **`npu-translate --ovir-to-intel-ie`** (`lib/Target/IntelIE`, ADR 0065):

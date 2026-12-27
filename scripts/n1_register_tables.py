@@ -9,7 +9,8 @@ public register map for the NPU50XX family: npu_compiler 2504676,
 That file declares each field (name, width, bit position, data type, MI
 version), each register (name, byte size, byte offset, its fields) and each
 descriptor (its registers in order). This script reads those declarations
-for the four descriptors of N1 and writes them out in this project's own
+for the four descriptors of N1 and the four program structures of N3
+and writes them out in this project's own
 shape, one row per (register, field) with the source line of the register's
 declaration:
 
@@ -61,6 +62,11 @@ DESCRIPTORS: tuple[tuple[str, str, str], ...] = (
     ("DpuVariantRegister", "dpu_variant", "VAR"),
     ("DMARegister", "dma", "DMA"),
     ("VpuTaskBarrierMap", "managed_barrier", "BAR"),
+    # N3 (ADR 0066): the program structures the native emitter writes.
+    ("WorkItem", "work_item", "WI"),
+    ("VpuMappedInference", "mapped_inference", "MI"),
+    ("VpuManagedMappedInference", "managed_mapped_inference", "MMI"),
+    ("VpuNNRTConfig", "nnrt_config", "RT"),
 )
 
 FIELD_RE = re.compile(
@@ -269,7 +275,9 @@ def render_table(prefix: str, rows: list[Row], status: dict[str, str]) -> list[s
     return lines
 
 
-STATUS_RE = re.compile(r"^\| ((?:INV|VAR|DMA|BAR)-F\d{3}) \|.*\| ([^|]+) \|\s*$")
+STATUS_RE = re.compile(
+    r"^\| ((?:INV|VAR|DMA|BAR|WI|MI|MMI|RT)-F\d{3}) \|.*\| ([^|]+) \|\s*$"
+)
 
 
 def existing_status(text: str) -> dict[str, str]:

@@ -4,3 +4,4 @@
 
 add_subdirectory(IntelIE)
 add_subdirectory(OpenVINOIR)
+add_subdirectory(NPUNative)

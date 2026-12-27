@@ -70,3 +70,4 @@ on `main`, 0011 to 0014 on `phase/p14-int8`) and stay readable at tag
 | 0063 | [N0: building Intel's NPU compiler from its public sources](adr/0063-n0-building-intels-npu-compiler.md) | Accepted | 2026-12-25 |
 | 0064 | [N1: decoding NPU 5010 descriptors in npu-objdump](adr/0064-n1-descriptor-decoder.md) | Accepted | 2026-12-26 |
 | 0065 | [N2: the hybrid path hands Intel's compiler IE dialect text](adr/0065-n2-hybrid-path-ie-hand-off.md) | Accepted | 2026-12-27 |
+| 0066 | [N3: the project's own emitter writes one convolution for one tile](adr/0066-n3-native-emitter.md) | Accepted | 2026-12-27 |

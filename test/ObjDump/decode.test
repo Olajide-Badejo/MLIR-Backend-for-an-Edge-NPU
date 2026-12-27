@@ -5,7 +5,9 @@
 # npu-objdump --decode on the committed probe convolution blob (N1, ADR
 # 0064): the CMX layout, symbols, relocations mapped to descriptor fields,
 # descriptor fields and the sections left undecoded. The values are this
-# fixture's; the field tables are docs/HARDWARE_NOTES.md's.
+# fixture's; the field tables are docs/HARDWARE_NOTES.md's. N3 (ADR 0066)
+# added the work items, the mapped inference with the managed mapped
+# inference after it, and the NN runtime configuration.
 
 RUN: npu-objdump --decode %S/Inputs/probe_conv.blob | FileCheck %s
 
@@ -24,7 +26,8 @@ CHECK:      relocations:
 CHECK-NEXT:   rela.task.dma.0.0.symtab: task.dma.0.0+40 (descriptor 0, dma_src_addr) R_VPU_64 'elfsym.buffer.Constant.0.constant' + 192
 CHECK-NEXT:   rela.task.dma.0.0.symtab: task.dma.0.0+0 (descriptor 0, dma_link_address) R_VPU_64 'elfsym.task.dma.0.0' + 224
 CHECK:        rela.task.dma.0.1.symtab.io.NetworkOutput: task.dma.0.1+48 (descriptor 0, dma_dst_addr) R_VPU_64 'elfsym.io.NetworkOutput.0' + 2816
-CHECK:        rela.program.workItem.symtab: program.workItem+0 R_VPU_64 'elfsym.task.dma.0.0' + 0
+CHECK:        rela.program.workItem.symtab: program.workItem+0 (descriptor 0, desc_ptr) R_VPU_64 'elfsym.task.dma.0.0' + 0
+CHECK:        rela.program.mapped_inference.symtab: program.mapped_inference+88 (descriptor 0, taskReferenceAddr_DMA_DDR_0) R_VPU_64 'elfsym.task.dma.0.0' + 0
 
 CHECK:      descriptors (fields that are 0 left out):
 CHECK-NEXT:   program.managedBarrier #0 (offset 0): managed_barrier
@@ -110,3 +113,22 @@ JSON:      "schema": "npu-objdump/1",
 
 RUN: npu-objdump --json %S/Inputs/probe_conv.blob | FileCheck %s --check-prefix=JSONPLAIN
 JSONPLAIN-NOT: "decode"
+
+# The program structures N3 added (ADR 0066, docs/HARDWARE_NOTES.md PRG).
+RUN: npu-objdump --decode %S/Inputs/probe_conv.blob | FileCheck %s --check-prefix=PROGRAM
+PROGRAM:      program.workItem #0 (offset 0): work_item
+PROGRAM-NEXT:   wi_type.wi_type = 0x1
+PROGRAM:      program.mapped_inference #0 (offset 0): mapped_inference
+PROGRAM-NEXT:   miVpuNNRTApiVer.miVpuNNRTApiVer = 0xb000d
+PROGRAM:      program.mapped_inference #1 (offset 1728): managed_mapped_inference
+PROGRAM-NEXT:   MMI_vpu_nnrt_api_ver.MMI_vpu_nnrt_api_ver = 0xb000d
+PROGRAM-NEXT:   MMI_final_barrier.MMI_final_barrier = 0x4
+PROGRAM:      program.nnrt_config #0 (offset 0): nnrt_config
+PROGRAM-NEXT:   NNRTCfg_stack_0.NNRTCfg_stack_0 = 0x40001c00
+
+# The native backend's ELF round trip (N3, Stage B): read and written
+# again, the fixture comes back byte for byte, the container record after
+# the ELF included.
+RUN: npu-objdump %S/Inputs/probe_conv.blob --round-trip=%t.blob | FileCheck %s --check-prefix=ROUNDTRIP
+RUN: cmp %S/Inputs/probe_conv.blob %t.blob
+ROUNDTRIP: probe_conv.blob: round trip: 41632 ELF bytes, 3553 bytes after the ELF: identical
