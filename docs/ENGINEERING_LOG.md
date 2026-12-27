@@ -8554,3 +8554,95 @@ and waits for the owner's approval of four sha256 values. Intel's own
 multi-tile plans (halo regions, spills, workload splits, the DMA split of
 D-0109) are not reproduced, and INT8, SHAVE tasks, depthwise
 convolutions, pooling and strides above 1 are out of scope.
+
+## 2026-12-27 Phase N4-C: the device lost on the first three-tile blob, and the input rows a variant reads
+
+**Symptom.** N4 merged at 5aad3ae (PR #43) with the attended run
+prepared. The owner approved the four new sha256 values and was at the
+laptop. `scripts/n4_device_run.py` ran calls 1 to 12 cleanly (the
+installed `resnet_block` and `mb_conv` blobs, Intel's one-tile network
+reference, the writer's one-tile network, three seeds each). Call 13, the
+writer's `mb_conv_c64_h56_k3_f16` on three tiles (189463a6), seed
+20261223, ended with:
+
+```
+npu-run: error: zeEventHostSynchronize failed: ZE_RESULT_ERROR_DEVICE_LOST (0x70000001)
+```
+
+about 61 s after it started. The script stopped, printed the recovery
+steps and wrote the partial record. Windows still listed the device as
+working; with the owner's approval the health check (recovery step 3)
+passed. Nobody touched the device or the driver. Branch
+`phase/v3-n4c-device-run` from 5aad3ae; the partial record is committed
+unedited (25516b1, sha256 f392fa3b...).
+
+**The twelve calls, offline** (75ab222, dfce934). `scripts/n4_partial_eval.py`
+reads the run directories, refuses any output whose sha256 differs from
+the record and any input that its own preparation does not reproduce
+byte for byte, and evaluates what the run script would have: every
+output within the FP16 tolerance, each call's timed runs equal, Intel's
+one-tile reference bit for bit the installed blob, the writer's one-tile
+blob within tolerance of both (at most 0.00048828125 apart, so not bit
+for bit), and the writer's one-tile blob over the installed blob 0.807,
+inside [0.7, 2.0]. Two of the prediction's items are answered and hold,
+one is falsified by the device failure, five stay unanswered.
+
+**Which wait, and why 61 s.** The run directory shows graph creation and
+initialisation done (`pfnGraphInitialize`), so the error came from
+`Graph::execute`'s `zeEventHostSynchronize` on the first (warm-up)
+execution. npu-run gives that wait 10 s and turns `ZE_RESULT_NOT_READY`
+into a timeout (exit 3); the driver did not return `NOT_READY` at 10 s
+but `DEVICE_LOST` at about 61 s, under the process timeout of 300 s. Why
+the driver held the wait for 61 s is not in npu-run's source or any
+public source; the Windows driver is not public. The likeliest reading
+is the driver's own job timeout followed by a device reset, and the
+recovery steps now say the driver may reset the device on its own.
+
+**Root cause** (D-0113). Read against the public rules, not against
+Intel's blob: a variant's IDU workload is the input range its output
+needs (`inputForOutputDim`, `tiling.cpp`:2293-2330, through
+`computeInputWorkload`), clipped to the input, with the clipped pads. The
+writer wrote the output band's extent: on tile 0 of `mb_conv` 19 output
+rows with one pad row above read 20 input rows, and the writer told the
+IDU 19; tile 1 needs 20 and got 18; tile 2 needs 20 and got 19. Every
+other mechanism of the blob was compared field by field with Intel's
+three-tile blob, which ran in P4 and in this run, and is equal or follows
+the same rule. On one tile with same padding at stride 1, the only case
+before N4, input and output extents coincide, which is why N3's blob and
+the writer's one-tile blob were right and why the fault went unseen: the
+comparison filed the differing `workload_size` fields under the plan's
+band extents, and no check tied them to a rule. N3's emitter had the
+same confusion, harmless for its layer.
+
+**Options.** Patch the band arithmetic in the writer alone; or take the
+range from one public rule for both writers and check every blob
+against it. The second was chosen: `inputForOutput` in `Encoding.h`
+(range and pads, cited as `kRuleIduWorkload` and `kRuleIduPads`), used
+by `Writer::variant` and by N3's `Emitter::variant` (which now writes
+the clipped pads as well), and a sixth validator check, `idu_workloads`,
+which recomputes `(o - 1) * s + k - pads` for every variant and bounds
+the workload by its input tensor (1ab2908).
+
+**Verification.** `idu_workloads` passes on the 32 Intel blob files of
+N1 to N4, N3's blob and the fixed blobs, and fails on 189463a6 and
+7fc840d4 and on two mutations of a passing blob. The writer's one-tile
+blob (2059872b) and N3's blob (5e0263b9) are unchanged byte for byte,
+and so is the default path (`experiments/n4/default-path-n4c.json`).
+The prediction of the second attended run was committed at 2ae11b1
+(17:19:24 UTC) before the fixed blobs were compared (17:20:03 UTC): the
+fixed `mb_conv` blob (ca7f3cfe) differs from the failed one in its three
+`workload_size_y` fields only, the fixed network (716b4aa0) from 7fc840d4
+in six, as predicted (`experiments/n4/fixed-blobs.json`).
+`scripts/n4c_device_run.py` repeats N4's run with the fixed blobs and
+checks that the calls that ran in N4-C give the same outputs again; its
+dry run passed every guard check.
+
+**What it settles and what it does not.** The writer's three-tile blobs
+broke a public rule that N4's checks did not test, and that rule is now
+written once, cited and checked on every blob. That the broken rule is
+what lost the device is the likeliest reading, not a shown one: the
+second attended run, with the two fixed blobs and the owner's approval,
+is the test. Nothing ran on the NPU in N4-C's offline work; every tool
+and test ran with the NPU hidden, apart from one local run of twelve
+git, prediction and record tests that left the variable unset by
+mistake and was stopped; none of those tests opens a device.

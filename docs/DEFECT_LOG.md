@@ -100,6 +100,13 @@ N4's program writer keeps the same rule for the DMAs between a tile and
 the network's input or output and splits no other DMA; it does not claim
 Intel's split, so D-0109 stays open.
 
+**D-0113 is fixed; that it was the cause of N4-C's device loss is not yet
+shown on the device.** The writer's variants read their output's rows
+where the rule makes them read the input rows the output needs; the fix
+changes three fields of the blob that lost the device, and the second
+attended run, with the fixed blobs, is the test. It waits for the owner's
+approval of two sha256 values (`docs/PHASE_STATE.md`).
+
 ## Resolved
 
 ### D-0001 lit exits nonzero on a genuinely empty test suite
@@ -5573,3 +5580,93 @@ upstream from here (the orchestrator decides).
   task's own tile; the halo targets enter `dma_tiles` and the
   intermediates check, where a halo write counts as a write of the same
   range on the selected tile.
+
+### D-0113 The program writer's variants read their output's rows, not the input rows the output needs; the NPU lost the device
+
+- **Found:** 2026-12-27, N4-C, by the attended device run
+  (`scripts/n4_device_run.py`, partial record
+  `experiments/n4/device-run.json`, f392fa3b, committed unedited at
+  25516b1). Calls 1 to 12 completed; call 13, the writer's
+  `mb_conv_c64_h56_k3_f16` on three tiles (189463a6), seed 20261223, ended
+  with `zeEventHostSynchronize failed: ZE_RESULT_ERROR_DEVICE_LOST`. The
+  device came back without intervention and the health check passed with
+  the owner's approval. The fault was then located offline, from the
+  public sources, with the NPU hidden.
+- **Reproduce:** decode the blob (`npu-objdump --decode`) and read each
+  tile's convolution variant, `task.dpu.variant.t.0[1]`: tile 0 has
+  `te_end_y` 18 (19 output rows), `pad_count_up` 1, `pad_count_down` 0
+  and `workload_size_y` 19; tile 1 18 rows, no pads, `workload_size_y`
+  18; tile 2 19 rows, `pad_count_down` 1, `workload_size_y` 19. With a 3x3
+  kernel at stride 1 the 19 output rows of tile 0 read 19 - 1 + 3 - 1 =
+  20 input rows, tile 1's 18 read 20, tile 2's 19 read 20. Or run
+  `scripts/n4_validate.py` on the blob: `idu_workloads` fails on those
+  three variants. The writer's `resnet_block` on three tiles (7fc840d4)
+  fails on all six convolution variants.
+- **What was wrong:** the variant's IDU workload (`workload_start` and
+  `workload_size`) is the input the variant reads: Intel's
+  `computeInputWorkload` (VC `src/dialect/VPU/transforms/passes/
+  compute_nce_ops_input_workload.cpp`:252-318) takes the input rows and
+  columns an output range needs by `inputForOutputDim`
+  (`src/core/tiling.cpp`:2293-2330: from `out.begin * stride - padBefore`
+  to `(out.end - 1) * stride + kernel - padBefore`, clipped to the input),
+  and a convolution's channels are all its input channels (55-60); the
+  workload's pads are what the clipping leaves (`backInferPadsTile`,
+  `tiling.cpp`:1193-1215, used by `workload_split_utils.cpp`:233-236);
+  the NPU50XX lowering builds the IDU workload set from the variant's
+  input start and end (`expand_dpu_config_variant_idu.cpp`:118-124, and
+  the NPU40XX helper 16-22) and writes it to the registers, z aligned to
+  16 (`lower_to_registers.hpp`:799-809). The program writer
+  (`lib/Target/NPUNative/Program.cpp`, `Writer::variant`) wrote the
+  output band's width, rows and channels instead. Ours: two different
+  tensors' sizes confused, carried from N3's emitter, where for N3's one
+  same-padded layer on one tile input and output have the same size.
+- **Which fault lost the device, and why it is that one:** the IDU
+  workload is the only field found that breaks a public rule. Every other
+  mechanism of the blob was compared with Intel's three-tile `mb_conv`
+  blob (b4bea113), which ran in P4 and N4-C: per-tile CMX addresses, DMA
+  destinations and tile bits, the broadcast DMA, the DPU tile fields, the
+  task lists, fetch and enqueue DMAs and FIFO addresses, the metadata
+  slots, the NN runtime stacks, `MMI_dpu_used`, `nn_slice_count_`, the DMA
+  masks, the barrier ids, the programming DMA and the producer and
+  consumer counts (the program runs to the end by the validator's
+  simulation); all are equal to Intel's or follow the same rules. The
+  blobs that ran cleanly in N4-C (Intel's, and the writer's one-tile
+  blob, where input and output coincide) have no such variant. The
+  likely mechanism, which the public sources do not show: a convolution
+  whose IDU supplies fewer input rows than its output subtensor needs
+  never completes, so its barrier is never posted, the program never
+  reaches its final barrier, and the driver, after its own timeout (about
+  61 s, not npu-run's 10 s), reset the device and completed the wait
+  with `ZE_RESULT_ERROR_DEVICE_LOST`. The next attended run tests it: the
+  fixed `mb_conv` blob differs from 189463a6 in these three fields only
+  (`experiments/n4/fixed-blobs.json`).
+- **The same fault in N3's emitter:** `lib/Target/NPUNative/Emitter.cpp`
+  wrote the output's size and the layer's pads; for N3's layer
+  (`mb_conv_c64_h56_k3_f16`, same padding, stride 1, 64 to 64 channels)
+  they equal the input range and its pads, so N3's blob (5e0263b9) and
+  its device run are unaffected, but at a stride above 1 or with input
+  and output channels that differ the emitter's blob was wrong. No such
+  blob was proposed for the device.
+- **How it escaped:** N4's comparison put the differing `workload_size`
+  fields in its "extents" category, a difference of the plan's bands,
+  without checking them against a rule; the validator had no check of
+  the IDU workload; and the note VAR-05 said "the workload's start and
+  size", which reads as the output's (N1 checked it against the
+  compiler's own `IDUWorkloadSet`, which holds the input range, so its
+  status stands). On one tile, the only case before N4, the two sizes
+  coincide.
+- **Resolved:** 2026-12-27, in N4-C, 1ab2908: both writers take the IDU
+  workload from one rule, `inputForOutput` in
+  `lib/Target/NPUNative/Encoding.h` (the range and the pads, cited as
+  `kRuleIduWorkload` and `kRuleIduPads`); N4's validator has the check
+  `idu_workloads` (size along x and y = `(o - 1) * s + k - p_before -
+  p_after` for the variant's output extent, kernel, stride and pads, and
+  the workload inside its input tensor), which fails on 189463a6 and
+  7fc840d4 and passes on the fixed blobs, N3's blob and the 32 Intel blob
+  files of N1 to N4, with mutation tests (`test_n4_validate.py`) and
+  unit and lit tests of both writers (`EmitterTest.cpp`,
+  `NetworkTest.cpp`, `network.mlir`). The writer's one-tile blob
+  (2059872b) and N3's blob (5e0263b9) are unchanged byte for byte. VAR-05
+  and VAR-06 are restated and PLAN-22 added in `docs/HARDWARE_NOTES.md`.
+  The fixed blobs (ca7f3cfe, 716b4aa0) wait for the owner's approval and
+  the second attended run.

@@ -108,7 +108,8 @@ RECOVERY_STEPS = (
     "OpenVINO process still running (Task Manager, Details).",
     "2. See whether Windows still sees the device: Device Manager, Neural "
     'processors, "Intel(R) AI Boost". A yellow mark or code 43 means the '
-    "driver gave up on it.",
+    "driver gave up on it. The driver may reset the device on its own (it "
+    "did in N4-C); with no mark, go to step 3.",
     "3. Check it answers: .venv\\Scripts\\python scripts\\npu_agreement.py "
     "--suite --members lenet --json %TEMP%\\npu-check.json (exit 3 is a "
     "timeout). If it passes, the NPU is back.",

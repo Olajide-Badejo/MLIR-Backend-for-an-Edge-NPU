@@ -611,7 +611,7 @@ then the comparison, the validator and the default path check:
 .venv\Scripts\python scripts\n4_compare.py default-path --work-dir C:\dev\n0\work\n4\default
 ```
 
-### The attended run (N4-C, awaiting the owner's approval)
+### The attended run (N4-C, as proposed at N4)
 
 The blobs that need the owner's approval by sha256 (none has run on the
 device; all are in `C:\dev\n0\work\n4`, never committed):
@@ -655,7 +655,118 @@ writer's one-tile blob, and the network's blobs within tolerance. The
 comparisons with Intel's one-tile reference bit for bit and the device
 times with the three ratios are recorded. It stops at the first failure,
 prints the recovery steps below and writes the partial record to
-`experiments/n4/device-run.json`.
+`experiments/n4/device-run.json`. It did, at call 13 (next section).
+
+## N4-C: the attended run lost the device on the first three-tile blob
+
+**The owner approved the four sha256 values and was at the laptop. Calls
+1 to 12 ran and passed; call 13, the writer's `mb_conv` on three tiles,
+lost the device. The device came back on its own and the health check
+passed. The fault was found offline in the public rules: the writer's
+variants read their output's rows, not the input rows their output needs
+(D-0113). It is fixed, and the two fixed three-tile blobs wait for the
+owner's approval and a second attended run.**
+
+- **What ran** (`experiments/n4/device-run.json`, the partial record, sha256
+  `f392fa3b497002176e22383973ed337595d15162d29d0c6faf48bfbf2310ccf2`,
+  committed unedited): the installed `resnet_block` and `mb_conv` blobs,
+  Intel's one-tile `resnet_block` and the writer's one-tile `resnet_block`,
+  three seeds each, 12 calls. Evaluated offline from their run
+  directories (`scripts/n4_partial_eval.py`,
+  `experiments/n4/device-run-partial-eval.json`; nothing re-run): every
+  output within the FP16 tolerance of the reference interpreter, every
+  call's two timed runs equal; Intel's one-tile reference bit for bit the
+  installed three-tile blob on all three seeds; the writer's one-tile blob
+  within tolerance of both, at most 0.00048828125 apart. Device time
+  medians: installed `resnet_block` 45.2 us, installed `mb_conv` 113.3 us,
+  Intel's one-tile reference 36.4 us, the writer's one-tile blob 36.5 us;
+  the writer's one-tile blob over the installed blob 0.807, inside the
+  prediction's [0.7, 2.0] (on the runs before only).
+- **What failed:** call 13, the writer's `mb_conv` on three tiles (189463a6),
+  seed 20261223: `npu-run: error: zeEventHostSynchronize failed:
+  ZE_RESULT_ERROR_DEVICE_LOST (0x70000001)`, exit 1. Graph creation and
+  initialisation had completed (`init_path` `pfnGraphInitialize`); the
+  error is the wait of the first execution (the warm-up) in
+  `Graph::execute` (`lib/Runtime/Runtime.cpp`), which npu-run gives a 10 s
+  timeout and turns `ZE_RESULT_NOT_READY` into a timeout (exit 3). The
+  driver did not return `NOT_READY` at 10 s: it returned `DEVICE_LOST`
+  about 61 s after the call started (its output directory was made at
+  17:39:43.853 and its report written at 17:40:44.672, UTC+1). npu-run's
+  source says nothing more; the Windows driver is not public. The
+  likeliest reading, not shown: the driver's own job timeout detected the
+  hung inference, reset the device and completed the wait with
+  `DEVICE_LOST`. Nothing further ran; the script printed the recovery
+  steps.
+- **The device recovered without intervention.** Windows still listed the
+  device as working; with the owner's approval, recovery step 3 (the health
+  check, `lenet` through the installed compiler) passed. No device or
+  driver action was needed.
+- **The prediction** (`n4-multi-tile-network`) is falsified by the device
+  failure on an emitter blob. Answered by the 12 calls: the one-tile
+  network within tolerance of Intel's one-tile reference (yes) and the
+  one-tile time ratio (0.807, inside). Unanswered: `mb_conv` on three
+  tiles against the installed blob, the three-tile network against the
+  one-tile one, the installed runs after, the other two ratios.
+- **The fault** (D-0113, `docs/DEFECT_LOG.md`): a variant's IDU workload is
+  the input range its output needs, clipped to the input (Intel's
+  `inputForOutputDim` through `computeInputWorkload`; HARDWARE_NOTES
+  VAR-05, VAR-06, PLAN-22). The writer wrote the output band's rows: 19, 18
+  and 19 where each tile's band needs 20. Every other mechanism of the
+  blob was compared with Intel's three-tile blob and found equal or
+  following the same rule. N3's emitter had the same pattern, harmless for
+  its one same-padded layer and wrong at a stride above 1 or when input
+  and output channels differ. Both writers now take the range from one
+  rule (1ab2908), and N4's validator has `idu_workloads`, which fails on
+  the blob that lost the device and passes on 32 Intel blob files.
+- **The prediction of the second run** (`experiments/predictions/
+  n4c-device-run.md`, 2ae11b1, committed 2026-12-27 17:19:24 UTC, before
+  the fixed blobs were compared with anything; the fixed-blob comparison
+  started at 17:20:03 UTC). Its structure half is answered
+  (`experiments/n4/fixed-blobs.json`): the fixed `mb_conv` differs from
+  189463a6 in exactly the three `workload_size_y` fields (19, 18, 19 to
+  20, 20, 20), the fixed network from 7fc840d4 in exactly six, sizes
+  unchanged; the one-tile blob is 2059872b and N3's 5e0263b9. Against
+  Intel's references the verdict is still explained
+  (`experiments/n4/comparison-n4c.json`); the default path gives P4's
+  blobs (`experiments/n4/default-path-n4c.json`).
+
+### The second attended run (awaiting the owner's approval)
+
+The blobs that need the owner's approval by sha256 (neither has run on the
+device; both in `C:\dev\n0\work\n4\fix\emit`, never committed):
+
+| Blob | File | sha256 | Bytes | How it differs from Intel's three-tile blob | How it differs from the blob it replaces |
+|---|---|---|---|---|---|
+| The writer's `mb_conv` on three tiles, fixed | `mb_conv_c64_h56_k3_f16.t3\mb_conv_c64_h56_k3_f16.blob` | `ca7f3cfea904d3ebed6ce65db85bd19a56ab25a4ed57d2fdeb981298c8733d59` | 118,784 | as N4's (above): the same sections, weights and weight table values; each tile computes its band of 19, 18 or 19 output rows from its own 20 input rows, where Intel splits the permute's view, spills to DDR and writes halo regions; two DMAs fewer, four barriers more; N3's differences | from 189463a6, which lost the device: `workload_size_y` of each tile's convolution variant, 19, 18, 19 to 20, 20, 20; nothing else |
+| The writer's network on three tiles, fixed | `resnet_block.t3\resnet_block.blob` | `716b4aa0fb7d48ead5319c96afe4789458929cbc0787387c8b7ec8b92bbc6bd0` | 57,344 | as N4's: the one-tile plan on bands of 2, 2 and 4 output rows, where Intel has halo regions, DDR spills and several workloads per task (29 DMAs against 41, 18 barriers against 11, 12 variants against 15); N3's differences | from 7fc840d4, which never ran: `workload_size_y` of both convolutions on each tile, 3 and 2 to 4 and 3, 4 and 2 to 6 and 4, 5 and 4 to 6 and 5; nothing else |
+
+The blobs that ran cleanly in N4-C need no new approval; the guard
+requires their sha256: Intel's one-tile network reference
+(`12cba852089d1fe36d75c35bf3bee463ae80c847a87665c4203da4d68b43ed3d`,
+`C:\dev\n0\work\n4\ref\resnet_block.tiles1.blob`) and the writer's
+one-tile network (`2059872b068084080e955b7716d0d38b60e7826642db310833cfd9804b67bfca`,
+unchanged by the fix, written again into `fix\emit\resnet_block.t1`). The
+installed blobs are P4's, as before (909b8b43, b4bea113).
+
+`scripts/n4c_device_run.py` repeats N4's run: the same order (the
+installed blobs, the one-tile reference, the writer's one-tile blob, the
+fixed `mb_conv` on three tiles, the fixed network on three tiles, the
+installed blobs again), the same inputs, timeouts, checks and stop at the
+first failure, the record in `experiments/n4/device-run-2.json`. It also
+records whether the calls that ran in N4-C give the same outputs again.
+The dry run (no device; it passed every guard check and printed the 24
+commands):
+
+```
+.venv\Scripts\python scripts\n4c_device_run.py --dry-run --work C:\dev\n0\work\n4\device-run-2 ^
+  --approved ca7f3cfea904d3ebed6ce65db85bd19a56ab25a4ed57d2fdeb981298c8733d59 716b4aa0fb7d48ead5319c96afe4789458929cbc0787387c8b7ec8b92bbc6bd0
+```
+
+The real run is the same command without `--dry-run`, from a clean tree,
+on AC power, with the owner at the laptop, and only after the owner has
+approved the two sha256 values. If the fixed `mb_conv` blob loses the
+device again, D-0113 was not the whole cause; the run stops there as
+before.
 
 ## The build recipe
 
@@ -822,15 +933,22 @@ Agents never attempt device or driver recovery: when the NPU stops
 answering they stop, record the command, the report and the time, and
 report. Every device wait in this project has a timeout (`npu-run`'s
 `--timeout-ms` and `--setup-timeout-ms` under a process timeout,
-OpenVINO's `wait_for`), so a hang shows up as a timeout, not as a stuck
-script. What the owner can do, in this order, stopping as soon as the
-NPU answers again:
+OpenVINO's `wait_for`), so a hang shows up as a timeout or a driver
+error, not as a stuck script. The driver's own wait can outlast
+npu-run's: in N4-C a hung inference ended with `ZE_RESULT_ERROR_DEVICE_LOST`
+after about 61 s, not with npu-run's timeout at 10 s, and the process
+timeout (300 s) was not reached. The driver may reset the device on its
+own; check Device Manager first (step 2): in N4-C the device was lost and
+came back with no one touching it, and the health check (step 3) passed.
+What the owner can do, in this order, stopping as soon as the NPU
+answers again:
 
 1. **Stop everything that uses the NPU.** Close any Python, npu-run or
    OpenVINO process still running (Task Manager, Details).
 2. **See whether Windows still sees the device.** Device Manager, "Neural
    processors", "Intel(R) AI Boost". A yellow mark or "This device has
-   stopped" (code 43) means the driver gave up on it.
+   stopped" (code 43) means the driver gave up on it. The driver may
+   reset the device on its own; with no mark, go to step 3.
 3. **Check it answers.** From the repository root, with the tools built:
    `.venv\Scripts\python scripts\npu_agreement.py --suite --members lenet --json %TEMP%\npu-check.json`
    compiles the smallest suite member with the installed compiler and
@@ -855,6 +973,10 @@ process. N2-C ran the two hybrid blobs and N3-C the one-tile reference
 and the emitter's blob, attended and with the owner's approval, and
 needed none of this either; their scripts (`scripts/n2_device_run.py`,
 `scripts/n3_device_run.py`) print these steps when they stop at a
-failure. N4 ran nothing on the NPU; `scripts/n4_device_run.py` prints the
-same steps if its attended run stops at a failure. The steps above are
-unchanged and current for the driver 32.0.100.4841.
+failure. N4 ran nothing on the NPU. N4-C's attended run lost the device at
+its 13th call; `scripts/n4_device_run.py` printed these steps, the device
+came back without intervention, and step 3 passed with the owner's
+approval; steps 4 to 6 were not needed. `scripts/n4c_device_run.py`
+prints the same steps. The steps above are current for the driver
+32.0.100.4841; N4-C added the note that the driver may reset the device
+on its own.
