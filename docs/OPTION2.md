@@ -208,8 +208,9 @@ relocation is a named error, not a crash (`test/ObjDump/decode-errors.test`).
 **N2 lowers this project's IR into Intel's IE dialect and lets Intel's
 self-built backend finish the blob. For both N2 models the hybrid blob is
 the installed compiler's blob apart from the 38 bytes of
-`info.compiler.hash`. N2 ran nothing on the NPU; the attended run is
-prepared, dry run only, and waits for the owner's approval of two
+`info.compiler.hash`, and on the NPU each computes exactly what the
+installed blob computes. N2 itself ran nothing on the NPU; the attended
+run followed the merge as N2-C, with the owner's approval of the two
 blobs.**
 
 - **The hand-off** (ADR 0065): IE dialect text, in the custom op form
@@ -259,6 +260,24 @@ blobs.**
   P4's blobs byte for byte for `mb_conv_c64_h56_k3_f16`, `lenet`,
   `mb_conv_c24_h56_k1_f16`, `mb_pooling_max_c64_h112_k3s2_f16` and
   `resnet_block` (`experiments/n2/default-path.json`).
+- **On the NPU (N2-C):** both hybrid blobs ran once, on 2026-12-27, with
+  the owner at the laptop and the owner's approval for these two blobs
+  (`scripts/n2_device_run.py` at 9c2d723, the N2 merge;
+  `experiments/n2/device-run.json`; prediction
+  `experiments/predictions/n2-device-run.md`, committed first). The guard
+  passed for both members before anything reached the device. Then
+  npu-run ran, per member, the installed blob, the hybrid blob and the
+  installed blob again, each on the same three seeded inputs: 18 calls,
+  each under npu-run's timeouts, none failing and each deterministic
+  within itself. For every member and input the hybrid output is byte
+  equal to the installed output (maximum absolute difference 0), the two
+  installed runs are byte equal, and the installed output is within the
+  derived FP16 tolerance of the reference interpreter (worst ratios 0.187,
+  0.164 and 0.186 for the convolution, 0.193, 0.256 and 0.151 for
+  `lenet`). The convolution's output hashes are N0-C's. The driver was
+  `npu_level_zero_umd.dll` 32.0.100.4841. The prediction is confirmed.
+  The approval covered these two blobs only; any later N phase blob needs
+  its own.
 - **What it does not show:** two models, FP16, `-O0`, the 5010. The eight
   ops are what these two need; a model with another op is refused, not
   compiled. INT8 and the `-O1` and `-O2` IR are not covered.
@@ -299,12 +318,12 @@ packaged hybrid blob (the ELF in the installed blob's plugin container,
 which is what npu-run loads) under `C:\dev\n0\work\n2\compile`, and the
 record to `experiments/n2/hybrid.json`.
 
-### The attended run (prepared, not run)
+### The attended run (N2-C, done)
 
-No run is needed to know what the blobs contain: both are code identical
-to the installed blobs. The run would confirm on the device that the
-hybrid path's blobs compute what the installed ones compute; it is the
-owner's call. The blobs, for the owner's approval:
+No run was needed to know what the blobs contain: both are code
+identical to the installed blobs. The run confirmed on the device that
+the hybrid path's blobs compute what the installed ones compute (above).
+The blobs the owner approved:
 
 | Member | File | sha256 | Bytes | Code equals installed |
 |---|---|---|---|---|
@@ -320,15 +339,16 @@ The dry run (no device; prints the guard and the 18 npu-run commands):
   --dry-run
 ```
 
-The real run is the same command without `--dry-run`, from a clean tree,
-on AC power, with the owner at the laptop. The guard refuses a member
+The real run was the same command without `--dry-run`, from a clean
+tree at the N2 merge, on AC power, with the owner at the laptop. The guard refuses a member
 unless the installed blob is P4's known-good blob at `-O0`, the hybrid
 blob's sha256 is in `--approved`, and npu-objdump reads the hybrid blob
 whole with its descriptors decoded. Then, per member, npu-run runs the
 installed blob, the hybrid blob and the installed blob again, each on
 three seeded inputs, every call under npu-run's timeouts and a process
-timeout. Identical code is checked bit for bit; new code would be checked
-against the reference interpreter, with both blobs within tolerance. It
+timeout. Identical code is checked bit for bit (as here); new code
+would be checked against the reference interpreter, with both blobs
+within tolerance. It
 stops at the first failure, prints the recovery steps below and writes
 the partial record to `experiments/n2/device-run.json`. The prediction
 is `experiments/predictions/n2-device-run.md`, committed first.
@@ -527,6 +547,8 @@ NPU answers again:
 N0-C ran one self-built blob on the NPU, attended and with the owner's
 approval, and needed none of this. N1 and N2 ran nothing on the NPU: they
 only compiled, and the self-built tools ran with the NPU hidden from their
-process. N2's attended run (`scripts/n2_device_run.py`) prints these steps
-when it stops at a failure. The steps above are unchanged and current for
-the driver 32.0.100.4841.
+process. N2-C ran the two hybrid blobs, attended and with the owner's
+approval, and needed none of this either; its script
+(`scripts/n2_device_run.py`) prints these steps when it stops at a
+failure. The steps above are unchanged and current for the driver
+32.0.100.4841.
