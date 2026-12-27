@@ -5,8 +5,9 @@
 """N4, Stage F: the static validator of a program over several tiles.
 
 It runs N3's seven checks (``scripts/n3_validate.py``) and adds five that a
-program of several tasks on several tiles needs, all over ``npu-objdump
---decode --json`` of the blob (run with the NPU hidden):
+program of several tasks on several tiles needs, and since N4-C a sixth
+that every DPU task needs, all over ``npu-objdump --decode --json`` of the
+blob (run with the NPU hidden):
 
 ``barrier_order``
     the program runs to the end under the barrier rules: a task starts when
@@ -48,6 +49,17 @@ program of several tasks on several tiles needs, all over ``npu-objdump
     range on the tiles its halo regions select), a DMA's as its whole
     extent; a DMA's read is checked at its first and last byte, a DPU
     task's at its first.
+``idu_workloads``
+    every variant's IDU workload is the input its output needs (D-0113,
+    added after N4-C lost the device on a blob that broke it): along x and
+    y, the workload size is ``(o - 1) * s + k - p_before - p_after`` for
+    the variant's output extent ``o`` (its output subtensor, ``te_beg`` to
+    ``te_end``), its invariant's kernel ``k`` and stride ``s`` and the
+    variant's own pads, which is the input range the output reads, clipped
+    to the input (Intel's ``inputForOutputDim``, src/core/tiling.cpp
+    2293-2330; the pads are what the clipping leaves, ``backInferPadsTile``,
+    1193-1215); and the workload lies inside its invariant's input tensor
+    in x, y and z (z aligned up to 16, lower_to_registers.hpp 799-809).
 
 A blob with SHAVE tasks (which npu-objdump does not decode) cannot be run
 in order: ``barrier_order`` and ``intermediates`` then say so in a note and
@@ -86,6 +98,7 @@ CHECKS = (
     "cmx_per_tile",
     "dma_tiles",
     "intermediates",
+    "idu_workloads",
 )
 
 #: The windows a DMA writes to program barriers and to start a tile's DPU
@@ -714,6 +727,76 @@ def check_intermediates(v: View, p: Program, ran: bool, shaves: int) -> Result:
     return r
 
 
+def check_idu_workloads(v: View, p: Program) -> Result:
+    """Every variant reads the input its output needs (D-0113)."""
+    r = Result("idu_workloads")
+    checked = 0
+    for task in p.tasks:
+        if task.kind != "dpu":
+            continue
+        inv = task.desc
+        kx = field_value(inv, "kernel_pad_cfg.kernel_x")
+        ky = field_value(inv, "kernel_pad_cfg.kernel_y")
+        sx = field_value(inv, "tensor_mode.stride") + 1
+        sy = (
+            field_value(inv, "kernel_pad_cfg.stride_y") + 1
+            if field_value(inv, "kernel_pad_cfg.stride_y_en")
+            else sx
+        )
+        tensor = (
+            field_value(inv, "tensor_size0.tensor_size_x"),
+            field_value(inv, "tensor_size0.tensor_size_y"),
+            -(-field_value(inv, "tensor_size1.tensor_size_z") // 16) * 16,
+        )
+        for var in task.variants:
+            checked += 1
+            out = (
+                field_value(var, "te_end1.te_end_x")
+                - field_value(var, "te_beg1.te_beg_x")
+                + 1,
+                field_value(var, "te_end0.te_end_y")
+                - field_value(var, "te_beg0.te_beg_y")
+                + 1,
+            )
+            pads = (
+                field_value(var, "workload_size1.pad_count_left")
+                + field_value(var, "workload_size1.pad_count_right"),
+                field_value(var, "workload_size1.pad_count_up")
+                + field_value(var, "workload_size1.pad_count_down"),
+            )
+            start = (
+                field_value(var, "workload_start0.workload_start_x"),
+                field_value(var, "workload_start0.workload_start_y"),
+                field_value(var, "workload_start1.workload_start_z"),
+            )
+            size = (
+                field_value(var, "workload_size0.workload_size_x"),
+                field_value(var, "workload_size0.workload_size_y"),
+                field_value(var, "workload_size1.workload_size_z"),
+            )
+            for axis, o, k, s, pad, got in (
+                ("x", out[0], kx, sx, pads[0], size[0]),
+                ("y", out[1], ky, sy, pads[1], size[1]),
+            ):
+                want = (o - 1) * s + k - pad
+                if got != want:
+                    r.problems.append(
+                        f"{where(var)} reads {got} input {axis} for {o} output "
+                        f"{axis} (kernel {k}, stride {s}, pads {pad}): the input "
+                        f"its output needs is {want}"
+                    )
+            for axis, first, length, limit in zip(
+                "xyz", start, size, tensor, strict=True
+            ):
+                if first + length > limit:
+                    r.problems.append(
+                        f"{where(var)} reads input {axis} {first} to "
+                        f"{first + length - 1}, outside its invariant's {limit}"
+                    )
+    r.notes.append(f"{checked} variants checked")
+    return r
+
+
 def validate(
     doc: dict[str, Any], *, model: n3.Model | None = None, blob: bytes | None = None
 ) -> list[Result]:
@@ -734,6 +817,7 @@ def validate(
         check_cmx_per_tile(v, p),
         check_dma_tiles(v, p),
         check_intermediates(v, p, ran, shaves),
+        check_idu_workloads(v, p),
     ]
 
 

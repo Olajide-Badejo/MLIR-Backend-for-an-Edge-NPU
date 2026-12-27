@@ -15,6 +15,7 @@
 // RUN: npu-objdump --round-trip=%t.1.rt.blob %t.1.blob | FileCheck %s --check-prefix=ROUND
 // RUN: npu-translate %s --ovir-to-native --native-tiles=3 -o %t.3.blob
 // RUN: npu-objdump --decode %t.3.blob | FileCheck %s --check-prefixes=COMMON,THREE
+// RUN: npu-objdump --decode %t.3.blob | FileCheck %s --check-prefix=IDU
 // RUN: npu-objdump --round-trip=%t.3.rt.blob %t.3.blob | FileCheck %s --check-prefix=ROUND
 // RUN: npu-translate %s --ovir-to-native-trace --native-tiles=3 | FileCheck %s --check-prefix=TRACE
 
@@ -58,11 +59,29 @@
 // THREE:        MMI_final_barrier.MMI_final_barrier = 0x11
 // THREE:        MMI_dpu_used.MMI_dpu_used = 0x7
 
+// The IDU workload is the input a variant reads (D-0113): tile 1's band of
+// output rows 2 and 3 uses no pad, so its second convolution reads four
+// rows for its two (te_end_y 1) and its first six for its four (te_end_y
+// 3). N4-C lost the device on a blob that wrote the output's rows.
+// IDU:        task.dpu.variant.1.0 #1 (offset 224): dpu_variant
+// IDU-NEXT:     invar_ptr.invar_ptr
+// IDU-NEXT:     invar_ptr.var_tag
+// IDU-NEXT:     workload_size0.workload_size_x = 0x8
+// IDU-NEXT:     workload_size0.workload_size_y = 0x6
+// IDU:          te_end0.te_end_y = 0x3
+// IDU:        task.dpu.variant.1.0 #2 (offset 448): dpu_variant
+// IDU-NEXT:     invar_ptr.invar_ptr
+// IDU-NEXT:     invar_ptr.var_tag
+// IDU-NEXT:     workload_size0.workload_size_x = 0x8
+// IDU-NEXT:     workload_size0.workload_size_y = 0x4
+// IDU:          te_end0.te_end_y = 0x1
+
 // ROUND: round trip: {{[0-9]+}} ELF bytes, {{[0-9]+}} bytes after the ELF: identical
 
 // TRACE:      task.dpu.invariant.0.0[0]
 // TRACE:      workload_size1.pad_count_up{{.*}}PLAN-20
 // TRACE:      odu_cfg.dtype{{.*}}0x5{{.*}}PLAN-15
+// TRACE:      task.dpu.variant.1.0[1] workload_size0.workload_size_y{{.*}}0x6{{.*}}D-0113
 
 func.func @main(%arg0: tensor<1x8x8x8xf32> {ovir.name = "input"}) -> (tensor<1x8x8x8xf32> {ovir.name = "output"}) {
   %0 = ovir.Convert %arg0 {destination_type = f16} : (tensor<1x8x8x8xf32>) -> tensor<1x8x8x8xf16>

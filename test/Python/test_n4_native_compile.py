@@ -6,11 +6,12 @@
 ``--backend native --tiles N`` runs the default front half at -O0 and then
 ``npu-translate --ovir-to-native --native-tiles=N``. The tests check that
 N3's blob of the reference layer is unchanged byte for byte, that the
-layer on three tiles and the suite's ``resnet_block`` on one and three tiles
-are the blobs recorded in ``experiments/n4/comparison.json`` (the blobs
-awaiting the owner's approval for the device), that a residual block built
-here compiles on every tile count, and the refusals, by name. No OpenVINO
-compiler and no device is used.
+suite's ``resnet_block`` on one tile is still the blob that ran in N4-C,
+that the layer and ``resnet_block`` on three tiles are the blobs recorded
+in ``experiments/n4/comparison-n4c.json`` (the blobs after D-0113's fix,
+awaiting the owner's approval for the device), that a residual block
+built here compiles on every tile count, and the refusals, by name. No
+OpenVINO compiler and no device is used.
 """
 
 from __future__ import annotations
@@ -25,13 +26,18 @@ from onnx import NodeProto, TensorProto, helper, numpy_helper
 
 # N3's blob of mb_conv_c64_h56_k3_f16 (experiments/n3/comparison.json).
 N3_BLOB_SHA256 = "5e0263b99e7df9f0deb1202bde1631209a32abe5040e4cfb80af86a8078c4436"
-COMPARISON = REPO / "experiments" / "n4" / "comparison.json"
+# The writer's resnet_block on one tile, which ran in N4-C (12 calls, all
+# within tolerance) and which D-0113's fix leaves byte for byte.
+RAN_IN_N4C_SHA256 = "2059872b068084080e955b7716d0d38b60e7826642db310833cfd9804b67bfca"
+# The comparison of the blobs after D-0113's fix; N4's comparison.json holds
+# the three-tile blobs it replaces, one of which lost the device.
+COMPARISON = REPO / "experiments" / "n4" / "comparison-n4c.json"
 
 
 def recorded(name: str) -> str:
-    """The sha256 the comparison recorded for one of N4's blobs."""
+    """The sha256 N4-C's comparison recorded for one of the writer's blobs."""
     if not COMPARISON.is_file():
-        pytest.skip("experiments/n4/comparison.json is not written yet")
+        pytest.skip("experiments/n4/comparison-n4c.json is not written yet")
     record = json.loads(COMPARISON.read_text("utf-8"))
     sha: str = record["blobs"][name]["sha256"]
     return sha
@@ -142,7 +148,10 @@ def test_resnet_block_is_the_recorded_blob(tmp_path: Path, tiles: int) -> None:
     manifest = compile_onnx(
         model, tmp_path, name="resnet_block", backend="native", tiles=tiles, repeats=1
     )
-    assert manifest["blob"]["sha256"] == recorded(f"resnet_block.t{tiles}")
+    if tiles == 1:
+        assert manifest["blob"]["sha256"] == RAN_IN_N4C_SHA256
+    else:
+        assert manifest["blob"]["sha256"] == recorded(f"resnet_block.t{tiles}")
 
 
 @pytest.mark.parametrize("tiles", [1, 2, 3])
