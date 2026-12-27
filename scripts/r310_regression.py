@@ -248,7 +248,11 @@ def check(document: dict[str, Any]) -> list[str]:
             problems.append(f"{key}: verdict does not recompute")
     if seen != set(expected):
         problems.append("the cells are not the plan's")
-    if document["not_offline"] != not_offline(members):
+
+    def by_cell(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        return sorted(rows, key=lambda r: (r["member"], r["level"]))
+
+    if by_cell(document["not_offline"]) != by_cell(not_offline(members)):
         problems.append("not_offline is not what the records say")
     for entry in document["native"]:
         spec = next(n for n in NATIVE if n["key"] == entry["key"])
