@@ -157,6 +157,21 @@ blob byte enters it: Intel's one-tile blob only checks it
 (`scripts/n3_compare.py`), and `scripts/n3_validate.py` checks any 5010
 blob statically before a device run.
 
+**The program writer** (Option 2, N4, ADR 0067) extends the native
+backend to a small network and to the 5010's three tiles:
+`npu-compile --backend native --tiles N` (`npu-translate --ovir-to-native
+--native-tiles=N`). `OVIRToNative.cpp` routes N3's one convolution on one
+tile to N3's emitter, unchanged, and anything more to
+`lib/Target/NPUNative/Program.cpp` (`Network.h`), which writes its own
+plan: a height split in which each tile computes its band of output rows
+from an overlapping band of input rows, alone; constants broadcast once;
+one barrier per tensor, none reused; the shared encoder in `Encoding.h`.
+`scripts/n4_compare.py` compares its blobs with Intel's by structure and
+field, `scripts/n4_validate.py` adds five checks of programs over several
+tiles (barrier order, per-tile tasks, CMX per tile, DMAs to and from
+every tile, intermediates), and `scripts/n4_device_run.py` is the
+guarded, attended device run.
+
 ## The runtime and the oracle
 
 `npu-run` loads `ze_loader.dll`, creates the graph from a blob through the
