@@ -44,11 +44,17 @@ is released.
   `experiments/n3/validator.json`): seven checks over `npu-objdump
   --decode --json`; passes on the emitter's blob and 23 Intel blobs, and
   fails on a blob broken against each check.
-- **The attended run, prepared** (`scripts/n3_device_run.py`): guarded by
-  the approved sha256 list, the validator, a clean tree, AC power and no
+- **The attended run** (`scripts/n3_device_run.py`): guarded by the
+  approved sha256 list, the validator, a clean tree, AC power and no
   earlier outputs; installed, one-tile reference, emitter, installed
-  again, on three seeded inputs. Only its dry run was run; the device run
-  waits for the owner's approval of the two blobs.
+  again, on three seeded inputs. N3 itself ran nothing on the NPU.
+- **The one-tile reference and the emitter's blob on the NPU, once, with
+  the owner's approval** (N3-C, `experiments/n3/device-run.json`): the
+  emitter's output equals the one-tile reference's and the installed
+  blob's byte for byte on three seeded inputs, every output passes the
+  reference check, and none of the 12 calls failed. Both timing brackets
+  held, on thin timing evidence. The prediction, committed first, is
+  answered in full.
 - **D-0107, D-0108**: the validator's barrier count and barrier FIFO
   window, both wrong in its first draft and fixed before it was committed.
   **D-0109** (open): at layers other than the reference, Intel's compiler
