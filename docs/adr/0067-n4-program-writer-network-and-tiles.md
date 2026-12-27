@@ -242,3 +242,49 @@ The owner approved the four sha256 values above and the attended run
 The consequence "whether the blobs run" is answered for the one-tile
 network (it runs and computes the right outputs) and open for the
 three-tile blobs until the second attended run.
+
+## Addendum (2026-12-27): Second attended run
+
+The owner approved the two fixed three-tile blobs (ca7f3cfe, 716b4aa0)
+and was present, and `scripts/n4c_device_run.py` ran at 40504c0, after
+N4-C merged (PR #44). The record is `experiments/n4/device-run-2.json`
+(sha256 e4d02ab6..., committed unedited).
+
+- The guard passed before any device contact: the installed blobs are
+  P4's, Intel's one-tile reference and the writer's one-tile blob are the
+  blobs that ran cleanly in N4-C, the two fixed blobs were approved by
+  sha256, every blob decodes whole and passes the validator, the tree was
+  clean and the laptop on AC power.
+- All 24 calls ran and passed, in N4's order on seeds 20261223 to
+  20261225, each deterministic within itself, the driver 32.0.100.4841 in
+  every call.
+- **Outputs: as predicted.** The writer's `mb_conv` on three tiles is bit
+  for bit the installed blob on every seed (the hashes of N0-C, N2-C and
+  N3-C); the writer's network on three tiles is bit for bit its one-tile
+  network; the writer's networks are within tolerance of Intel's, at most
+  0.00048828125 apart; every output is within the FP16 tolerance; the
+  installed runs before and after agree; the 12 calls that ran in N4-C
+  give the same outputs again.
+- **Timing: all three brackets held, as weak evidence.** Median device
+  time in microseconds: the writer's `mb_conv` on three tiles 86.6, the
+  installed `mb_conv` 112.2 before and 140.8 after (ratio 0.684 in
+  [0.6, 1.5]); the writer's one-tile network 36.9 against the installed
+  44.5 and 45.1 (0.824 in [0.7, 0.95]); the writer's three-tile network
+  45.0 (1.219 of its one-tile network, in [0.9, 1.6]). Each call timed 2
+  runs and the installed `mb_conv` moved from about 103 to 142 within the
+  run; the writer's `mb_conv` on three tiles read 86.3 to 87.1 on all
+  three seeds, below every installed reading: it was faster in this run,
+  and nothing more is claimed.
+- **D-0113 isolated.** The fixed `mb_conv` blob differs from the blob that
+  lost the device in its three `workload_size_y` fields only and ran
+  cleanly on all three seeds, so those fields caused N4-C's device loss.
+- **The predictions.** `n4c-device-run` is answered in full and holds.
+  `n4-multi-tile-network` stays falsified by N4-C's device failure; its
+  items left open there are answered here, with the fixed blobs in place
+  of the ones it named, and all hold.
+
+So the consequence "whether the blobs run" is answered: blobs this
+project wrote from public rules run `resnet_block` on one tile and on
+three, and `mb_conv` on three, and compute what Intel's blobs compute.
+N4's gate, a small network runs natively, is met, and Option 2's planned
+phases N0 to N4 are done. Every approval covered only the blobs it named.

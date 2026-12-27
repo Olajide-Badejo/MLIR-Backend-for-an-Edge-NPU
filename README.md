@@ -226,7 +226,14 @@ definition of done is in [`docs/RELEASE.md`](docs/RELEASE.md).
 - **The native code is Intel's.** Tiling, scheduling and fusion are Intel's
   compiler's; this project's passes change only the IR it receives
   (Option 1). Option 2, this project's own code generation for parts of a
-  model, is post-release work ([`docs/PHASE_STATE.md`](docs/PHASE_STATE.md)).
+  model, is post-release work on the 3.x line, not in 3.0.0: its planned
+  phases, N0 to N4, are done and unreleased. Its blobs, written from
+  public rules alone, run a small FP16 network (`resnet_block`) on one
+  tile and on three and a convolution split over the three tiles on the
+  device, with Intel's outputs (the convolution bit for bit, the network
+  within the FP16 tolerance); INT8, SHAVE tasks and most layer kinds are
+  refused ([`docs/OPTION2.md`](docs/OPTION2.md),
+  [`docs/PHASE_STATE.md`](docs/PHASE_STATE.md)).
 - **Two members' INT8 builds use DRIVER**, the driver's compiler, not the
   pinned PLUGIN: `mobilenet_v3_small` and `efficientnet_b0`
   ([`docs/adr/0054-int8-compiler-type.md`](docs/adr/0054-int8-compiler-type.md)).

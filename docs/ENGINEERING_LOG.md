@@ -8646,3 +8646,64 @@ is the test. Nothing ran on the NPU in N4-C's offline work; every tool
 and test ran with the NPU hidden, apart from one local run of twelve
 git, prediction and record tests that left the variable unset by
 mistake and was stopped; none of those tests opens a device.
+
+## 2026-12-27 Phase N4-C: the second attended run, with the fixed three-tile blobs
+
+**What ran.** N4-C merged at 40504c0 (PR #44) with the second run
+prepared. The owner approved the two fixed three-tile blobs (ca7f3cfe,
+716b4aa0) and was present. Before the run no other process used the NPU,
+the laptop was on AC power, Windows listed `Intel(R) NPU` as working, and
+the dry run passed its 23 guard checks. `scripts/n4c_device_run.py` ran
+from a clean tree at 40504c0 from 19:32:45 UTC and exited 0. Branch
+`phase/v3-n4c2-device-run` from 40504c0; the record is committed
+unedited (`experiments/n4/device-run-2.json`, sha256 e4d02ab6...).
+
+**The result.** All 24 calls ran, in N4's order on seeds 20261223 to
+20261225, each deterministic within itself, the driver 32.0.100.4841 in
+every call; every check the run requires held. The writer's `mb_conv` on
+three tiles gives the installed blob's outputs bit for bit on every seed
+(6fb5925bd643, 4a444240276b, f372cc757d72, the hashes of N0-C, N2-C and
+N3-C), and the writer's network on three tiles its one-tile network's
+(073d1ab252d0, 04f8adf45118, 1707b24b2de4). The writer's networks are
+within tolerance of Intel's, at most 0.00048828125 apart, and not bit for
+bit, as predicted: Intel folds the channel multiply into FP16 weights,
+the writer applies it in the PPE's FP32 scale. Intel's one-tile
+reference is bit for bit the installed blob, the installed runs before
+and after agree, and the 12 calls that ran in N4-C's first run give the
+same outputs again.
+
+**D-0113 isolated.** The fixed `mb_conv` blob differs from 189463a6, which
+lost the device, in three `workload_size_y` fields (6 bytes) and nothing
+else, and it ran cleanly on three seeds. So those three fields caused the
+device loss. How they did, inside the device and the driver, is still not
+shown, and neither is why the driver's wait in the first run took 61 s.
+
+**Timing, and how little it says.** Median device times in
+microseconds: installed `resnet_block` 44.5 before and 45.1 after,
+installed `mb_conv` 112.2 before and 140.8 after, Intel's one-tile
+reference 35.8, the writer's one-tile network 36.9, the writer's
+`mb_conv` on three tiles 86.6, the writer's network on three tiles 45.0.
+All three ratios are inside the brackets committed before the run:
+0.684, 0.824 and 1.219. Each call timed 2 runs. The installed `mb_conv`
+moved from about 103 to 142 within the run (its three calls after read
+103.1, 142.2 and 140.8), as it moved in N3-C. The writer's `mb_conv` on
+three tiles read 86.3 to 87.1 on all three seeds, below every installed
+reading: it was faster in this run. The NPU's clock is not explained
+(`docs/MEASUREMENT.md`), so nothing finer is claimed: not by how much,
+and not that the writer's plan (no DDR spill, no halo regions,
+overlapping bands) is faster in general.
+
+**What it settles and what it does not.** Blobs written by this project's
+own code, from public rules alone, run a small network on one tile and
+on three and a layer split over the 5010's three tiles, and compute
+exactly what Intel's blobs compute (or, for the network, within
+tolerance of it, by a known difference of where the multiply is
+applied). N4's gate, a small network runs natively, is met, and with it
+Option 2's planned phases N0 to N4 are done. The prediction
+`n4c-device-run` is answered in full and holds; `n4-multi-tile-network`
+stays falsified by the first run's device failure, and its open items
+hold with the fixed blobs. D-0109 stays open, and N4's refusals (INT8,
+SHAVE tasks, depthwise convolutions, pooling, a stride above 1, barrier
+and CMX reuse) stay refused by name. Every approval covered
+only the blobs it named. Next is the owner's decision on releasing
+Option 2 as 3.1.0.
