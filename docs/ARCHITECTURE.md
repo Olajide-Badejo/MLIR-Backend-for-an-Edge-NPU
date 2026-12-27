@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 
 *Diataxis type: explanation.*
 
-This document explains how release 3.0.0 is put together: the layers a
+This document explains how release 3.1.0 is put together: the layers a
 model passes through on its way from ONNX to the Intel NPU 5010, which of
 them this project owns, and how its results are checked and measured. The
 reference for each part is the document it links to; this one says why the
@@ -17,8 +17,8 @@ parts are where they are. The index of every document is
 
 ## What this project owns, and what Intel's compiler does
 
-Release 3.0.0 is the spec's **Option 1** (owner decision of 2026-12-22).
-This project owns the ONNX frontend, its two MLIR dialects (`npu` and
+The default path, all of release 3.0.0, is the spec's **Option 1** (owner
+decision of 2026-12-22). This project owns the ONNX frontend, its two MLIR dialects (`npu` and
 `ovir`), the passes that run on them, the serializer to OpenVINO IR, a
 Level Zero runtime (`npu-run`), a blob inspector (`npu-objdump`), the
 references every device output is checked against, and the measurement
@@ -32,7 +32,9 @@ never credited to this project. A gain is credited to one of this
 project's passes only when a leave one out ablation shows it with the
 compiler, its type, the driver and OpenVINO held fixed
 ([PASSES.md](PASSES.md), ADR 0060). Native code generation, the spec's
-Option 2, is post-release work (spec Section 19).
+Option 2 (spec Section 19), ships in release 3.1.0 as opt-in,
+experimental backends beside that path (ADR 0068; the hybrid, native and
+program writer paragraphs below); the default path is unchanged.
 
 ## The layers, from ONNX to the device
 
@@ -170,7 +172,11 @@ one barrier per tensor, none reused; the shared encoder in `Encoding.h`.
 field, `scripts/n4_validate.py` adds five checks of programs over several
 tiles (barrier order, per-tile tasks, CMX per tile, DMAs to and from
 every tile, intermediates), and `scripts/n4_device_run.py` is the
-guarded, attended device run.
+guarded, attended device run. After D-0113 both writers take a variant's
+input rows from one rule (`inputForOutput` in `Encoding.h`), and the
+validator's `idu_workloads` checks it; the second attended run
+(`scripts/n4c_device_run.py`) ran the fixed three-tile blobs. Release
+3.1.0 ships the three as opt-in and experimental (ADR 0068).
 
 ## The runtime and the oracle
 

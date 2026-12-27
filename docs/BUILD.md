@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 
 *Diataxis type: how-to.*
 
-Release 3.0.0 builds natively on Windows with MSVC. There is no WSL step and
+Release 3.1.0 builds natively on Windows with MSVC. There is no WSL step and
 nothing here depends on it: the NPU is driven through the Windows driver. The
 versions below are the ones this project was set up with on 2026-12-22.
 
@@ -165,7 +165,9 @@ C:\dev\venvs\npu-suite\Scripts\python -m pip install -r requirements-suite.txt
 ## 3. Configure, build and test the project
 
 With the source build of section 1b (with the package of section 1a,
-`-DMLIR_DIR=C:/dev/llvm-ci/lib/cmake/mlir` instead):
+`-DMLIR_DIR=C:/dev/llvm-ci/lib/cmake/mlir` instead). The two Python paths
+name the venv of section 2 in this checkout; a checkout at another path
+names its own:
 
 ```
 cmake -G Ninja -S . -B build -DCMAKE_BUILD_TYPE=Release ^
@@ -218,6 +220,12 @@ bash scripts/dash-lint.sh --self-test
 
 pytest prints every skip with its reason. Tests marked `npu` need the device
 and are skipped, visibly, where OpenVINO sees no NPU. `bash` is Git Bash.
+Two tests of `test_gates_red.py` skip until the dialect references have
+been generated in the build tree, as CI does:
+`cmake --build build --target npu-dialect-doc` (it rewrites
+`docs/DIALECT_REFERENCE.md` and `docs/OVIR_REFERENCE.md`, which must come
+out unchanged). The suite tests skip, each naming the member, until the
+suite is fetched (section 7).
 
 ## 5. The NPU probe
 
@@ -298,6 +306,10 @@ which exports the synthetic members into `.suite-cache` (gitignored; set
 `NPU_SUITE_CACHE` to put it elsewhere) and checks each against the hash
 `models/suite.json` pins. `--only lenet` exports one member; with no
 option it exports all 38, which downloads the trained members' weights.
+The 26 microbenchmarks are generated with `onnx` alone, so
+`.venv\Scripts\python -I scripts\fetch_suite.py --group microbenchmarks`
+works from the project venv too; the synthetic and trained members need
+the suite venv's PyTorch.
 
 The npu-compile line compiles offline and on the device and says whether
 the blobs are byte identical. The last runs P4 part A's members on the
