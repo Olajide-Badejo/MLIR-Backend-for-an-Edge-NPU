@@ -30,6 +30,7 @@ COPIED = (
     Path("lib/Conversion/NPUToOVIR/NPUToOVIR.cpp"),
     Path("lib/Target/OpenVINOIR/OVIRToIR.cpp"),
     Path("lib/Target/IntelIE/OVIRToIE.cpp"),
+    Path("lib/Target/NPUNative/OVIRToNative.cpp"),
     Path("docs/OVIR_REFERENCE.md"),
 )
 TEST_DIRS = (
@@ -37,6 +38,7 @@ TEST_DIRS = (
     Path("test/Conversion/NPUToOVIR"),
     Path("test/Target/OpenVINOIR"),
     Path("test/Target/IntelIE"),
+    Path("test/Target/NPUNative"),
 )
 
 
@@ -108,6 +110,10 @@ def test_the_copy_passes(tree: Path) -> None:
         (
             "test/Target/IntelIE/invalid.mlir",
             "is not covered by the Intel IE emitter",
+        ),
+        (
+            "test/Target/NPUNative/invalid.mlir",
+            "has a dilation other than 1",
         ),
     ],
 )
