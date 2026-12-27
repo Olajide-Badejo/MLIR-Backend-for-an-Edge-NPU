@@ -263,7 +263,7 @@ in [`docs/DEFECT_LOG.md`](docs/DEFECT_LOG.md):
 | Defect | What | Upstream |
 |---|---|---|
 | D-0080 | The NPU compiler drops a per tensor FakeQuantize that nothing quantized follows; the reason the D-0080 guard exists | [openvinotoolkit/openvino#40750](https://github.com/openvinotoolkit/openvino/issues/40750) |
-| D-0089 | The NPU compiler computes a depthwise convolution wrongly when its weight quantizer has one range per kernel column, which is how NNCF writes it | [openvinotoolkit/openvino#41576](https://github.com/openvinotoolkit/openvino/issues/41576) |
+| D-0089 | The NPU compiler computes a depthwise convolution wrongly when its weight quantizer has one range per kernel column, which is how NNCF writes it, and drops a weight quantizer with one range per output channel on a float constant | [openvinotoolkit/openvino#41576](https://github.com/openvinotoolkit/openvino/issues/41576) |
 | D-0088 | The NPU compiler drops a FakeConvert to FP8 without a word | no issue recorded |
 
 D-0093 and D-0099 were logged as quantizers the compiler drops. The P9

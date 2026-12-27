@@ -32,6 +32,14 @@ differently, with NNCF's IR left as NNCF wrote it apart from one change:
    four seeded inputs; the NPU's error is the RMS of its difference to the
    CPU over the RMS of the CPU's output.
 
+Corrected on 2026-12-27 (D-0089): the second variant does not measure a
+per output channel weight quantizer on the NPU. Intel's SplitFakeQuant
+drops a weight FakeQuantize on a float constant whose limits are not one
+value, so with it the depthwise weights run unquantized; the same holds
+for the minimal graph's int8 weight cases with one range per output
+channel. `scripts/d0089_impact.py` measures this
+(`experiments/p7/nncf/d0089-impact.json`).
+
 Writes `experiments/p7/nncf/attribution.json`. Every device wait has a
 timeout (`npu_quant.device`); the NPU is only compiled for and run.
 """

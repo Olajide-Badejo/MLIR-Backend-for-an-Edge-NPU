@@ -12,8 +12,8 @@ The session handoff. Updated at the end of every session, including one that
 achieved nothing, with four things: the current phase, the status of its gate,
 the open questions, and the exact next command.
 
-**Last updated:** 2026-12-27 (N3-C, the one-tile reference and the
-emitter's blob on the NPU).
+**Last updated:** 2026-12-27 (D-0089 corrected, and the study of
+what the corrected finding touches).
 
 ## Current phase
 
@@ -28,8 +28,7 @@ the ticks and activity factor in `perf.metrics` (53) and
 `info.compiler.hash` (40), all explained, and none outside them. N3
 itself ran nothing on the NPU.
 
-The device run (N3-C) is on branch `phase/v3-n3c-device-run`, cut from
-16b239b, with local commits only. The owner approved running the two N3
+The device run (N3-C) merged to `main` at f5c9b6f (PR #41). The owner approved running the two N3
 blobs on the NPU, attended, and they ran on 2026-12-27
 (`scripts/n3_device_run.py` at 16b239b, `experiments/n3/device-run.json`):
 for all three seeded inputs the emitter's output is byte equal to the
@@ -41,8 +40,23 @@ itself moving by about a quarter between its passes). The prediction
 `docs/OPTION2.md` has the N3 section.
 
 N0 merged at 113a8fb, N0-C at 6bbd720, N1 at f85aa02, N2 at 9c2d723,
-N2-C (the hybrid blobs on the NPU) at 2fd65d3 (PR #39) and N3 at 16b239b
-(PR #40).
+N2-C (the hybrid blobs on the NPU) at 2fd65d3 (PR #39), N3 at 16b239b
+(PR #40) and N3-C at f5c9b6f (PR #41).
+
+**Closed: correct D-0089** (branch `phase/v3-d0089-correction`, cut
+from f5c9b6f, local commits only). The record now says what the upstream
+trace found in Intel's source at 2504676: with NNCF's per kernel column
+limits the per channel ranges are lost, and with one range per output
+channel on a float constant SplitFakeQuant's legacy branch drops the
+weight quantizer, so the attribution study's third column ran
+unquantized depthwise weights. The impact study
+(`experiments/p7/nncf/d0089-impact.json`, prediction
+`experiments/predictions/d0089-impact.md`, offline, the NPU hidden)
+finds the branch firing 17, 11 and 16 times in the reduced NNCF models
+and never in NNCF's `resnet18` or the 62 INT8 IRs of this project's own,
+whose quantized contractions all reach the DPU with quantized weights.
+No reported result is affected and no defect is opened; D-0089 stays
+open, upstream, reported. ADR 0055 has the addendum.
 
 **Release line for Option 2: 3.x, decided.** The owner's decision at N0
 (2026-12-25), because the backend is additive and opt-in and nothing in
@@ -92,7 +106,7 @@ The open questions, turned into the post-release list:
    against blobs, is merged. N2, the hybrid path, is merged, and its
    device run (N2-C) is merged. N3, this project's own emitter for DMA
    and one DPU convolution on one tile, is merged, and its device run
-   (N3-C) is done on its branch (above). N4 is next (spec Section 19:
+   (N3-C) is merged. N4 is next (spec Section 19:
    several tiles, barriers across them, a small network). Option 2
    releases on the 3.x line (decided at N0). N4 needs the owner present,
    and each of its blobs the owner's approval by sha256.
@@ -102,7 +116,8 @@ The open questions, turned into the post-release list:
 3. **The real ImageNet validation set**, optional (spec Sections 6, 19
    and 22).
 4. **Upstream reports.** D-0080 is openvinotoolkit/openvino#40750 and
-   D-0089 #41576. D-0088 (FP8 FakeConvert) has no issue recorded. D-0093
+   D-0089 #41576, its record corrected on 2026-12-27 after the upstream
+   trace (no reported result affected). D-0088 (FP8 FakeConvert) has no issue recorded. D-0093
    and D-0099 were not reported, and after D-0100 they are not compiler
    defects as stated.
 5. **The compiler type of the two DRIVER members** (D-0100, ADR 0054):
@@ -164,7 +179,7 @@ The open questions, turned into the post-release list:
 ## Next command
 
 For the orchestrator, after reviewing the branch: push
-`phase/v3-n3c-device-run` and merge by PR (check `main` first). Next is
+`phase/v3-d0089-correction` and merge by PR (check `main` first). Next is
 N4 (spec Section 19: several tiles, the barriers between them, a small
 network), which needs a brief, the owner present and the owner's
 approval of each blob's sha256 before it runs. D-0109 stays open: only

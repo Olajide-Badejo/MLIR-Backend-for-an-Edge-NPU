@@ -494,3 +494,49 @@ does not:
   limits per kernel column.
 - D-0089 is worth reporting upstream with the minimal graph of
   `scripts/nncf_attribution.py`.
+
+## Addendum (2026-12-27): the third column ran without those weight quantizers
+
+The NNCF section above reads the third column, "Depthwise weight limits
+one per output channel", as the NPU agreeing with the CPU, and the
+minimal graph's 0.0038 as f16 error. Both are wrong. The upstream trace
+of 2026-12-27, in Intel's public npu_compiler at 2504676 built from
+source, found that SplitFakeQuant's "Legacy model" branch replaces a
+weight FakeQuantize on a constant stored as a float, with limits that
+are not one value and equal input and output ranges, by the unquantized
+constant (`split_fake_quant.cpp` lines 431 to 457). The D-0089 impact
+study measured it on these models (`scripts/d0089_impact.py`,
+`experiments/p7/nncf/d0089-impact.json`, prediction `d0089-impact`):
+
+- With the reduced limits, every reduced depthwise weight quantizer is
+  dropped at `split-fake-quant`: 17 in `mobilenet_v2`, 11 in
+  `mobilenet_v3_small`, 16 in `efficientnet_b0`. Those layers reach the
+  DPU with f16 weights. The blobs are the ones the probe ran, and the
+  self-built compiler's equal them apart from `info.compiler.hash`. So the
+  third column is NNCF's models with their depthwise weights unquantized
+  on the NPU, against the CPU computing them quantized.
+- In the minimal graph, the "int8 weights" rows take the same branch:
+  the depthwise convolution with no activation quantizer (0.0038) or a
+  per channel one (0.0041), and the dense convolution (0.0061). The per
+  kernel column row (0.341) keeps its FakeQuantize, which runs as a
+  prebuilt SHAVE kernel that loses the per channel limits.
+
+What stands: NNCF's models are right on the CPU, and the per kernel
+column form that NNCF writes is what makes them wrong on the NPU (the
+first column against the third). What does not: that the compiler
+handles a per output channel weight quantizer on float weights. It
+drops it. The Consequences bullet "per channel activation FakeQuantize
+ops compute correctly in the minimal graph: 0.0014 to 0.0061" holds for
+the activation quantizers, but its upper end, 0.0061, is the dense row
+with the weight quantizer dropped.
+
+**No reported result is affected.** NNCF's `resnet18` reaches the
+compiler with every weight stored as i8 (21 quantizers on i8 constants,
+all quantized, the branch firing on none), and its installed blob is the
+reported one. Every one of the 62 IRs of this project's own behind a
+committed INT8 result lowers its quantized weights as i8 constants (ADR
+0038): 1899 weight quantizers, all on i8 constants, none on a float
+constant, no firing, every quantized contraction on the DPU with
+quantized weights. The 18 float weights, in three `-O2` builds, are the
+layers the mixed precision policy keeps in FP16, with no quantizer. D-0089 has the details;
+no new defect was opened.

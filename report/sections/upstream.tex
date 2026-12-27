@@ -17,7 +17,16 @@ model.
 \texttt{efficientnet\_b0} compute wrong outputs on the NPU, while
 OpenVINO's CPU plugin computes the same IR as written. The cause is a depthwise weight FakeQuantize with
 limits per kernel column, which is legal and which the compiler lowers
-wrongly. Reported as openvinotoolkit/openvino\#41576.
+wrongly. Reported as openvinotoolkit/openvino\#41576. The upstream
+trace found a second case: a weight FakeQuantize on a constant stored as
+a float, with one range per output channel, is dropped and the weights
+run unquantized. Reducing NNCF's limits to one range per output channel
+therefore agreed with the CPU only because those weights were then not
+quantized on the NPU. No reported result went through that branch:
+NNCF's \texttt{resnet18} and every INT8 build of the project's own have
+no weight FakeQuantize on a float constant, and their contractions reach
+the DPU with quantized weights
+(\texttt{experiments/p7/nncf/d0089-impact.json}).
 
 \paragraph{D-0093 and D-0099: withdrawn.} P7 and P8 logged nine guard
 failures as the compiler dropping activation quantizers: eight

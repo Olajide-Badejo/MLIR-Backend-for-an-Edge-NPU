@@ -1303,7 +1303,7 @@ to the real path, so a space-free symlink over the spaced directory did not help
 
 1. Keep the repo in the Windows folder and patch lit substitutions to quote `%s`. Rejected:
    fights the framework, fragile, and would have to be re-done for every future config.
-2. Put the repo at a space-free Windows path such as `C:/Users/jidro/npu-mlir`. Space-free
+2. Put the repo at a space-free Windows path such as `C:/dev/npu-mlir`. Space-free
    and my editing tools stay native, but WSL builds and lit still run over the slow 9p
    `/mnt/c` mount for the whole 12 phase project.
 3. Host the canonical repo in WSL native storage at `/home/elijah/npu-mlir`. Space-free,
@@ -8382,3 +8382,90 @@ differs at other layers) stays open. The approval covered these two
 blobs only; every later N phase blob needs the owner's own approval and
 runs attended. Next is N4: several tiles, the barriers between them and a
 small network, with the owner present.
+
+## 2026-12-27 D-0089 corrected: what the legacy branch of SplitFakeQuant touches
+
+Branch `phase/v3-d0089-correction` from f5c9b6f, local commits only.
+The upstream trace of #41576 found two things in Intel's public
+npu_compiler at 2504676. With NNCF's limits of shape (G, 1, 1, 1, kw),
+the FakeQuantize survives to the prebuilt SHAVE `fake_quantize` kernel
+and the per channel limits are lost. With limits of shape
+(G, 1, 1, 1, 1) on a constant stored as a float, SplitFakeQuant's
+"Legacy model" branch (`split_fake_quant.cpp` lines 431 to 457) replaces
+the FakeQuantize with the unquantized constant. The second finding
+contradicts D-0089's record, which read the probe's third column as the
+NPU computing one range per output channel. This entry corrects the
+record and measures what else the branch touches.
+
+**The prediction first.** `experiments/predictions/d0089-impact.md` was
+committed at c3f7ed9, 11:08:57 UTC. The study's first run, a probe of
+the trace's reproducer and NNCF's `resnet18` through the text route, was
+at 11:10:23 UTC (its first output file). The recorded run, at 25ca9ba
+from a clean tree, ran from 11:35:58 to 11:47:24 UTC and exited 0. Its record is committed
+unedited at a953036. The docs in this entry were edited while it ran;
+the run reads only committed records, IRs and the tools.
+
+**The study** (`scripts/d0089_impact.py`, `test/Python/test_d0089_impact.py`).
+Everything offline, with `ZE_ENABLE_ALT_DRIVERS` pointing at the no
+driver stub, so the NPU is hidden and nothing runs on it. For each IR it
+reads the OpenVINO graph (where each contraction's weights come from),
+runs the self-built `vpux-translate` and `vpux-opt` with IR dumps before
+and after `split-fake-quant` and after `convert-IE-to-VPU-NCE`, and
+classifies every weight FakeQuantize by the location the pass gives its
+result (`const_no_rescale`, `const_rescaled`, `const_dequantized`,
+`const_quantized`) or by its survival. It then checks that every
+contraction quantized in the IR reaches the DPU with a quantized weight
+type, compiles the IR with the installed compiler (PLUGIN, offline) and
+with the self-built compiler DLL in a copy of the installed package, and
+compares both blobs with the reported sha256.
+
+**Results** (`experiments/p7/nncf/d0089-impact.json`):
+
+- `nncf_resnet18`: 0 fired, 0 weight quantizers on a float constant; 21
+  quantizers on i8 constants, all quantized, and 21 of 21 contractions on
+  the DPU with quantized weights. The installed blob is the reported
+  66df69f6..., and the self-built blob equals it apart from
+  `info.compiler.hash`. Held.
+- `project_int8`: 62 IRs, every one matching the xml and bin sha256 its
+  records hold. 1899 weight quantizers, all on i8 constants and
+  quantized; 0 on a float constant; 0 fired. The 18 float weights, in
+  three `-O2` builds, are layers the mixed precision policy keeps in
+  FP16, with no quantizer. Every quantized contraction reaches the DPU
+  quantized. The 45 reported with PLUGIN reproduce their blobs, and the
+  self-built blobs equal them apart from the hash, each deterministic
+  over three compiles; the 17 reported with DRIVER are shown at the IR
+  and through the self-built compiler only. Held.
+- `nncf_reduced_limits`: fired 17, 11 and 16, all `const_no_rescale`, no
+  other weight quantizer touched; those layers reach the DPU with f16
+  weights. The installed blobs are the probe's, and the self-built blobs
+  equal them apart from the hash. Held.
+- `nncf_as_built` (the control): 0 fired; the 17, 11 and 16 quantizers
+  are kept and run as the SHAVE kernel. Installed and self-built blobs
+  agree apart from the hash.
+- The probe's minimal graphs: the depthwise "int8 weights" graphs with
+  one range per output channel fire (0.0038 with no activation
+  quantizer, 0.0041 with one), and so does the dense one (0.0061); the
+  per kernel column graph (0.341) keeps its FakeQuantize.
+
+The secondary guess, that the self-built compiler's blob equals the
+installed one apart from the hash for whole networks (about 60 percent),
+also held, 56 of 56 where there is an installed blob. The prediction
+d0089-impact is answered in full.
+
+**Two limits of the text route.** `vpux-opt` then `--export-ELF` fails
+for 17 project IRs (the nine `resnet18` and eight `efficientnet_b0`
+builds; the printed `#const.FuseWeights` does not parse back), and for
+the three NNCF models as built the text route's ELF differs from the
+installed blob in constants, SHAVE parameters and barriers, though the
+self-built DLL's blob does not. The verdicts rest on the dumps and the
+DLL route; the text route ELF comparison is recorded where it works.
+
+**What changed.** D-0089's record has a correction bullet with links to
+the source at 2504676, and its summary a sentence; the status stays
+open, upstream, reported. ADR 0055 has an addendum. `docs/QUANTIZATION.md`,
+`report/sections/upstream.tex`, the README's defect row and the
+docstring of `scripts/nncf_attribution.py` say the same. No reported
+result is affected, so no defect is opened; the next free ids stay ADR
+0067 and D-0110. Separately, a local path in this log now reads
+`C:/dev/npu-mlir`, and no tracked file names a user directory. Next is
+N4.

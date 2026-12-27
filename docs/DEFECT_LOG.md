@@ -78,7 +78,11 @@ and `efficientnet_b0` wrong on the NPU) is upstream and open, reported
 as openvinotoolkit/openvino#41576. The P7 audit located it (ADR 0055).
 The compiler miscomputes a depthwise convolution whose weight
 FakeQuantize has one range per kernel column, which is how NNCF writes
-it. The same models are right on the CPU.
+it. The same models are right on the CPU. Corrected on 2026-12-27: with
+one range per output channel the compiler does not compute the weight
+quantizer either, it drops it (SplitFakeQuant's legacy branch), so the
+entry's "f16 error" and "agree" were the quantizer missing. No reported
+result went through that branch (`experiments/p7/nncf/d0089-impact.json`).
 
 **D-0102 and D-0103 are upstream and open, worked around, not
 reported.** Both are in Intel's build, found while N0 built the NPU
@@ -4855,6 +4859,88 @@ The Open and Resolved lists above are the v2 line's and stay as they were.
 - **Reported:** 2026-12-25, upstream as openvinotoolkit/openvino issue
   #41576 (https://github.com/openvinotoolkit/openvino/issues/41576). The
   status above is otherwise unchanged: open, upstream.
+- **Correction (2026-12-27, the upstream trace and the D-0089 impact
+  study): one range per output channel is not computed correctly; the
+  compiler drops that weight quantizer.** The entry above is kept as
+  written. Two of its sentences are wrong. "The same weights with one
+  range per output channel are 0.0038 away, f16 error": the 0.0038 is the
+  weight quantizer's effect missing on the NPU. "Reducing the depthwise
+  weight limits to one per output channel ... makes the NPU agree with
+  the CPU": the NPU then computes those depthwise convolutions with
+  unquantized weights. What is true, in Intel's public npu_compiler at
+  2504676 built from source (N0, `C:\dev\n0`), whose blobs for these
+  graphs equal the installed compiler's apart from `info.compiler.hash`:
+  - **Limits of shape (G, 1, 1, 1, kw), NNCF's form.** UnrollGroupQuantize
+    returns early when the FakeQuantize feeds a GroupConvolution
+    ([`unroll_group_quantize.cpp` L104-L106](https://github.com/openvinotoolkit/npu_compiler/blob/2504676f126743605ce9551f23d108775e32e262/src/vpux_compiler/src/dialect/IE/transforms/passes/unroll_group_quantize.cpp#L104-L106)).
+    SplitFakeQuant refuses limits that vary on two axes
+    ([`split_fake_quant.cpp` L188-L194](https://github.com/openvinotoolkit/npu_compiler/blob/2504676f126743605ce9551f23d108775e32e262/src/vpux_compiler/src/dialect/IE/transforms/passes/split_fake_quant.cpp#L188-L194),
+    [`quantization.cpp` L255-L264](https://github.com/openvinotoolkit/npu_compiler/blob/2504676f126743605ce9551f23d108775e32e262/src/vpux_compiler/src/dialect/IE/utils/quantization.cpp#L255-L264)).
+    So the FakeQuantize runs as the prebuilt SHAVE `fake_quantize`
+    kernel, which `tile-act-shave-kernel-task` splits into channel blocks
+    (8 and 8 for 16 channels, 16 and 8 for 24, 16 and 16 for 32); the per
+    channel limits are lost inside the prebuilt kernel. If each block
+    applies its first row of limits to all its channels, numpy gives
+    0.2542, the issue's number. The trace's work dir is
+    `C:\dev\n0\work\upstream-41576` (`static_check.py`, `excerpts.txt`).
+    This part of the entry stands: the compiler miscomputes it.
+  - **Limits of shape (G, 1, 1, 1, 1).** SplitFakeQuant's "Legacy model"
+    branch
+    ([`split_fake_quant.cpp` L431-L457](https://github.com/openvinotoolkit/npu_compiler/blob/2504676f126743605ce9551f23d108775e32e262/src/vpux_compiler/src/dialect/IE/transforms/passes/split_fake_quant.cpp#L431-L457))
+    replaces a FakeQuantize on a constant stored as a float, whose limits
+    are not one value and whose input and output ranges are equal, with
+    the unquantized constant (location `const_no_rescale`); with ranges
+    that differ by one common ratio it rescales the constant instead
+    (L458-L464, `const_rescaled`). On the trace's reproducer the
+    FakeQuantize count goes from 1 to 0 at `split-fake-quant`, and
+    unquantized weights give exactly the 0.0035 `static_check.py`
+    computes.
+  - **NNCF's three models with the reduced limits, measured**
+    (`scripts/d0089_impact.py`, `experiments/p7/nncf/d0089-impact.json`,
+    prediction `d0089-impact`). Every reduced depthwise weight quantizer
+    takes the legacy branch: 17 of 17 in `mobilenet_v2`, 11 of 11 in
+    `mobilenet_v3_small`, 16 of 16 in `efficientnet_b0`, each
+    `const_no_rescale`, and those layers reach the DPU with f16 weights.
+    The installed blobs are the probe's (the shas in
+    `experiments/p7/nncf/attribution.json`), and the self-built
+    compiler's equal them apart from the hash. As NNCF built them the same
+    quantizers are kept (none fires) and run as the SHAVE kernel. So the
+    probe showed that the per kernel column form is what makes the
+    outputs wrong; it did not show that the compiler computes a per output
+    channel weight quantizer.
+  - **The probe's minimal graphs.** Rebuilt the same way, the "int8
+    weights" graphs (an f16 constant, a Convert, a FakeQuantize per output
+    channel) take the branch for the depthwise convolution with no
+    activation quantizer (0.0038) and with one (0.0041), and for the dense
+    convolution (0.0061). The per kernel column graph (0.341) keeps its
+    FakeQuantize.
+  - **No reported result is affected.** NNCF's `resnet18`, whose NPU
+    top-1 (57.0) and device time (228 / 229) the README reports, reaches
+    the compiler with every weight stored as i8 (NNCF's weight
+    compression; no depthwise layer, so no Reshape blocks it): 21 weight
+    quantizers on i8 constants, all quantized, none on a float constant,
+    and all 21 contractions on the DPU with quantized weights. Its
+    installed blob is the reported one (66df69f6...), and the self-built
+    compiler's equals it apart from the hash. This project's own INT8
+    builds lower weights as i8 constants (ADR 0038): all 62 IRs behind a
+    committed INT8 result (P7 and P8 accuracy, latency and throughput,
+    P8's levels and mixed precision, the QDQ microbenchmarks), rebuilt
+    with the shas their records hold, have 1899 weight quantizers, every
+    one on an i8 constant and quantized, and none on a float constant.
+    The 18 contractions with float weights, in three `-O2` builds, are the
+    layers the mixed precision policy keeps in FP16, with no weight
+    quantizer. The branch fires in none, and every quantized contraction
+    reaches the DPU with quantized weights; the 45 compiled by PLUGIN
+    reproduce their reported blobs, and the self-built compiler's blobs
+    equal them apart from the hash. The 17 reported with DRIVER can be
+    shown only at the IR and through the self-built PLUGIN compiler: the
+    DRIVER compiler is inside the NPU driver and does not run with the
+    NPU hidden. No new defect was opened.
+  - **Upstream:** issue #41576 was corrected on 2026-12-27, an edit of the
+    body dated that day and comment
+    https://github.com/openvinotoolkit/openvino/issues/41576#issuecomment-8111050441.
+
+  The status is unchanged: open, upstream, reported.
 
 ### D-0090 calibration refused a tensor that is 0 on every image
 

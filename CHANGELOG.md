@@ -11,6 +11,27 @@ owner's decision at N0 (2026-12-25): the backend is additive and opt-in,
 and nothing in 3.0.0 breaks. The minor number is assigned when an N phase
 is released.
 
+### D-0089 corrected
+
+- **D-0089's record** (`docs/DEFECT_LOG.md`) now says what the upstream
+  trace found in Intel's source: with NNCF's per kernel column limits the
+  per channel ranges are lost, and with one range per output channel on a
+  float constant SplitFakeQuant's legacy branch drops the weight
+  quantizer. The third column of the attribution study ran unquantized
+  weights, not one range per channel. ADR 0055 has an addendum;
+  `docs/QUANTIZATION.md`, the report's upstream section and the README's
+  defect table say the same. The status is unchanged.
+- **The impact study** (`scripts/d0089_impact.py`,
+  `experiments/p7/nncf/d0089-impact.json`, prediction
+  `experiments/predictions/d0089-impact.md`): compiled offline with the
+  NPU hidden, it finds the legacy branch firing 17, 11 and 16 times in the
+  reduced NNCF models and never in NNCF's `resnet18` or any of the 62
+  INT8 IRs of this project's own, whose quantized contractions all reach
+  the DPU with quantized weights. No reported result is affected, and no
+  new defect is opened.
+- A local path in `docs/ENGINEERING_LOG.md` now names `C:/dev/npu-mlir`,
+  and no tracked file names a user directory.
+
 ### Phase N3: this project's own emitter, one convolution on one tile
 
 - **`npu-translate --ovir-to-native`** (`lib/Target/NPUNative`, ADR 0066):

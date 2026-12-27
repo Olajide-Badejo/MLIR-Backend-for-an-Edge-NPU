@@ -436,7 +436,9 @@ implementation.
 
 NNCF at its defaults computes wrong results on the NPU for three of the
 four networks (D-0089). The audit found the cause in Intel's compiler,
-not in NNCF. For `resnet18` it ties with this project's build.
+not in NNCF. For `resnet18` it ties with this project's build, and its
+weights are quantized on the NPU: NNCF stores them as i8 constants, which
+the compiler quantizes (`experiments/p7/nncf/d0089-impact.json`).
 
 ## The audit (ADR 0055)
 
@@ -606,10 +608,23 @@ onnxruntime's entropy at 2048 bins collapses the model too (0 of 500).
 NNCF writes each depthwise weight FakeQuantize with limits of shape
 (G, 1, 1, 1, kw), one range per output channel and kernel column. Intel's
 compiler, PLUGIN and DRIVER alike, computes such a convolution wrongly. In
-a minimal graph the NPU's output is 0.341 of the RMS away from the CPU's,
-against 0.0038 with one range per output channel. Reducing NNCF's limits
-to one per output channel makes the NPU agree with the CPU on all three
-models (`experiments/p7/nncf/attribution.json`).
+a minimal graph the NPU's output is 0.341 of the RMS away from the CPU's
+(`experiments/p7/nncf/attribution.json`).
+
+With one range per output channel the compiler is not right either: it
+drops the weight quantizer (D-0089, corrected on 2026-12-27). Intel's
+SplitFakeQuant replaces a weight FakeQuantize on a constant stored as a
+float, with limits that are not one value and equal input and output
+ranges, by the unquantized constant. So the minimal graph's 0.0038 with
+one range per output channel is the quantizer missing, not f16 error,
+and reducing NNCF's limits to one per output channel makes the NPU agree
+with the CPU only because those depthwise weights are then unquantized
+on the NPU: 17, 11 and 16 quantizers dropped
+(`experiments/p7/nncf/d0089-impact.json`). No reported result is
+affected. Neither NNCF's `resnet18` nor any INT8 build of this
+project's own has a weight FakeQuantize on a float constant, so that
+branch never fires on them, and every quantized contraction reaches the
+DPU with quantized weights.
 
 On the CPU, NNCF's models score 75.6 (`resnet18`), 73.6 (`mobilenet_v2`),
 76.0 (`mobilenet_v3_small`) and 72.0 (`efficientnet_b0`, against 87.0 for
