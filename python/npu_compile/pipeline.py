@@ -503,6 +503,7 @@ def compile_onnx(
     optimization: Optimization | None = None,
     backend: str = "openvino",
     intel_tools: Path | None = None,
+    tiles: int | None = None,
 ) -> dict[str, Any]:
     """The whole pipeline on one ONNX file; writes the files and the manifest.
 
@@ -514,9 +515,14 @@ def compile_onnx(
     ``backend`` is ``openvino`` (the default: OpenVINO's NPU plugin) or
     ``hybrid`` (N2: this project's IE dialect text through Intel's self-built
     backend, found in ``intel_tools``; `compile_onnx_hybrid`) or ``native``
-    (N3: this project's own emitter of one FP16 convolution on one tile;
-    `compile_onnx_native`).
+    (N3: this project's own emitter of one FP16 convolution on one tile; N4:
+    its program writer on ``tiles`` tiles; `compile_onnx_native`). ``tiles``
+    goes with the native backend only.
     """
+    if tiles is not None and backend != "native":
+        raise CompileError(
+            f"backend: --tiles goes with the native backend, not {backend}"
+        )
     if backend == "hybrid":
         return compile_onnx_hybrid(
             model_path,
@@ -540,6 +546,7 @@ def compile_onnx(
             mode=mode,
             repeats=repeats,
             optimization=optimization,
+            tiles=1 if tiles is None else tiles,
         )
     if backend != "openvino":
         raise CompileError(
@@ -772,11 +779,27 @@ def compile_onnx_hybrid(
 # =============================================================================
 
 NATIVE_SCHEMA: Final[str] = "npu-compile-manifest/1+native"
+# The tiles of the NPU 5010 (DPU_GROUPS_3), the most the native backend
+# writes (include/NPU/Target/NPUNative/Network.h, kMaxNativeTiles).
+MAX_NATIVE_TILES: Final[int] = 3
 
 
-def _native_translate(ovir: Path, option: str, out: Path) -> None:
+def _native_tiles_args(tiles: int) -> list[str]:
+    """The ``--native-tiles`` option of a run on ``tiles`` tiles: none for
+    one, the translation's default, so N3's command stays as it was."""
+    return [] if tiles == 1 else [f"--native-tiles={tiles}"]
+
+
+def _native_translate(ovir: Path, option: str, out: Path, tiles: int = 1) -> None:
     completed = subprocess.run(
-        [str(find_tool("npu-translate")), str(ovir), option, "-o", str(out)],
+        [
+            str(find_tool("npu-translate")),
+            str(ovir),
+            option,
+            *_native_tiles_args(tiles),
+            "-o",
+            str(out),
+        ],
         capture_output=True,
         check=False,
     )
@@ -789,13 +812,14 @@ def _native_translate(ovir: Path, option: str, out: Path) -> None:
         )
 
 
-def native_emit(ovir: Path, blob: Path, trace: Path) -> float:
-    """``npu-translate --ovir-to-native`` and ``--ovir-to-native-trace``:
-    the blob and the value trace. Returns the blob's emit time in ms."""
+def native_emit(ovir: Path, blob: Path, trace: Path, tiles: int = 1) -> float:
+    """``npu-translate --ovir-to-native`` and ``--ovir-to-native-trace`` on
+    ``tiles`` tiles: the blob and the value trace. Returns the blob's emit
+    time in ms."""
     start = time.perf_counter()
-    _native_translate(ovir, "--ovir-to-native", blob)
+    _native_translate(ovir, "--ovir-to-native", blob, tiles)
     ms = (time.perf_counter() - start) * 1000.0
-    _native_translate(ovir, "--ovir-to-native-trace", trace)
+    _native_translate(ovir, "--ovir-to-native-trace", trace, tiles)
     return round(ms, 1)
 
 
@@ -807,13 +831,16 @@ def compile_onnx_native(
     mode: str = "offline",
     repeats: int = DEFAULT_REPEATS,
     optimization: Optimization | None = None,
+    tiles: int = 1,
 ) -> dict[str, Any]:
     """The front half as the default path runs it at -O0, then this
-    project's native emitter (``npu-translate --ovir-to-native``): one FP16
-    convolution on one tile of the 5010, or a named refusal. Writes the
-    blob, ``NAME.native.trace.tsv`` (every value the emitter set, with the
-    rule it follows) and the manifest. Neither OpenVINO's compiler nor a
-    device is used; ``offline`` is the only mode."""
+    project's native backend (``npu-translate --ovir-to-native``): N3's
+    emitter of one FP16 convolution on one tile, or N4's program writer of
+    a chain of convolutions with a residual add on ``tiles`` tiles (1 to 3,
+    ADR 0067), or a named refusal. Writes the blob,
+    ``NAME.native.trace.tsv`` (every value the backend set, with the rule it
+    follows) and the manifest. Neither OpenVINO's compiler nor a device is
+    used; ``offline`` is the only mode."""
     if mode != "offline":
         raise CompileError(
             f"backend: the native backend compiles offline only, not in mode {mode}"
@@ -828,19 +855,24 @@ def compile_onnx_native(
         )
     if repeats < 1:
         raise CompileError(f"repeats must be at least 1, not {repeats}")
+    if not 1 <= tiles <= MAX_NATIVE_TILES:
+        raise CompileError(
+            f"backend: the native backend writes 1 to {MAX_NATIVE_TILES} tiles "
+            f"(the NPU 5010 has {MAX_NATIVE_TILES}), not {tiles}"
+        )
     name = name or model_path.stem
     model_bytes = model_path.read_bytes()
     model = onnx.load_from_string(model_bytes)
     ir = build_ir(model, out_dir, name, optimization=optimization)
     blob_path = out_dir / f"{name}.blob"
     trace_path = out_dir / f"{name}.native.trace.tsv"
-    ms = native_emit(ir.ovir, blob_path, trace_path)
+    ms = native_emit(ir.ovir, blob_path, trace_path, tiles)
     data = blob_path.read_bytes()
     deterministic = True
     for _ in range(repeats - 1):
         again = out_dir / f"{name}.native.again.blob"
         again_trace = out_dir / f"{name}.native.again.trace.tsv"
-        native_emit(ir.ovir, again, again_trace)
+        native_emit(ir.ovir, again, again_trace, tiles)
         deterministic &= again.read_bytes() == data
         again.unlink()
         again_trace.unlink()
@@ -875,8 +907,17 @@ def compile_onnx_native(
         "tools": [tool_record("npu-opt"), tool_record("npu-translate")],
         "native": {
             "platform": pins.PLATFORM,
-            "tiles": 1,
-            "command": f"npu-translate {ir.ovir.name} --ovir-to-native -o {blob_path.name}",
+            "tiles": tiles,
+            "command": " ".join(
+                [
+                    "npu-translate",
+                    ir.ovir.name,
+                    "--ovir-to-native",
+                    *_native_tiles_args(tiles),
+                    "-o",
+                    blob_path.name,
+                ]
+            ),
         },
         "environment": {
             "onnx_version": onnx.__version__,

@@ -97,7 +97,7 @@ def test_the_command_line_prints_the_native_summary(
     code = main([str(model), "--out-dir", str(tmp_path), "--backend", "native"])
     assert code == 0
     out = capsys.readouterr().out
-    assert out.startswith("c: native blob ")
+    assert out.startswith("c: native blob on 1 tile(s) ")
     assert "deterministic True" in out
 
 
