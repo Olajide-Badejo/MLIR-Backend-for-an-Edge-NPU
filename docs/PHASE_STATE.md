@@ -25,8 +25,9 @@ backend finish the blob (ADR 0065). For `mb_conv_c64_h56_k3_f16` and
 `lenet` at `-O0` the hybrid blob is the installed compiler's apart from
 the 38 bytes of `info.compiler.hash`. N2 ran nothing on the NPU: the
 self-built tools ran with the NPU hidden from their process, and the
-attended run is prepared and dry run only. `docs/OPTION2.md` has the N2
-section.
+attended run is prepared and dry run only. N2 merges without it; the
+device run follows as N2-C, from `main` after the merge, as N0-C followed
+N0. `docs/OPTION2.md` has the N2 section.
 
 N0 merged at 113a8fb, N0-C (the self-built blob on the NPU, once,
 attended) at 6bbd720, and N1 at f85aa02.
@@ -62,7 +63,7 @@ the CHANGELOG keeps N0, N1 and N2 under `[Unreleased]`.
 **Open: whether the hybrid blobs may run on the NPU.** Every N phase blob
 that is to run on the device needs the owner's own approval first, and
 runs attended. N0-C's approval covered its one blob; the `lenet` blob is
-new to the device.
+new to the device. The run is N2-C, after the N2 merge (Next command).
 
 ## After the release
 
@@ -71,8 +72,9 @@ The open questions, turned into the post-release list:
 1. **Option 2, N1 to N4**: this project's own code generation for parts
    of a model (spec Section 19). N0 is done, with the device run
    (above); N1, hardware notes from the Apache-2.0 sources reviewed
-   against blobs, is merged. N2, the hybrid path, is done on its branch
-   apart from the device run (above); N3 follows (spec Section 19).
+   against blobs, is merged. N2, the hybrid path, is done apart from the
+   device run, which follows the merge as N2-C (above); N3 follows (spec
+   Section 19).
    Option 2 releases on the 3.x line (decided at N0). N3 and N4 need the
    owner present.
 2. **The cost model's second round** (decided 2026-12-24): improving the
@@ -136,9 +138,12 @@ The open questions, turned into the post-release list:
 
 ## Next command
 
-For the orchestrator, after reviewing the branch: ask the owner whether
-the two blobs above may run, and only with the owner at the laptop and
-approving, run from a clean tree on AC power:
+For the orchestrator, after the N2 merge: ask the owner whether the two
+blobs above may run. Only with the owner's approval and the owner at the
+laptop, the run is N2-C: from `main` after the N2 merge, on a new branch
+`phase/v3-n2c-device-run`, from a clean tree on AC power, dry run first
+(the command below with `--dry-run`, which touches no device and prints
+the guard and the 18 calls), then the command as it stands:
 
 ```
 .venv\Scripts\python scripts\n2_device_run.py --blobs C:\dev\n0\work\n2\compile ^
@@ -146,10 +151,9 @@ approving, run from a clean tree on AC power:
   --approved 000c7d6b2c23db93a7edc77f14ef8d045d6408079eeeb1ce1819a9df2bf13c4e f25b7aadba9dea33dd733e67beda539f9b45edc10dd59dd98740532c4796088b
 ```
 
-The same command with `--dry-run` touches no device and prints the guard
-and the 18 calls. Commit `experiments/n2/device-run.json` after it. Then
-push `phase/v3-n2-hybrid` and merge (check `main` first). Locally, the N2
-checks without the device:
+`experiments/n2/device-run.json` is committed unedited on that branch
+and merged by PR (check `main` first). Locally, the N2 checks without the
+device:
 
 ```
 .venv\Scripts\python scripts\n2_hybrid.py compile --work-dir C:\dev\n0\work\n2\compile-check --out %TEMP%\n2-hybrid.json
