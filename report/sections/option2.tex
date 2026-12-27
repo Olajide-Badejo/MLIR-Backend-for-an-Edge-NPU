@@ -132,11 +132,13 @@ below had passed it.
 \subsection{The attended runs}
 
 Table~\ref{tab:option2-runs} lists every attended run. Each ran with the
-owner at the laptop, on AC power, from a clean tree, after a guard that
-checked every blob's sha256 against the owner's approval, decoded it and
-validated it. Each call ran under npu-run's timeouts and a process
-timeout, on seeded inputs, with every output checked against the
-reference interpreter within the derived FP16 tolerance.
+owner at the laptop, on AC power, after a guard that checked every new
+blob's sha256 against the owner's approval and checked the blob itself
+before anything reached the device (from N3 on, with the validator).
+Each call ran under npu-run's timeouts and a process timeout, on seeded
+inputs, and the outputs were checked bit for bit against Intel's blobs
+or within the derived FP16 tolerance of the reference interpreter, as
+each run's prediction said.
 
 \begin{table}[ht]
 \centering
@@ -169,8 +171,9 @@ completed calls were evaluated offline without running anything again.
 DPU variant's input workload is the range of input rows its output rows
 need, clipped to the input. The writer wrote the output band's rows
 instead, so a tile's convolution read fewer input rows than its halo
-needs. N3's emitter had the same pattern, harmless for its one layer at
-one tile and wrong at a stride above one. Both writers now take the range
+needs. N3's emitter had the same pattern, harmless for its one same
+padded layer and wrong at a stride above one or when the input and
+output channels differ. Both writers now take the range
 from one rule, and the validator checks it: it fails on the blob that
 lost the device. The fixed \texttt{mb\_conv} blob differs from that blob
 in \NFourCFixedFields{} fields (\NFourCFixedBytes{} bytes), each tile's
