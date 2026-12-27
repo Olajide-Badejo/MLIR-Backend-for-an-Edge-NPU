@@ -8707,3 +8707,110 @@ SHAVE tasks, depthwise convolutions, pooling, a stride above 1, barrier
 and CMX reuse) stay refused by name. Every approval covered
 only the blobs it named. Next is the owner's decision on releasing
 Option 2 as 3.1.0.
+
+## 2026-12-27 R310: release 3.1.0, Option 2's native backend
+
+**The brief.** The owner decided on 2026-12-27 to release Option 2's
+phases, N0 to N4, as 3.1.0, with the native backend opt-in and
+experimental and a new chapter in the report. Branch
+`phase/v3-r310-release` from a4180f8 (PR #45), local commits only. No
+device work at all: every compile, test and tool run had the NPU hidden
+(`ZE_ENABLE_ALT_DRIVERS=C:\dev\n0\no-driver\ze_no_driver.dll`, a path that
+does not exist), pytest ran with `-m "not npu"`, and nothing queried or
+ran the NPU.
+
+**The version.** 3.1.0 in `CMakeLists.txt`, `pyproject.toml` and
+npu-run's report manifest, whose `tool_version` still said `3.0.0-dev`.
+The tools' `--version` prints only LLVM's version, so nothing else states
+the project's. The native emitter's identity string names no version, so
+the native blobs do not change with it. Both trees rebuilt and
+`check-npu` passed 196 of 196 in each (`C:\dev\npu-check.cmd`).
+
+**The offline regression check.** No existing script compiled the whole
+suite at every level offline (N2 to N4 checked five members at `-O0`), so
+`scripts/r310_regression.py` does: each suite member at each level in a
+fresh process, as P8's `levels_agreement.py` compiled it
+(`npu_compile.levels`, `compile_onnx`, no repeats), with the NPU hidden,
+each blob compared by sha256 and size with P4's `-O0` blob and with P8's
+blob at the level where P8 compiled offline with PLUGIN. Run at ea71572
+from a clean tree (`experiments/r310/offline-regression.json`): 110 of
+110 compiles unchanged, 146 of 146 comparisons equal (38 against P4, 108
+against P8), every compile's manifest with no NPU present. P8 compiled
+`mobilenet_v3_small` and `efficientnet_b0` with DRIVER at every level;
+DRIVER is the driver's compiler and compiles only with the device, so
+those six cells were not checked and the record lists them with that
+reason (their `-O0` blobs are among P4's PLUGIN blobs, which match). The
+same run wrote the four native blobs that ran on the device with the
+documented commands: 5e0263b9, ca7f3cfe, 2059872b and 716b4aa0, each
+equal to its device record's sha256. No blob differed. `check`
+recomputes every verdict from the records the record names; its first
+version compared the DRIVER cells in sorted order against the run's
+suite order and failed on a correct record, fixed before the record was
+committed. `test_r310_regression.py` reads the record and shows each rule
+failing.
+
+**The report.** `report/sections/option2.tex`, "Native code generation":
+N0 to N4, the validator, every attended run with N4-C's device loss and
+D-0113, the predictions, the offline regression check and the limits.
+50 macros added to `results_to_tex.py`, each from a field of a committed
+record under `experiments/n0` to `n4` or `r310`; two formats (`sha8`,
+`checked`) and two tables (the attended runs, N4's structure against its
+prediction and Intel's blobs), each traced by `test_report_macros.py`.
+The prose check caught `Apache 2.0` broken over a line and two bare
+`5010`s, now `NPU 5010`. The 61 s of N4-C's device loss is not a field of
+any record (it comes from the run directory's timestamps), so the report
+says "about a minute" and names the source. The PDF built locally with
+tectonic 0.17.0 (`tectonic-0.17.0-x86_64-pc-windows-msvc.zip`, sha256
+`f61ce51f0b0ade1015b7de7ef368541c5424e9756ecbd0d7af97d6d48030845f`;
+`tectonic.exe` `99ffcfdbf1ebf8bdda9e791942e3d06aedb12463fddc33f07de6f5211c8bf08d`,
+the binary ADR 0062 records) in a scratch folder, with no error and only
+the one underfull box `upstream.tex` already had. CI's `report.yml` runs
+on the push of the branch, since it touches `report/**`.
+
+**The fresh clone.** `main` at a4180f8 cloned from GitHub over https into
+`C:\dev\npu-mlir-qa`, BUILD.md followed literally with the published
+LLVM package: downloaded again with `curl` (SHA-256
+`c2dea0fdde0385a33e7d1bef37e00522a3eb89370f5654646930f6f362768ced`,
+equal to the published `.sha256`), extracted with Windows' `tar` into a
+scratch folder, the project venv from `requirements-lock.txt`, configure,
+build (76 steps), `check-npu` 196 of 196, and `pytest -m "not npu"` with
+the NPU hidden: 895 passed, 85 skipped (the suite not fetched, the suite
+venv's PyTorch, the dialect references not generated), 12 deselected,
+in 22 min 47 s. After `cmake --build build --target npu-dialect-doc` the
+two dialect reference tests passed and the tree stayed clean. OPTION2's
+native command: the microbenchmark fetched with the project venv
+(`fetch_suite.py --group microbenchmarks --only mb_conv_c64_h56_k3_f16`,
+export hash ok), then `npu-compile --backend native` wrote
+`mb_conv_c64_h56_k3_f16.blob`, 110592 bytes, sha256 `5e0263b9...`, the
+blob that ran in N3-C, deterministic; `npu-translate --ovir-to-native` on
+the `ovir` module npu-compile wrote gave the same sha256; and
+`n3_validate.py` passed it. `git status` in the clone was clean; the
+clone was deleted. The self-built Intel compiler recipe was not rerun.
+
+**What the QA found in the docs.** No defect. Four gaps, fixed:
+OPTION2's "How to emit a blob" read IR from N0's work directory and wrote
+into N3's, which a fresh clone does not have, and said neither how to
+fetch the layer nor how to hide the NPU (it now fetches the
+microbenchmark, writes under `out\`, runs npu-translate on the `ovir`
+module npu-compile writes, and names the expected sha256), and N4's
+section did not say `resnet_block` needs the suite venv; BUILD.md did not
+say the 26 microbenchmarks are generated with `onnx` alone (checked: all
+26 fetch from the project venv into a scratch cache), that its configure
+line names this checkout's venv, or how the two dialect reference tests
+stop skipping.
+
+**The docs.** ADR 0068 (what 3.1.0 promises for the two backends: the
+subset, refusal by name, experimental, the attended-run rule for every
+new blob, the licence reading carried), RELEASE.md's 3.1.0 section (one
+row per Option 2 gate, what 3.1.0 adds and does not cover, the default
+path evidence, the QA), `test_release.py`'s gate tests, the README's
+section on the backends, ARCHITECTURE, the docs index, OPTION2, BUILD,
+ADR 0062's addendum, PHASE_STATE (3.1.0 released pending the tag, the
+post-release list) and the CHANGELOG (`[3.1.0] - 2026-12-27`).
+
+**The checks.** In the main checkout, with the NPU hidden:
+`npu-check.cmd` (both trees, 196 of 196 lit tests each), `pytest -m "not
+npu"` (990 passed, 7 skipped: the suite venv's packages and the two
+dialect references older than the ODS source, 12 deselected), REUSE,
+ruff, black, mypy (also for Linux), the dash lint, `results_to_tex.py
+--check`, `readme_measured.py --check` and `r310_regression.py check`.

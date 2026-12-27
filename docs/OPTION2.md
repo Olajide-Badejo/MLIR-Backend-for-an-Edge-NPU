@@ -13,8 +13,8 @@ SPDX-License-Identifier: MIT
 Release 3.0.0 compiles a model as far as OpenVINO IR and hands it to Intel's
 NPU compiler, which does everything below that: tiling, scheduling, DMA,
 barriers and the ELF blob the driver loads. Option 2 (spec Section 19) is
-the post-release line in which this project starts writing parts of that
-lower half itself, using Intel's compiler as the reference. Intel's
+the line in which this project starts writing parts of that lower half
+itself, using Intel's compiler as the reference. Intel's
 compiler is public (`openvinotoolkit/npu_compiler`, Apache-2.0, MLIR), with
 `NPU50XX` sources and register-level dialects, so it can be built, read and
 compared against.
@@ -34,6 +34,13 @@ every phase records the device recovery steps (below).
 4.0.0. This was the owner's decision at N0 (2026-12-25), because the
 backend is additive and opt-in and nothing in 3.0.0 breaks. The minor
 number is assigned when an N phase is actually released.
+
+**Released in 3.1.0** (the owner's decision of 2026-12-27): N0 to N4, as
+opt-in, experimental backends beside the unchanged default path (ADR
+0068). What "supported" means for them, the attended-run rule that ships
+with the release and the licence reading are in ADR 0068; the gates with
+their evidence and the offline regression check of the release candidate
+are in [RELEASE.md](RELEASE.md).
 
 ## N0: the result
 
@@ -446,18 +453,33 @@ N3-C, with the owner's approval of the two blobs below.**
 
 ### How to emit a blob
 
-From the repository root, with the NPU hidden as always for compiles:
+It needs only this repository's build (`docs/BUILD.md`), not the N0
+build. From the repository root, in a Command Prompt, with the NPU hidden
+as always for compiles (the native backend makes no device query, but
+nothing here should reach the device): `ZE_ENABLE_ALT_DRIVERS` names a
+driver path that does not exist. The layer's ONNX file comes from the
+suite's generator; the microbenchmarks need only the project venv, not
+the suite venv:
 
 ```
-build\bin\npu-translate.exe C:\dev\n0\work\ir\mb_conv_c64_h56_k3_f16.ovir.mlir --ovir-to-native -o conv.blob
+set ZE_ENABLE_ALT_DRIVERS=C:\dev\n0\no-driver\ze_no_driver.dll
+.venv\Scripts\python -I scripts\fetch_suite.py --group microbenchmarks --only mb_conv_c64_h56_k3_f16
 cd python
 ..\.venv\Scripts\python -m npu_compile ..\.suite-cache\onnx\microbenchmarks\mb_conv_c64_h56_k3_f16.onnx ^
-  --out-dir C:\dev\n0\work\n3\emit --backend native
+  --out-dir ..\out\n3\emit --backend native
+cd ..
+build\bin\npu-translate.exe out\n3\emit\mb_conv_c64_h56_k3_f16.ovir.mlir --ovir-to-native -o out\n3\conv.blob
 ```
 
+Both write the blob that ran in N3-C, sha256 `5e0263b9...` (the table
+below; `certutil -hashfile out\n3\conv.blob SHA256`). The work of N3
+itself wrote into `C:\dev\n0\work\n3\emit`; any directory will do.
+
 `--backend native` works offline and at `-O0` only, writes `NAME.blob`,
-`NAME.native.trace.tsv` and the manifest (`npu-compile-manifest/1+native`),
-and exits 1 with the emitter's refusal for any other model.
+`NAME.native.trace.tsv`, the `ovir` module `NAME.ovir.mlir` that
+`npu-translate --ovir-to-native` reads, and the manifest
+(`npu-compile-manifest/1+native`), and exits 1 with the emitter's refusal
+for any other model.
 
 The comparison, the validator and the default path check:
 
@@ -593,7 +615,10 @@ blobs wait for the owner's approval (below).**
 
 ### How to write the network's blobs
 
-From the repository root, with the NPU hidden as always for compiles:
+From the repository root, with the NPU hidden as always for compiles
+(above). `resnet_block` is a synthetic member, so exporting it needs the
+suite venv (`docs/BUILD.md`, section 2), once:
+`C:\dev\venvs\npu-suite\Scripts\python -I scripts\fetch_suite.py --group synthetic --only resnet_block`.
 
 ```
 cd python

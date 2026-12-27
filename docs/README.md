@@ -8,7 +8,7 @@ SPDX-License-Identifier: MIT
 
 *Diataxis type: reference (index).*
 
-The documents of release 3.0.0, by the kind of question they answer. Start
+The documents of release 3.1.0, by the kind of question they answer. Start
 with [ARCHITECTURE.md](ARCHITECTURE.md) for how the parts fit together.
 
 ## Explanation
@@ -26,7 +26,7 @@ with [ARCHITECTURE.md](ARCHITECTURE.md) for how the parts fit together.
 | [MEASUREMENT.md](MEASUREMENT.md) | run the benchmark harness and the regression check (with its reference sections) |
 | [QUANTIZATION.md](QUANTIZATION.md) | calibrate, quantize, guard and evaluate an INT8 model (with its reference sections) |
 | [COST_MODEL.md](COST_MODEL.md) | sweep, calibrate and validate the cost model (with its reference sections) |
-| [OPTION2.md](OPTION2.md) | Option 2: build Intel's NPU compiler from source and use it beside the installed OpenVINO; produce the compiler's view of a blob and decode it with `npu-objdump --decode`; compile through the hybrid path (`npu-compile --backend hybrid`) and prepare its attended device run; write a blob with this project's own emitter (`npu-compile --backend native`), on one to three tiles and for a small network (`--tiles`), compare and validate it, and prepare its attended device run; N0's to N4's results and the device recovery steps |
+| [OPTION2.md](OPTION2.md) | Option 2, released in 3.1.0 as opt-in, experimental backends: build Intel's NPU compiler from source and use it beside the installed OpenVINO; produce the compiler's view of a blob and decode it with `npu-objdump --decode`; compile through the hybrid path (`npu-compile --backend hybrid`) and prepare its attended device run; write a blob with this project's own emitter (`npu-compile --backend native`), on one to three tiles and for a small network (`--tiles`), compare and validate it, and prepare its attended device run; N0's to N4's results and the device recovery steps |
 
 ## Reference
 
@@ -40,7 +40,7 @@ with [ARCHITECTURE.md](ARCHITECTURE.md) for how the parts fit together.
 | [RUNTIME.md](RUNTIME.md) | `npu-run`, `npu-objdump` (with `--decode`), the oracle |
 | [HARDWARE_NOTES.md](HARDWARE_NOTES.md) | how Intel's public compiler programs the NPU 5010 for single-layer networks: ELF structure, CMX layout, barriers, DPU and DMA descriptors with every field, each fact cited and checked against seven blobs (N1); the program plan for one convolution on one tile (N3), and for a small network and a split over three tiles (N4) |
 | [GATES.md](GATES.md) | every CI and local gate, and the proof that each can fail |
-| [RELEASE.md](RELEASE.md) | the definition of done of 3.0.0 and the evidence for each item |
+| [RELEASE.md](RELEASE.md) | the evidence for each release: Option 2's gates for 3.1.0 with the offline regression check, and the definition of done of 3.0.0 |
 | [EXEMPTIONS.md](EXEMPTIONS.md) | the reachability exemptions |
 | [BREAKING_CHANGES.md](BREAKING_CHANGES.md) | v2 to v3, and every deliberate break since |
 
@@ -55,8 +55,9 @@ with [ARCHITECTURE.md](ARCHITECTURE.md) for how the parts fit together.
 
 ## Elsewhere in the tree
 
-- `report/`: the LaTeX report of 3.0.0; every number in it is a macro
-  generated from committed results (`report/scripts/results_to_tex.py`).
+- `report/`: the LaTeX report of 3.1.0 (3.0.0's, with the section on
+  native code generation); every number in it is a macro generated from
+  committed results (`report/scripts/results_to_tex.py`).
 - `experiments/`: every committed result, each with its version manifest.
 - `experiments/p4/README.md`: the summary of the suite's first run on the
   NPU.

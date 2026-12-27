@@ -6,16 +6,21 @@ SPDX-License-Identifier: MIT
 
 # MLIR Backend for an Edge NPU
 
-**Release 3.0.0: an MLIR compiler front and middle end, a runtime and a
+**Release 3.1.0: an MLIR compiler front and middle end, a runtime and a
 measurement harness for a real NPU, the Intel NPU (architecture 5010) in a
-Panther Lake laptop.**
+Panther Lake laptop, with an opt-in, experimental native backend for a
+small FP16 subset.**
 
 ## What this project is, and what it is not
 
-The Intel NPU's native code generator is Intel's, and it is closed. This
-project does not replace it. It is Option 1 of the spec: everything up to
-the IR that Intel's compiler reads, and everything after the blob it
-writes, is this project's; the native code in between is Intel's.
+The Intel NPU's native code generator is Intel's, and by default this
+project does not replace it. The default path is Option 1 of the spec:
+everything up to the IR that Intel's compiler reads, and everything after
+the blob it writes, is this project's; the native code in between is
+Intel's. Release 3.1.0 adds Option 2 beside it, opt-in and experimental:
+this project's own native code for a small subset, written from the rules
+of Intel's public compiler sources (below, [Native code generation
+(experimental)](#native-code-generation-experimental)).
 
 | This project's | Intel's |
 |---|---|
@@ -90,6 +95,48 @@ agree bit for bit, and compares the output with the reference
 interpreter and with onnxruntime; it prints `lenet: pass` and the worst
 tolerance ratio. `npu-compile`'s options are in
 [`docs/PIPELINE.md`](docs/PIPELINE.md).
+
+## Native code generation (experimental)
+
+Release 3.1.0 adds two opt-in backends beside the default path, the
+results of Option 2's phases N0 to N4. Both are **experimental**
+([`docs/adr/0068-release-3-1-0-native-backends-opt-in.md`](docs/adr/0068-release-3-1-0-native-backends-opt-in.md)):
+the command line may change in a later 3.x release, and neither is ever
+chosen unless asked for. The default path is unchanged: every blob 3.0.0
+recorded offline is compiled again byte for byte
+(`experiments/r310/offline-regression.json`).
+
+- **The native backend** writes the blob itself, with this project's
+  emitter and program writer, every value from a cited rule of Intel's
+  public Apache-2.0 compiler sources and traced in `NAME.native.trace.tsv`:
+
+  ```
+  cd python
+  ..\.venv\Scripts\python -m npu_compile ..\.suite-cache\onnx\synthetic\resnet_block.onnx --out-dir ..\out\native --backend native --tiles 3
+  ```
+
+  It covers FP16 chains of convolutions with bias, channel scale and
+  ReLU, an optional residual add, on one to three tiles of the NPU, on its
+  own plan, offline and at `-O0`. Everything else (INT8, SHAVE tasks,
+  depthwise convolutions, pooling, matrix products, strides above one) is
+  refused by name. Its blobs for `resnet_block` on one tile and on three,
+  and for `mb_conv_c64_h56_k3_f16` on one tile and on three, ran on the
+  NPU and computed what Intel's blobs compute (the convolution bit for
+  bit, the network within the FP16 tolerance); its timing rests on two
+  timed runs a call and is not a speed claim. One earlier three-tile blob
+  lost the device until its fault, D-0113, was found and fixed.
+- **The hybrid path** (`--backend hybrid`) hands this project's IR to
+  Intel's compiler at its IE dialect and lets Intel's backend, built from
+  source, finish the blob; the code it writes is Intel's.
+- **`npu-objdump --decode`** reads an NPU 5010 blob's descriptors, with
+  the hardware notes in [`docs/HARDWARE_NOTES.md`](docs/HARDWARE_NOTES.md).
+
+**A new blob never runs unattended.** Any blob either backend writes that
+has not run on the NPU before runs only after the owner has approved its
+sha256 and is at the laptop, through a guarded script that validates it
+first, runs the installed blob before and after it, and stops at the
+first failure; the device recovery steps are in
+[`docs/OPTION2.md`](docs/OPTION2.md), with the full account of N0 to N4.
 
 ## Measured
 
@@ -216,6 +263,8 @@ tree (the files record the commit and refuse a dirty one):
 | The levels and the ablation | `scripts/levels_agreement.py run`, `scripts/ablation.py --check` | [`docs/PASSES.md`](docs/PASSES.md) |
 | This README's tables | `python scripts/readme_measured.py --check` | |
 | The report's numbers | `python report/scripts/results_to_tex.py --check` | [`report/`](report/) |
+| Option 2, N0 to N4 (the attended runs are the owner's) | `scripts/n0_reproduce.py` to `scripts/n4c_device_run.py`, `scripts/n3_validate.py`, `scripts/n4_validate.py` | [`docs/OPTION2.md`](docs/OPTION2.md) |
+| The release's offline regression check (no device) | `python scripts/r310_regression.py run --work DIR`, `check` | [`docs/RELEASE.md`](docs/RELEASE.md) |
 
 Every gate, and the proof that each can fail, is in
 [`docs/GATES.md`](docs/GATES.md); the evidence for each item of the
@@ -223,23 +272,22 @@ definition of done is in [`docs/RELEASE.md`](docs/RELEASE.md).
 
 ## Limitations
 
-- **The native code is Intel's.** Tiling, scheduling and fusion are Intel's
-  compiler's; this project's passes change only the IR it receives
-  (Option 1). Option 2, this project's own code generation for parts of a
-  model, is post-release work on the 3.x line, not in 3.0.0: its planned
-  phases, N0 to N4, are done and unreleased. Its blobs, written from
-  public rules alone, run a small FP16 network (`resnet_block`) on one
-  tile and on three and a convolution split over the three tiles on the
-  device, with Intel's outputs (the convolution bit for bit, the network
-  within the FP16 tolerance); INT8, SHAVE tasks and most layer kinds are
-  refused ([`docs/OPTION2.md`](docs/OPTION2.md),
-  [`docs/PHASE_STATE.md`](docs/PHASE_STATE.md)).
+- **On the default path the native code is Intel's.** Tiling, scheduling
+  and fusion are Intel's compiler's; this project's passes change only the
+  IR it receives (Option 1). Every measured result above is the default
+  path's.
+- **The native backend is small and experimental.** It covers FP16
+  convolution chains on one to three tiles; INT8, SHAVE tasks and most
+  layer kinds are refused by name, Intel's DMA split is not reproduced
+  (D-0109), and only four of its blobs have run on the NPU
+  ([`docs/OPTION2.md`](docs/OPTION2.md),
+  [`docs/RELEASE.md`](docs/RELEASE.md)).
 - **Two members' INT8 builds use DRIVER**, the driver's compiler, not the
   pinned PLUGIN: `mobilenet_v3_small` and `efficientnet_b0`
   ([`docs/adr/0054-int8-compiler-type.md`](docs/adr/0054-int8-compiler-type.md)).
   The reason ADR 0054 gave was corrected by D-0100: the quantizers P7 and P8
   excluded as dropped by the compiler are in the blob, and were only inert
-  on the device at the guard's four inputs. DRIVER stays for 3.0.0, because
+  on the device at the guard's four inputs. DRIVER stays, as in 3.0.0, because
   switching would change blobs that were measured. Whether ADR 0052's rule
   would pick another headline configuration with those configurations
   readmitted cannot be said from the committed selection data.

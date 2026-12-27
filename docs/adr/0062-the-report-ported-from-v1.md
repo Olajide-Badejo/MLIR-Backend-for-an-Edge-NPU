@@ -70,3 +70,21 @@ The PDF is not committed.
   `f61ce51f...845f`), downloaded into a scratch folder, not installed.
 - The dash lint covers `.tex` files: no em or en dashes and no `--` in
   the prose.
+
+## Addendum (2026-12-27): release 3.1.0
+
+The report is 3.1.0's: the title, the abstract, the introduction and the
+conclusion say so, and a new section, "Native code generation"
+(`report/sections/option2.tex`, ADR 0068), reports Option 2's phases N0
+to N4 and the offline regression check of the release candidate. The
+rule is unchanged: every number in it is a macro or a table cell that
+`results_to_tex.py` reads from a committed record under `experiments/`,
+and `test_report_macros.py` traces it. Two formats are added for the new
+macros, `sha8` (a sha256's first eight hex digits, as the docs write
+blobs) and `checked` (how many of N1's field rows say they were checked),
+and two tables: the attended device runs (`tab_option2_runs.tex`, from
+the five device run records) and N4's structure against its prediction
+and Intel's blobs (`tab_option2_structure.tex`, from
+`experiments/n4/comparison.json`). Each is traced by its own test. The
+post-release section no longer lists Option 2's phases, which shipped,
+only what remains of them.

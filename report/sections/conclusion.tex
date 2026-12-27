@@ -28,3 +28,15 @@ That is the measurement discipline working as intended: a claim about
 someone else's compiler was rechecked before it was reported, the
 inference behind it was found unsound, and the record was corrected
 without rewriting it.
+
+Release 3.1.0 adds the second route for a small subset. Intel's compiler,
+built from its public sources, reproduces the installed compiler's blob;
+the hardware notes and the decoder agree with Intel's own reading of its
+blobs; the hybrid path hands this project's IR to Intel's backend; and
+this project's own emitter and program writer write blobs, from public
+rules alone, that run a small network on one tile and on three and
+compute what Intel's blobs compute. The first three-tile blob lost the
+device; the fault was found offline in the public rules, fixed, and the
+fixed blob ran. The subset is FP16 and a few layer kinds, everything else
+is refused by name, and the default path is the one 3.0.0 measured, byte
+for byte.

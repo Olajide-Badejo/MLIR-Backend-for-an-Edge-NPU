@@ -17,7 +17,8 @@ Ported in shape from v1's `report/scripts/results_to_tex.py` at b276195
   and levels tables are the README's own measured tables
   (`scripts/readme_measured.py`, traced by `test_traceability.py`), set
   in LaTeX; the recheck and QDQ guard tables are read from
-  `experiments/p9/`.
+  `experiments/p9/`, and the two Option 2 tables (the attended device
+  runs and N4's structure) from `experiments/n0/` to `experiments/n4/`.
 
 `--check` regenerates everything in memory and exits 1 if a committed file
 differs. `test/Python/test_report_macros.py` reads every macro's field
@@ -61,7 +62,9 @@ HEADER = (
 class Macro:
     """One number or version of the prose: `\\name` is `fmt` applied to the
     field at `keys` of the committed file `source`. `fmt` is a format
-    spec (`.1f`), `d`, `count` (the length of the field) or `str`."""
+    spec (`.1f`), `d`, `count` (the length of the field), `str`, or one
+    of `SPECIAL`'s: `ov`, `sha8` (a sha256's first eight hex digits) and
+    `checked` (how many of the field's values say `checked`)."""
 
     name: str
     source: str
@@ -97,6 +100,25 @@ PRESENCE = "experiments/p9/d0093-recheck/presence.json"
 CLAMP = "experiments/p9/d0093-recheck/clamp.json"
 DETERMINISM = "experiments/p9/d0093-recheck/determinism.json"
 RC_CHECK = "experiments/p9/regression-rc/check.json"
+N0_REPRODUCE = "experiments/n0/reproduce.json"
+N0_RUN = "experiments/n0/device-run.json"
+N1_CROSSCHECK = "experiments/n1/crosscheck.json"
+N1_REPRODUCE = "experiments/n1/reproduce.json"
+N2_HYBRID = "experiments/n2/hybrid.json"
+N2_RUN = "experiments/n2/device-run.json"
+N3_COMPARISON = "experiments/n3/comparison.json"
+N3_RUN = "experiments/n3/device-run.json"
+N3_VALIDATOR = "experiments/n3/validator.json"
+N4_COMPARISON = "experiments/n4/comparison.json"
+N4_VALIDATOR = "experiments/n4/validator.json"
+N4_RUN = "experiments/n4/device-run.json"
+N4_PARTIAL = "experiments/n4/device-run-partial-eval.json"
+N4_FIXED = "experiments/n4/fixed-blobs.json"
+N4_RUN_2 = "experiments/n4/device-run-2.json"
+R310 = "experiments/r310/offline-regression.json"
+N0_SELFBUILT = ("comparison", "selfbuilt_vs_installed")
+N4_RATIOS = ("timing", "ratios")
+N4_MEDIANS = ("timing", "device_us_median")
 V2 = ("datasets", "imagenetv2")
 MV3 = (*V2, "mobilenet_v3_small", "runs")
 EFF = (*V2, "efficientnet_b0", "runs")
@@ -195,6 +217,150 @@ MACROS: tuple[Macro, ...] = (
     Macro("RegressionMembers", RC_CHECK, ("findings",), "count"),
     Macro("RegressionConfirmed", RC_CHECK, ("confirmed",), "count"),
     Macro("RegressionCondition", RC_CHECK, ("condition",), "str"),
+    # Option 2, N0: Intel's compiler built from source (ADR 0063).
+    Macro("NZeroBlobBytes", N0_REPRODUCE, ("arms", "selfbuilt", "blob_bytes"), "d"),
+    Macro("NZeroSections", N0_REPRODUCE, (*N0_SELFBUILT, "sections", 0), "d"),
+    Macro("NZeroDifferingBytes", N0_REPRODUCE, (*N0_SELFBUILT, "differing_bytes"), "d"),
+    Macro(
+        "NZeroSelfBuiltBlob",
+        N0_RUN,
+        ("manifest", "blobs", "selfbuilt", "sha256"),
+        "sha8",
+    ),
+    Macro("NZeroCalls", N0_RUN, ("runs",), "count"),
+    # N1: the hardware notes and the decoder (ADR 0064).
+    Macro("NOneFacts", N1_CROSSCHECK, ("fact_status",), "count"),
+    Macro("NOneMembers", N1_CROSSCHECK, ("members",), "count"),
+    Macro("NOneFieldRows", N1_CROSSCHECK, ("field_status",), "count"),
+    Macro("NOneFieldRowsChecked", N1_CROSSCHECK, ("field_status",), "checked"),
+    Macro("NOneAgreeing", N1_REPRODUCE, ("summary", "agreeing_count"), "d"),
+    # N2: the hybrid path (ADR 0065).
+    Macro("NTwoModels", N2_HYBRID, ("summary", "compiled"), "count"),
+    Macro("NTwoEqual", N2_HYBRID, ("summary", "equal_count"), "d"),
+    Macro("NTwoCalls", N2_RUN, ("runs",), "count"),
+    # N3: the native emitter (ADR 0066).
+    Macro("NThreeSections", N3_COMPARISON, ("main", "sections"), "d"),
+    Macro(
+        "NThreeDifferingBytes", N3_COMPARISON, ("main", "differing_bytes_total"), "d"
+    ),
+    Macro(
+        "NThreeDifferingOutside",
+        N3_COMPARISON,
+        ("main", "differing_bytes_outside_hash_and_perf"),
+        "d",
+    ),
+    Macro(
+        "NThreeFieldDifferences", N3_COMPARISON, ("main", "field_difference_count"), "d"
+    ),
+    Macro(
+        "NThreeReferenceBlob",
+        N3_RUN,
+        ("manifest", "blobs", "one_tile", "sha256"),
+        "sha8",
+    ),
+    Macro(
+        "NThreeEmitterBlob", N3_RUN, ("manifest", "blobs", "native", "sha256"), "sha8"
+    ),
+    Macro(
+        "NThreeEmitterOverOneTile", N3_RUN, ("timing", "native_over_one_tile"), ".3f"
+    ),
+    Macro(
+        "NThreeOneTileOverInstalled",
+        N3_RUN,
+        ("timing", "one_tile_over_installed"),
+        ".2f",
+    ),
+    Macro("NThreeValidatorChecks", N3_VALIDATOR, ("checks",), "count"),
+    # N4: the program writer, the network and the three tiles (ADR 0067).
+    Macro("NFourValidatorChecks", N4_VALIDATOR, ("checks",), "count"),
+    Macro("NFourValidatorBlobs", N4_VALIDATOR, ("blobs",), "count"),
+    Macro("NFourCFailedCall", N4_RUN, ("failure", "position"), "d"),
+    Macro("NFourCFailedBlob", N4_RUN, ("approved", 1), "sha8"),
+    Macro("NFourCCompleted", N4_PARTIAL, ("completed_calls",), "d"),
+    Macro(
+        "NFourCFixedFields",
+        N4_FIXED,
+        ("blobs", "mb_conv_c64_h56_k3_f16.t3", "differing_fields"),
+        "count",
+    ),
+    Macro(
+        "NFourCFixedBytes",
+        N4_FIXED,
+        ("blobs", "mb_conv_c64_h56_k3_f16.t3", "differing_bytes"),
+        "d",
+    ),
+    Macro("NFourCTwoCalls", N4_RUN_2, ("runs",), "count"),
+    Macro("NFourCTwoSeeds", N4_RUN_2, ("inputs", "seeds"), "count"),
+    Macro("NFourCTwoTimedRuns", N4_RUN_2, ("npu_run", "timed_runs"), "d"),
+    Macro(
+        "NFourCTwoMbConvBlob",
+        N4_RUN_2,
+        ("manifest", "blobs", "mb_conv_native_t3", "sha256"),
+        "sha8",
+    ),
+    Macro(
+        "NFourCTwoNetOneBlob",
+        N4_RUN_2,
+        ("manifest", "blobs", "resnet_native_t1", "sha256"),
+        "sha8",
+    ),
+    Macro(
+        "NFourCTwoNetThreeBlob",
+        N4_RUN_2,
+        ("manifest", "blobs", "resnet_native_t3", "sha256"),
+        "sha8",
+    ),
+    Macro("NFourCTwoMbConvUs", N4_RUN_2, (*N4_MEDIANS, "mb_conv_native_t3"), ".1f"),
+    Macro(
+        "NFourCTwoInstalledBeforeUs",
+        N4_RUN_2,
+        (*N4_MEDIANS, "mb_conv_installed_before"),
+        ".1f",
+    ),
+    Macro(
+        "NFourCTwoInstalledAfterUs",
+        N4_RUN_2,
+        (*N4_MEDIANS, "mb_conv_installed_after"),
+        ".1f",
+    ),
+    Macro(
+        "NFourCTwoMbConvRatio",
+        N4_RUN_2,
+        (*N4_RATIOS, "mb_conv_native_t3_over_installed", "value"),
+        ".3f",
+    ),
+    Macro(
+        "NFourCTwoMbConvLow",
+        N4_RUN_2,
+        (*N4_RATIOS, "mb_conv_native_t3_over_installed", "bracket", 0),
+        ".1f",
+    ),
+    Macro(
+        "NFourCTwoMbConvHigh",
+        N4_RUN_2,
+        (*N4_RATIOS, "mb_conv_native_t3_over_installed", "bracket", 1),
+        ".1f",
+    ),
+    Macro(
+        "NFourCTwoOneTileRatio",
+        N4_RUN_2,
+        (*N4_RATIOS, "resnet_native_t1_over_installed", "value"),
+        ".3f",
+    ),
+    Macro(
+        "NFourCTwoThreeTileRatio",
+        N4_RUN_2,
+        (*N4_RATIOS, "resnet_native_t3_over_native_t1", "value"),
+        ".3f",
+    ),
+    # Release 3.1.0's offline regression check (scripts/r310_regression.py).
+    Macro("ReleaseCells", R310, ("summary", "cells"), "d"),
+    Macro("ReleaseCellsUnchanged", R310, ("summary", "cells_unchanged"), "d"),
+    Macro("ReleaseComparisons", R310, ("summary", "comparisons"), "d"),
+    Macro("ReleaseComparisonsEqual", R310, ("summary", "comparisons_equal"), "d"),
+    Macro("ReleaseNotOffline", R310, ("summary", "not_checked_offline"), "d"),
+    Macro("ReleaseNativeEqual", R310, ("summary", "native_equal"), "d"),
+    Macro("ReleaseNativeBlobs", R310, ("summary", "native_blobs"), "d"),
 )
 
 
@@ -202,9 +368,24 @@ def _ov(value: str) -> str:
     return value.split("-", 1)[0]
 
 
+def _sha8(value: str) -> str:
+    if len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
+        raise SystemExit(f"{value!r} is not a sha256")
+    return value[:8]
+
+
+def _checked(value: dict[str, str]) -> str:
+    return str(sum(1 for v in value.values() if v.startswith("checked")))
+
+
 #: Formats that are not a format spec: `ov`, OpenVINO's version without
-#: its build suffix.
-SPECIAL: dict[str, Callable[[Any], str]] = {"ov": _ov}
+#: its build suffix; `sha8`, a sha256 shortened as the docs write it;
+#: `checked`, the number of N1 statuses that say a row was checked.
+SPECIAL: dict[str, Callable[[Any], str]] = {
+    "ov": _ov,
+    "sha8": _sha8,
+    "checked": _checked,
+}
 
 
 def printed(macro: Macro) -> str:
@@ -361,10 +542,92 @@ def qdq_guard_rows() -> list[list[str]]:
     return rows
 
 
+#: The attended device runs of Option 2, in order: the run and its record.
+OPTION2_RUNS: tuple[tuple[str, str], ...] = (
+    ("N0-C", N0_RUN),
+    ("N2-C", N2_RUN),
+    ("N3-C", N3_RUN),
+    ("N4-C, first run", N4_RUN),
+    ("N4-C, second run", N4_RUN_2),
+)
+
+
+def option2_runs_rows() -> list[list[str]]:
+    rows = [["Run", "Record", "Calls made", "Seeds", "Timed runs a call", "Passed"]]
+    for name, source in OPTION2_RUNS:
+        document = field(source, ())
+        failure = document.get("failure")
+        passed = "yes" if document["passed"] else "no"
+        if failure:
+            passed += f", call {failure['position']} lost the device"
+        rows.append(
+            [
+                name,
+                f"`{source.removeprefix('experiments/')}`",
+                str(len(document["runs"])),
+                str(len(document["inputs"]["seeds"])),
+                str(document["npu_run"]["timed_runs"]),
+                passed,
+            ]
+        )
+    return rows
+
+
+#: N4's stages: the stage, its comparison and what the blob is.
+N4_STAGES: tuple[tuple[str, str], ...] = (
+    ("C", "`resnet_block`, one tile, against Intel's one-tile blob"),
+    ("D", "`mb_conv_c64_h56_k3_f16`, three tiles, against the installed blob"),
+    ("E", "`resnet_block`, three tiles, against the installed blob"),
+)
+
+
+def _structure_cell(stage: dict[str, Any], key: str) -> str:
+    """One count of a stage: predicted / writer / Intel. DPU tasks are per
+    tile and the same on every tile of either blob."""
+    predicted = stage["prediction"]["predicted"][key]
+    native = stage["structure"]["native"][key]
+    reference = stage["structure"]["reference"][key]
+    if isinstance(native, dict):
+        if len(set(native.values())) != 1 or len(set(reference.values())) != 1:
+            raise SystemExit(f"{key}: the tiles' counts differ")
+        native, reference = max(native.values()), max(reference.values())
+    return f"{predicted} / {native} / {reference}"
+
+
+def n4_structure_rows() -> list[list[str]]:
+    rows = [
+        [
+            "Stage",
+            "Blob",
+            "Sections",
+            "DPU tasks a tile",
+            "DMAs",
+            "Barriers",
+            "Fields equal",
+        ]
+    ]
+    for name, what in N4_STAGES:
+        stage = field(N4_COMPARISON, ("stages", name))
+        rows.append(
+            [
+                name,
+                what,
+                *(
+                    _structure_cell(stage, key)
+                    for key in ("sections", "dpu_tasks_per_tile", "dmas", "barriers")
+                ),
+                str(stage["fields"]["equal_fields"]),
+            ]
+        )
+    return rows
+
+
 def generated() -> dict[str, str]:
     files = {"macros.tex": macros_tex(), **readme_tables()}
     files["tab_recheck.tex"] = tabular(recheck_rows(), r"\tiny")
     files["tab_qdq_guard.tex"] = tabular(qdq_guard_rows())
+    files["tab_option2_runs.tex"] = tabular(option2_runs_rows())
+    files["tab_option2_structure.tex"] = tabular(n4_structure_rows())
     return files
 
 

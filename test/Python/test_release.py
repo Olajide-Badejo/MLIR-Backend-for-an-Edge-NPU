@@ -80,3 +80,92 @@ def test_item_7_the_docs_set_is_complete() -> None:
     table = (docs / "DESIGN_DECISIONS.md").read_text(encoding="utf-8")
     for adr in adrs:
         assert adr.name in table, f"DESIGN_DECISIONS.md does not list {adr.name}"
+
+
+# =============================================================================
+# Release 3.1.0: Option 2's gates (spec Section 19), read from the committed
+# records (docs/RELEASE.md, the 3.1.0 section). Nothing here runs anything.
+# =============================================================================
+
+N = REPO / "experiments"
+
+
+def test_n0_gate_a_self_built_blob_runs_and_matches_the_installed_output() -> None:
+    reproduce = _json(N / "n0" / "reproduce.json")
+    assert reproduce["prediction"]["confirmed"]
+    comparison = reproduce["comparison"]["selfbuilt_vs_installed"]
+    assert comparison["differing_bytes_by_region"] == {
+        "info.compiler.hash": comparison["differing_bytes"]
+    }
+    run = _json(N / "n0" / "device-run.json")
+    assert run["passed"] and run["failure"] is None
+    assert run["checks"]["selfbuilt_equals_installed"]
+
+
+def test_n1_gate_the_notes_agree_with_the_blobs_through_npu_objdump() -> None:
+    crosscheck = _json(N / "n1" / "crosscheck.json")
+    assert crosscheck["fact_disagreements"] == {}
+    assert crosscheck["facts_without_a_note"] == []
+    assert crosscheck["field_rows_not_matching_the_notes"] in ([], {})
+    assert all(
+        status.startswith("checked") for status in crosscheck["fact_status"].values()
+    )
+    reproduce = _json(N / "n1" / "reproduce.json")
+    assert reproduce["summary"]["agreeing_count"] == len(crosscheck["members"])
+
+
+def test_n2_gate_a_suite_model_runs_through_the_hybrid_path() -> None:
+    hybrid = _json(N / "n2" / "hybrid.json")
+    assert hybrid["summary"]["prediction_confirmed"]
+    assert hybrid["summary"]["equal_count"] == len(hybrid["summary"]["compiled"])
+    run = _json(N / "n2" / "device-run.json")
+    assert run["passed"] and run["failure"] is None
+    assert "lenet" in run["members"] and run["checks"]["lenet.hybrid_passed"]
+
+
+def test_n3_gate_the_emitters_output_matches_and_its_timing_is_compared() -> None:
+    comparison = _json(N / "n3" / "comparison.json")
+    assert comparison["verdict"]["all_differences_explained"]
+    assert comparison["main"]["differing_bytes_outside_hash_and_perf"] == 0
+    run = _json(N / "n3" / "device-run.json")
+    assert run["passed"] and run["failure"] is None
+    assert run["checks"]["native_equals_one_tile"]
+    assert run["checks"]["all_within_tolerance"]
+    for name, bracket in run["timing"]["brackets"].items():
+        assert bracket[0] <= run["timing"][name] <= bracket[1], name
+
+
+def test_n4_gate_a_small_network_runs_natively() -> None:
+    for name in ("comparison.json", "comparison-n4c.json"):
+        assert _json(N / "n4" / name)["verdict"] == "explained", name
+    first = _json(N / "n4" / "device-run.json")
+    assert not first["passed"]
+    assert first["failure"]["label"] == "mb_conv_native_t3"
+    second = _json(N / "n4" / "device-run-2.json")
+    assert second["passed"] and second["failure"] is None
+    for check in (
+        "mb_conv_native_t3_equals_installed",
+        "resnet_native_t3_equals_native_t1",
+        "resnet_native_t1_and_one_tile_within_tolerance",
+        "all_within_tolerance",
+        "no_device_failure",
+    ):
+        assert second["checks"][check], check
+    # The fixed blobs are the ones the second run approved and ran.
+    fixed = _json(N / "n4" / "fixed-blobs.json")["blobs"]
+    assert set(second["approved"]) == {
+        fixed["mb_conv_c64_h56_k3_f16.t3"]["n4c"]["sha256"],
+        fixed["resnet_block.t3"]["n4c"]["sha256"],
+    }
+
+
+def test_the_default_path_is_unchanged_in_every_option2_phase() -> None:
+    for record in (
+        N / "n2" / "default-path.json",
+        N / "n3" / "default-path.json",
+        N / "n4" / "default-path.json",
+        N / "n4" / "default-path-n4c.json",
+    ):
+        assert _json(record)["summary"]["all_unchanged"], record.name
+    regression = _json(N / "r310" / "offline-regression.json")
+    assert regression["summary"]["all_unchanged"]

@@ -103,6 +103,21 @@ def macro_problems(macros: tuple[Any, ...]) -> list[str]:
             ok = str(value).startswith(shown + "-")
         elif macro.fmt == "str":
             ok = shown == str(value)
+        elif macro.fmt == "sha8":
+            ok = (
+                re.fullmatch(r"[0-9a-f]{64}", str(value)) is not None
+                and len(shown) == 8
+                and str(value).startswith(shown)
+            )
+        elif macro.fmt == "checked":
+            statuses = list(value.values())
+            ok = shown == str(
+                len(statuses)
+                - sum(1 for v in statuses if v == "not exercised by these members")
+            ) and all(
+                v.startswith("checked on ") or v == "not exercised by these members"
+                for v in statuses
+            )
         else:
             ok = is_a_faithful_rounding(shown, value)
         if not ok:
@@ -144,6 +159,21 @@ def test_a_macro_that_names_another_value_is_caught(
     assert macro_problems((wrong,)) == [f"\\Wrong = 113 is not {tex.LEVELS}"]
     outside = tex.Macro("Outside", "models/suite.json", ("schema",), "str")
     assert macro_problems((outside,))[0].startswith("\\Outside:")
+
+
+def test_a_shortened_sha_or_a_checked_count_that_is_wrong_is_caught(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    sha = tex.Macro(
+        "Sha", tex.N3_RUN, ("manifest", "blobs", "native", "sha256"), "sha8"
+    )
+    assert macro_problems((sha,)) == []
+    checked = tex.Macro("Rows", tex.N1_CROSSCHECK, ("field_status",), "checked")
+    assert macro_problems((checked,)) == []
+    monkeypatch.setattr(tex, "printed", lambda macro: "deadbeef")
+    assert macro_problems((sha,)) == [f"\\Sha = deadbeef is not {tex.N3_RUN}"]
+    monkeypatch.setattr(tex, "printed", lambda macro: "454")
+    assert macro_problems((checked,)) == [f"\\Rows = 454 is not {tex.N1_CROSSCHECK}"]
 
 
 # =============================================================================
@@ -191,6 +221,57 @@ def test_every_number_of_the_p9_tables_is_a_field_of_its_files() -> None:
     assert numbers
     for number in numbers:
         assert any(is_a_faithful_rounding(number, v) for v in guard), number
+
+
+def _leaves_and_lengths(value: Any) -> set[float]:
+    """The numeric leaves of a record, and the lengths of its lists (a
+    table may print how many runs or seeds a record holds)."""
+    found = numeric_leaves(value)
+    if isinstance(value, dict):
+        for child in value.values():
+            found |= _leaves_and_lengths(child)
+    elif isinstance(value, list):
+        found.add(float(len(value)))
+        for child in value:
+            found |= _leaves_and_lengths(child)
+    return found
+
+
+def test_every_number_of_the_option2_runs_table_is_a_field_of_its_record() -> None:
+    rows = tex.option2_runs_rows()
+    assert [r[0] for r in rows[1:]] == [name for name, _ in tex.OPTION2_RUNS]
+    for (_, source), row in zip(tex.OPTION2_RUNS, rows[1:], strict=True):
+        assert tracked(source), source
+        document = json.loads((REPO / source).read_text(encoding="utf-8"))
+        assert row[2] == str(len(document["runs"]))
+        assert row[3] == str(len(document["inputs"]["seeds"]))
+        assert row[4] == str(document["npu_run"]["timed_runs"])
+        assert row[5].startswith("yes" if document["passed"] else "no")
+        leaves = _leaves_and_lengths(document)
+        for number in re.findall(r"(?<![\w.])\d+(?![\w.])", " ".join(row[2:])):
+            assert any(is_a_faithful_rounding(number, v) for v in leaves), number
+    committed = (REPORT / "generated" / "tab_option2_runs.tex").read_text(
+        encoding="utf-8"
+    )
+    for row in rows[1:]:
+        assert " & ".join(tex.cell(c) for c in row) + r" \\" in committed
+
+
+def test_every_number_of_the_n4_structure_table_is_a_field_of_the_comparison() -> None:
+    document = json.loads((REPO / tex.N4_COMPARISON).read_text(encoding="utf-8"))
+    leaves = numeric_leaves(document)
+    numbers = _cell_numbers(REPORT / "generated" / "tab_option2_structure.tex")
+    assert numbers
+    for number in numbers:
+        assert any(is_a_faithful_rounding(number, v) for v in leaves), number
+    for stage, _ in tex.N4_STAGES:
+        s = document["stages"][stage]
+        assert s["prediction"]["matches"], stage
+        row = next(r for r in tex.n4_structure_rows()[1:] if r[0] == stage)
+        assert (
+            row[2].split(" / ")[:2]
+            == [str(s["prediction"]["predicted"]["sections"])] * 2
+        )
 
 
 # =============================================================================

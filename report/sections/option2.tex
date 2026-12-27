@@ -1,0 +1,264 @@
+% SPDX-FileCopyrightText: 2026 Olajide Badejo <olajideayomidebadejo@gmail.com>
+%
+% SPDX-License-Identifier: MIT
+
+\section{Native code generation}
+\label{sec:option2}
+
+Release 3.0.0 stops at OpenVINO IR and lets Intel's compiler write the
+native code. Option 2 (spec Section 19) is the line in which this project
+starts writing parts of that lower half itself, with Intel's public
+compiler as the reference: its sources (\texttt{npu\_compiler},
+Apache 2.0, MLIR) include the NPU 5010's register level dialects, so they can be
+built, read and compared against. Release 3.1.0 ships the results of its
+five planned phases, N0 to N4, as two backends beside the default path:
+the hybrid path (\texttt{npu-compile --backend hybrid}) and the native
+backend (\texttt{npu-compile --backend native} and
+\texttt{npu-translate --ovir-to-native}). Both are opt-in and
+experimental (ADR 0068). The
+default path is 3.0.0's, unchanged (Section~\ref{sec:option2-default}).
+
+Three rules held in every phase. No blob ran on the device unless the
+owner had approved its sha256 and was at the laptop, and every phase
+wrote down the device recovery steps. A blob of Intel's may check a value
+but never supply one: every value the native backend writes comes from a
+cited rule of Intel's public sources, never from a blob read back. And
+work done by Intel's compiler is credited to Intel's compiler: the hybrid
+path's backend is Intel's, and so is every reference blob below.
+
+\subsection{The self-built compiler and the reproduction (N0)}
+
+N0 built Intel's compiler from its public sources on this laptop, with no
+system install (ADR 0063 records how each revision was established), and
+compiled \texttt{mb\_conv\_c64\_h56\_k3\_f16}, a single FP16 convolution,
+with it and with the compiler OpenVINO installs. Both blobs are
+\NZeroBlobBytes{} bytes with the same \NZeroSections{} sections, and they
+differ in \NZeroDifferingBytes{} bytes, all inside the section
+\texttt{info.compiler.hash}, which holds the compiler's git commit as
+text: Intel's internal commit against the public one. The prediction,
+committed first, said so and is confirmed. In the attended run N0-C the
+self-built blob (\texttt{\NZeroSelfBuiltBlob}) gave the installed blob's
+outputs bit for bit on every seeded input, in \NZeroCalls{} calls. The
+route is viable: what Intel's public sources build is what runs on the
+device.
+
+\subsection{The hardware notes and the decoder (N1)}
+
+N1 wrote down how Intel's public compiler programs the NPU 5010 for single
+layer networks, from the Apache 2.0 sources only: \NOneFacts{} facts
+(ELF sections, symbols and relocations, the CMX layout, barriers, the DPU
+invariants and variants, DMA descriptors), each citing the file and line
+it restates, and \NOneFieldRows{} field rows for the four descriptors,
+generated from the register map. \texttt{npu-objdump --decode} reads those
+structures from a blob and refuses any other platform or version by name.
+On \NOneMembers{} single layer members, whose installed and self-built
+blobs agree apart from the compiler hash (\NOneAgreeing{} of
+\NOneMembers{}), every fact and every decoded field agrees with what
+Intel's own descriptor classes read. \NOneFieldRowsChecked{} field rows
+were checked by a nonzero value; the others are zero in every member, so
+only their layout is checked. Two facts were wrong as first written and
+were corrected in commits that name the evidence.
+
+\subsection{The hybrid hand-off (N2)}
+
+N2 lowers this project's \texttt{ovir} module into Intel's IE dialect,
+written as text with the network information op and a location on every
+op (ADR 0065), and lets Intel's self-built backend finish the blob. The
+emitter covers the eight ops its two models need and refuses any other op
+or type by name. For both models, \texttt{mb\_conv\_c64\_h56\_k3\_f16} and
+\texttt{lenet} at \texttt{-O0}, the hybrid blob is the installed
+compiler's blob apart from the compiler hash (\NTwoEqual{} of
+\NTwoModels{}). In N2-C both ran, \NTwoCalls{} calls, with outputs bit for
+bit equal to the installed blobs'. The hybrid path shows that this
+project's IR can be handed to Intel's backend below OpenVINO's importer;
+the code it produces is Intel's.
+
+\subsection{The native emitter and the program writer (N3, N4)}
+
+N3 writes the blob itself (ADR 0066).
+\texttt{npu-translate --ovir-to-native} writes one FP16 convolution with a constant filter for
+one tile as the ELF the driver loads, following the plan Intel's compiler
+makes for that layer on one tile. It computes every descriptor field by
+register and field name through the decoder's tables, so the two cannot
+disagree on a field's place, and it records every value with the rule it
+follows. Against Intel's one-tile blob for the same layer
+(\texttt{\NThreeReferenceBlob}), the emitter's blob
+(\texttt{\NThreeEmitterBlob}) has the same \NThreeSections{} sections and
+\NThreeFieldDifferences{} differing decoded fields; it differs in
+\NThreeDifferingBytes{} bytes, all in the performance hints (no cost model
+ticks) and the compiler identity, and \NThreeDifferingOutside{} elsewhere.
+
+N4 extends this to a small network and to the NPU 5010's three tiles (ADR
+0067). The program writer takes a chain of FP16 convolutions with bias,
+channel scale and ReLU, an optional residual add and FP32 at the
+boundary, and splits it over height: each tile computes its own band of
+output rows from an overlapping band of input rows. This plan is the
+writer's own. Intel's plans for several tiles (halo regions written into
+neighbouring tiles, spills to DDR, several workloads per task) come from
+its cost model and tiling strategies, which this project does not
+reproduce. The network is \texttt{resnet\_block}, the suite's one network
+whose layers are all N3's or a ReLU, a scale and an add and that has no
+SHAVE kernels. The structure of all three blobs was predicted before the
+writer existed, and every count matched (Table~\ref{tab:option2-structure});
+every remaining difference from Intel's blobs falls in a named category of
+the plan.
+
+\begin{table}[ht]
+\centering
+\caption{N4's blobs: each count as predicted, as written and as in
+Intel's blob (predicted / writer / Intel), and the decoded fields equal to
+Intel's. From \texttt{experiments/n4/comparison.json}, made before
+D-0113's fix, which changed only the variants' heights in the three tile
+blobs and none of these counts (\texttt{experiments/n4/fixed-blobs.json}).}
+\label{tab:option2-structure}
+\input{generated/tab_option2_structure}
+\end{table}
+
+\subsection{The validator}
+
+A blob that has not run is checked statically before it may be proposed
+for the device. N3's validator makes \NThreeValidatorChecks{} checks over
+\texttt{npu-objdump --decode --json}: the blob decodes whole, the CMX
+layout, every DMA and DPU address over its extent, barrier counts against
+the tasks, linked and terminated task lists, and the inputs and outputs
+against the model. N4's makes \NFourValidatorChecks{}: the barrier order by
+simulation, the tasks and CMX of each tile, the DMAs to and from every
+tile, the intermediates, and since D-0113 every variant's input workload.
+It passes on \NFourValidatorBlobs{} blob files, Intel's and this
+project's, and each check is shown failing on a blob broken against it.
+The validator is necessary, not sufficient: the blob that lost the device
+below had passed it.
+
+\subsection{The attended runs}
+
+Table~\ref{tab:option2-runs} lists every attended run. Each ran with the
+owner at the laptop, on AC power, after a guard that checked every new
+blob's sha256 against the owner's approval and checked the blob itself
+before anything reached the device (from N3 on, with the validator).
+Each call ran under npu-run's timeouts and a process timeout, on seeded
+inputs, and the outputs were checked bit for bit against Intel's blobs
+or within the derived FP16 tolerance of the reference interpreter, as
+each run's prediction said.
+
+\begin{table}[ht]
+\centering
+\caption{The attended device runs of Option 2. A call is one npu-run
+invocation of one blob on one seeded input.}
+\label{tab:option2-runs}
+\input{generated/tab_option2_runs}
+\end{table}
+
+In N3-C the emitter's blob gave Intel's one-tile blob's outputs and the
+installed blob's bit for bit on every input. It was the first blob this
+project ran that Intel's compiler did not write.
+
+\paragraph{N4-C, the first run.} The owner approved four new blobs.
+Calls one to \NFourCCompleted{} ran and passed: the installed blobs,
+Intel's one-tile network and the writer's one-tile network, every output
+within tolerance. Call \NFourCFailedCall{}, the writer's
+\texttt{mb\_conv\_c64\_h56\_k3\_f16} on three tiles
+(\texttt{\NFourCFailedBlob}), lost the device: the driver ended the wait
+for its first inference with \texttt{ZE\_RESULT\_ERROR\_DEVICE\_LOST},
+not with npu-run's own timeout, about a minute after the call started (by
+the run directory's timestamps). The script stopped there, as it was
+built to, and printed the recovery steps. The device came back with no
+one touching it; Windows still listed it as working, and the health check
+(the smallest suite member through the installed compiler) passed with
+the owner's approval. The partial record is committed unedited, and its
+completed calls were evaluated offline without running anything again.
+
+\paragraph{D-0113.} The fault was found offline, in the public rules. A
+DPU variant's input workload is the range of input rows its output rows
+need, clipped to the input. The writer wrote the output band's rows
+instead, so a tile's convolution read fewer input rows than its halo
+needs. N3's emitter had the same pattern, harmless for its one same
+padded layer and wrong at a stride above one or when the input and
+output channels differ. Both writers now take the range
+from one rule, and the validator checks it: it fails on the blob that
+lost the device. The fixed \texttt{mb\_conv} blob differs from that blob
+in \NFourCFixedFields{} fields (\NFourCFixedBytes{} bytes), each tile's
+variant height, and in nothing else.
+
+\paragraph{N4-C, the second run.} The owner approved the two fixed three
+tile blobs, and all \NFourCTwoCalls{} calls passed. The writer's
+\texttt{mb\_conv} on three tiles (\texttt{\NFourCTwoMbConvBlob}) gives the
+installed blob's outputs bit for bit on all \NFourCTwoSeeds{} seeds, and
+its network on three tiles (\texttt{\NFourCTwoNetThreeBlob}) gives its
+one-tile network's (\texttt{\NFourCTwoNetOneBlob}). The writer's networks
+are within tolerance of Intel's and not bit for bit equal to them, as
+predicted: Intel folds the channel multiply into FP16 weights, and the
+writer applies it in the PPE's FP32 scale. Since the fixed blob differs
+from the one that lost the device only in those variant heights, the
+heights caused the loss. How they did, inside the device and the driver,
+is not shown.
+
+\paragraph{Timing, as weak evidence.} Every call timed
+\NFourCTwoTimedRuns{} runs after one warmup, so the device times say
+little. In the second run the writer's \texttt{mb\_conv} on three tiles
+took \NFourCTwoMbConvUs{} microseconds (median), while the installed blob
+took \NFourCTwoInstalledBeforeUs{} before the others and
+\NFourCTwoInstalledAfterUs{} after them: it was faster in this run, and
+no more is claimed. The three ratios the prediction bracketed are inside
+their brackets: \texttt{mb\_conv} on three tiles over installed
+\NFourCTwoMbConvRatio{} (in \NFourCTwoMbConvLow{} to
+\NFourCTwoMbConvHigh{}), the one-tile network over the installed network
+\NFourCTwoOneTileRatio{}, and the three-tile network over the one-tile
+one \NFourCTwoThreeTileRatio{}. In N3-C the emitter's blob over Intel's
+one-tile blob was \NThreeEmitterOverOneTile{}, and Intel's one-tile blob
+over the installed one \NThreeOneTileOverInstalled{}.
+
+N4's gate, a small network runs natively, is met: blobs this project wrote
+from public rules alone run \texttt{resnet\_block} on one tile and on
+three, and a convolution split over the three tiles, and compute what
+Intel's blobs compute.
+
+\subsection{The predictions}
+
+Every phase committed its prediction before the measurement that answers
+it.
+\begin{itemize}
+\item \texttt{n0-blob-reproduction} and \texttt{n0-device-run}: confirmed.
+\item \texttt{n1-blob-agreement}: confirmed, \NOneAgreeing{} of
+  \NOneMembers{} members.
+\item \texttt{n2-hybrid-blobs} and \texttt{n2-device-run}: confirmed.
+\item \texttt{n3-native-emitter}: answered in full; the section table and
+  the bytes outside the hash and the hints as predicted, the outputs bit
+  for bit, both timing brackets held.
+\item \texttt{n4-multi-tile-network}: the structure as predicted, then
+  falsified by the device loss of the first run. The items that run left
+  open were answered by the second run with the fixed blobs in place of
+  the ones it named, and hold.
+\item \texttt{n4c-device-run}, committed before the fixed blobs were
+  compared with anything: answered in full, and holds.
+\end{itemize}
+
+\subsection{The default path is unchanged}
+\label{sec:option2-default}
+
+The release candidate was compiled offline through the default path with
+the NPU hidden from every compile, as P8 compiled it, and every blob was
+compared with the one 3.0.0 recorded (\texttt{scripts/r310\_regression.py},
+\texttt{experiments/r310/offline-regression.json}). Of \ReleaseCells{}
+compiles of the \SuiteMembers{} members, every member at \texttt{-O0}
+against P4's blobs and every level P8 compiled offline against P8's,
+\ReleaseCellsUnchanged{} give the recorded blob byte for byte
+(\ReleaseComparisonsEqual{} of \ReleaseComparisons{} comparisons). The
+\ReleaseNotOffline{} cells that P8 compiled with DRIVER, the driver's
+compiler, cannot be compiled with the NPU hidden and were not checked;
+their members' \texttt{-O0} blobs are checked against P4's. The
+documented native commands write the blobs that ran on the device again,
+byte for byte (\ReleaseNativeEqual{} of \ReleaseNativeBlobs{}).
+
+\subsection{What it does not cover}
+
+The native backend covers what N3 and N4 ran and refuses everything else
+by name, each refusal a test: FP16 only, so no INT8; no SHAVE tasks, so
+most layer kinds (depthwise convolutions, pooling, matrix products and
+every activation but ReLU) are refused; no stride above one, no barrier or
+CMX reuse; one to three tiles, on the writer's own plan. Intel's DMA split
+between its ports is not reproduced (D-0109), so the emitter's blobs for
+other single convolutions have been validated and never run. Why the
+driver's wait in the first N4-C run lasted about a minute is not known,
+since the driver is not public. The timing rests on \NFourCTwoTimedRuns{}
+timed runs a call and is not evidence of speed in general. Every approval covered only the
+blobs it named, and any new blob needs its own.
