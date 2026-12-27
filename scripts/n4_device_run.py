@@ -207,9 +207,14 @@ def guard_blobs(
     known_good: dict[str, str | None],
     objdump: Path,
     models: dict[str, n3_validate.Model] = MODELS,
+    ran_cleanly: dict[str, str] | None = None,
 ) -> n3_device_run.Guard:
     """Every condition on the blobs under which they may reach the device.
-    ``known_good`` maps a member to the sha256 of its installed blob."""
+    ``known_good`` maps a member to the sha256 of its installed blob;
+    ``ran_cleanly`` names blobs that ran cleanly on the device before
+    (N4-C's second run, ``scripts/n4c_device_run.py``) and need that
+    sha256, not an approval."""
+    ran_cleanly = ran_cleanly or {}
     result = n3_device_run.Guard(blobs)
     missing = [str(p) for p in blobs.values() if not p.is_file()]
     if missing:
@@ -226,6 +231,13 @@ def guard_blobs(
                 good is not None and sha == good,
                 f"the {name} blob's sha256 {sha} is not the known-good {good} "
                 "of experiments/p4/suite_o0.json",
+            )
+        elif name in ran_cleanly:
+            result.check(
+                f"{name}_is_the_blob_that_ran",
+                sha == ran_cleanly[name].lower(),
+                f"the {name} blob's sha256 {sha} is not {ran_cleanly[name]}, "
+                "the blob that ran cleanly",
             )
         else:
             result.check(
@@ -280,6 +292,67 @@ def plan(
             )
             steps.append((label, seed, blobs[name], out, command))
     return steps
+
+
+def run_all(
+    steps: list[tuple[str, int, Path, Path, list[str]]],
+    prepared: dict[str, n0_device_run.Prepared],
+) -> tuple[
+    dict[tuple[str, int], list[np.ndarray]],
+    dict[str, dict[str, Any]],
+    list[dict[str, Any]],
+    dict[str, Any] | None,
+]:
+    """Every step through npu-run in order, stopping at the first timeout
+    or failure: (outputs, npu-run reports, run records, the failure)."""
+    from npu_compile.device import DeviceTimeout, run_npu_run
+
+    outputs: dict[tuple[str, int], list[np.ndarray]] = {}
+    reports: dict[str, dict[str, Any]] = {}
+    runs: list[dict[str, Any]] = []
+    failure: dict[str, Any] | None = None
+    for index, (label, seed, blob, out, command) in enumerate(steps, 1):
+        name = dict(ORDER)[label]
+        record: dict[str, Any] = {
+            "position": index,
+            "label": label,
+            "blob": name,
+            "member": BLOBS[name].member,
+            "seed": seed,
+            "command": subprocess.list2cmdline(command),
+        }
+        runs.append(record)
+        print(f"[{index}/{len(steps)}] {label} seed {seed}", flush=True)
+        try:
+            got, report = run_npu_run(
+                blob,
+                prepared[BLOBS[name].member].feeds[seed],
+                out,
+                warmup=WARMUP,
+                iterations=ITERATIONS,
+            )
+        except (DeviceTimeout, RuntimeError) as exc:
+            kind = "timeout" if isinstance(exc, DeviceTimeout) else "npu_run_failed"
+            record["error"] = {"kind": kind, "message": str(exc)}
+            failure = {"position": index, "label": label, "seed": seed, "kind": kind}
+            print(f"{label} seed {seed}: {exc}", file=sys.stderr)
+            break
+        outputs[(label, seed)] = got
+        reports[f"{label}_{seed}"] = report
+        per_run = report.get("output_hashes_per_run", [])
+        record.update(
+            {
+                "ok": True,
+                "outputs": n0_device_run.output_record(got),
+                "timed_runs": len(per_run),
+                "deterministic_within_invocation": len(per_run) > 0
+                and len({tuple(r) for r in per_run}) == 1,
+                "device_us_median": report.get("timing", {})
+                .get("device_us", {})
+                .get("median"),
+            }
+        )
+    return outputs, reports, runs, failure
 
 
 def max_abs(a: list[np.ndarray], b: list[np.ndarray]) -> list[float]:
@@ -397,9 +470,14 @@ def checks_of(per_seed: dict[str, Any]) -> tuple[dict[str, bool], dict[str, bool
     return required, recorded
 
 
-def timing(runs: list[dict[str, Any]]) -> dict[str, Any]:
+def timing(
+    runs: list[dict[str, Any]],
+    ratio_brackets: (
+        dict[str, tuple[str, tuple[str, ...], tuple[float, float]]] | None
+    ) = None,
+) -> dict[str, Any]:
     """Median device time per label over its seeds, and the three ratios
-    the prediction brackets."""
+    the prediction brackets (``RATIOS`` unless others are given)."""
     medians: dict[str, float | None] = {}
     for label, _ in ORDER:
         values = [
@@ -409,7 +487,7 @@ def timing(runs: list[dict[str, Any]]) -> dict[str, Any]:
         ]
         medians[label] = float(np.median(values)) if values else None
     ratios: dict[str, Any] = {}
-    for name, (top, bottom, bracket) in RATIOS.items():
+    for name, (top, bottom, bracket) in (ratio_brackets or RATIOS).items():
         numerator = medians.get(top)
         known = [v for v in (medians.get(b) for b in bottom) if v]
         denominator = float(np.median(known)) if known else None
@@ -473,7 +551,6 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_REFUSED
 
     from npu_bench import environment, predictions, results
-    from npu_compile.device import DeviceTimeout, run_npu_run
     from npu_frontend.verify import find_tool
 
     if not args.objdump.is_file():
@@ -535,51 +612,7 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_REFUSED if session_reasons else EXIT_OK
 
     landed = predictions.landing_sha(PREDICTION_ID)
-    outputs: dict[tuple[str, int], list[np.ndarray]] = {}
-    reports: dict[str, dict[str, Any]] = {}
-    runs: list[dict[str, Any]] = []
-    failure: dict[str, Any] | None = None
-    for index, (label, seed, blob, out, command) in enumerate(steps, 1):
-        name = dict(ORDER)[label]
-        record: dict[str, Any] = {
-            "position": index,
-            "label": label,
-            "blob": name,
-            "member": BLOBS[name].member,
-            "seed": seed,
-            "command": subprocess.list2cmdline(command),
-        }
-        runs.append(record)
-        print(f"[{index}/{len(steps)}] {label} seed {seed}", flush=True)
-        try:
-            got, report = run_npu_run(
-                blob,
-                prepared[BLOBS[name].member].feeds[seed],
-                out,
-                warmup=WARMUP,
-                iterations=ITERATIONS,
-            )
-        except (DeviceTimeout, RuntimeError) as exc:
-            kind = "timeout" if isinstance(exc, DeviceTimeout) else "npu_run_failed"
-            record["error"] = {"kind": kind, "message": str(exc)}
-            failure = {"position": index, "label": label, "seed": seed, "kind": kind}
-            print(f"{label} seed {seed}: {exc}", file=sys.stderr)
-            break
-        outputs[(label, seed)] = got
-        reports[f"{label}_{seed}"] = report
-        per_run = report.get("output_hashes_per_run", [])
-        record.update(
-            {
-                "ok": True,
-                "outputs": n0_device_run.output_record(got),
-                "timed_runs": len(per_run),
-                "deterministic_within_invocation": len(per_run) > 0
-                and len({tuple(r) for r in per_run}) == 1,
-                "device_us_median": report.get("timing", {})
-                .get("device_us", {})
-                .get("median"),
-            }
-        )
+    outputs, reports, runs, failure = run_all(steps, prepared)
 
     document: dict[str, Any] = {
         "schema": SCHEMA,
