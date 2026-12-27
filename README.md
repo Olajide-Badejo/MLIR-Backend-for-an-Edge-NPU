@@ -263,6 +263,8 @@ tree (the files record the commit and refuse a dirty one):
 | The levels and the ablation | `scripts/levels_agreement.py run`, `scripts/ablation.py --check` | [`docs/PASSES.md`](docs/PASSES.md) |
 | This README's tables | `python scripts/readme_measured.py --check` | |
 | The report's numbers | `python report/scripts/results_to_tex.py --check` | [`report/`](report/) |
+| Option 2, N0 to N4 (the attended runs are the owner's) | `scripts/n0_reproduce.py` to `scripts/n4c_device_run.py`, `scripts/n3_validate.py`, `scripts/n4_validate.py` | [`docs/OPTION2.md`](docs/OPTION2.md) |
+| The release's offline regression check (no device) | `python scripts/r310_regression.py run --work DIR`, `check` | [`docs/RELEASE.md`](docs/RELEASE.md) |
 
 Every gate, and the proof that each can fail, is in
 [`docs/GATES.md`](docs/GATES.md); the evidence for each item of the

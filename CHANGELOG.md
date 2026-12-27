@@ -6,11 +6,69 @@ Semantic Versioning once a release is tagged.
 
 ## [Unreleased]
 
-Option 2 (spec Section 19): its planned phases, N0 to N4, are done, each
-with its attended device run. It releases on the 3.x line, the owner's
-decision at N0 (2026-12-25): the backend is additive and opt-in, and
-nothing in 3.0.0 breaks. The minor number is assigned when an N phase is
-released.
+## [3.1.0] - 2026-12-27
+
+Release 3.1.0 is 3.0.0 plus Option 2 (spec Section 19), whose planned
+phases, N0 to N4, are done, each with its attended device run. The native
+and hybrid backends are opt-in and experimental (ADR 0068), and the
+default path, 3.0.0's whole pipeline through Intel's compiler, is
+unchanged: every blob 3.0.0 recorded offline compiles again byte for
+byte. It releases on the 3.x line, the owner's decision at N0
+(2026-12-25), because the backend is additive and opt-in and nothing in
+3.0.0 breaks.
+
+In brief:
+- **N0**, Intel's NPU compiler built from its public sources; its blob is
+  the installed compiler's apart from the compiler's commit id, and runs
+  on the NPU with the same outputs. The build recipe is in
+  `docs/OPTION2.md`.
+- **N1**, the hardware notes (`docs/HARDWARE_NOTES.md`) from the
+  Apache-2.0 sources only, and `npu-objdump --decode`, checked against
+  seven members' blobs.
+- **N2**, the hybrid path (`npu-compile --backend hybrid`): this
+  project's IR as Intel's IE dialect, finished by Intel's backend.
+- **N3**, the native emitter (`npu-compile --backend native`,
+  `npu-translate --ovir-to-native`): one FP16 convolution on one tile,
+  bit for bit Intel's outputs on the NPU.
+- **N4**, the program writer (`--tiles N`): a small FP16 network and a
+  split over the three tiles; after D-0113, found offline when the first
+  three-tile blob lost the device, both run on the NPU with Intel's
+  outputs.
+- **The D-0089 correction** of the defect record after the upstream trace.
+
+### Release 3.1.0
+
+- **Version 3.1.0** in `CMakeLists.txt`, `pyproject.toml` and npu-run's
+  report manifest (`tool_version`, which still said `3.0.0-dev`).
+- **The offline regression check of the release candidate**
+  (`scripts/r310_regression.py`, `experiments/r310/offline-regression.json`,
+  `test/Python/test_r310_regression.py`): every suite member compiled
+  through the default path with the NPU hidden, at `-O0` against P4's
+  blobs and at every level P8 compiled offline against P8's, every blob
+  byte for byte; the six DRIVER cells, which compile only on the device,
+  are listed as not checked. The four native blobs that ran on the
+  device are written again byte for byte by the documented commands.
+- **ADR 0068**: what 3.1.0 promises for the native and hybrid backends
+  (the covered subset, refusal by name, the attended-run rule for every
+  new blob, the licence reading carried from ADRs 0064 and 0066).
+- **The report** has a new section, "Native code generation"
+  (`report/sections/option2.tex`), every number a macro from a committed
+  record, with two generated tables (the attended runs, N4's structure)
+  and two macro formats (`sha8`, `checked`); the title, abstract,
+  introduction, conclusion and post-release section say 3.1.0 (ADR 0062
+  addendum).
+- **`docs/RELEASE.md`** has a 3.1.0 section: one row per Option 2 gate
+  with its record, script, test and merge commit, what the release adds
+  and does not cover, and the evidence that the default path is
+  unchanged; `test/Python/test_release.py` checks each gate from the
+  committed records.
+- **The README** has a section on the native and hybrid backends, how to
+  run them, what they cover, that they are experimental and the
+  attended-run rule; it states release 3.1.0.
+- **A fresh clone** of `main` was built and tested by `docs/BUILD.md`
+  with the published LLVM package, and one native blob was compiled by
+  `docs/OPTION2.md`'s command and matched its sha256 (the engineering
+  log, R310).
 
 ### N4-C: the device lost, D-0113, and the fixed blobs run on the NPU
 

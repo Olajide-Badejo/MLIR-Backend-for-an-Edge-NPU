@@ -12,78 +12,69 @@ The session handoff. Updated at the end of every session, including one that
 achieved nothing, with four things: the current phase, the status of its gate,
 the open questions, and the exact next command.
 
-**Last updated:** 2026-12-27 (N4-C done: the second attended run passed
-with the fixed three-tile blobs; Option 2's planned phases N0 to N4 are
-done; the release of 3.1.0 is the owner's decision).
+**Last updated:** 2026-12-27 (R310: 3.1.0 released pending the tag;
+Option 2's phases N0 to N4 ship as opt-in, experimental backends).
 
 ## Current phase
 
-**N4-C done: N4's attended device run, completed by a second run with the
-fixed three-tile blobs, which passed all 24 calls. N4's gate, a small
-network runs natively, is met, and Option 2's planned phases, N0 to N4,
-are done.** Branch `phase/v3-n4c2-device-run`, cut from 40504c0 (N4-C's
-offline work merged, PR #44), local commits only (not pushed); the
-orchestrator merges it.
+**R310: 3.1.0 released pending the tag.** The release work is done on
+branch `phase/v3-r310-release`, cut from a4180f8 (N4-C's second run
+merged, PR #45), local commits only (not pushed). The orchestrator
+verifies it, merges it by PR, tags `v3.1.0` and publishes the GitHub
+release with the report PDF that `report.yml` builds. Nothing in this
+phase ran on the NPU: every compile and test ran with the NPU hidden
+(`ZE_ENABLE_ALT_DRIVERS` pointed at a driver path that does not exist,
+pytest `-m "not npu"`).
 
-- **The first run** (`experiments/n4/device-run.json`, f392fa3b, committed
-  unedited at 25516b1): calls 1 to 12 passed; call 13, the writer's
-  `mb_conv` on three tiles (189463a6), lost the device
-  (`ZE_RESULT_ERROR_DEVICE_LOST` after about 61 s). The device came back
-  without intervention and the health check passed.
-- **The fault** (D-0113, HARDWARE_NOTES PLAN-22), found offline: the
-  writer's variants told the IDU to read their output's rows where the
-  public rule makes them read the input rows the output needs. Fixed for
-  both writers (1ab2908); the validator's `idu_workloads` checks it.
-- **The second run** (`experiments/n4/device-run-2.json`, sha256
-  `e4d02ab69ee6c1158e7ef7429c207f02c3425072a193a6e8bb4f4c681f30833a`,
-  committed unedited): 2026-12-27 from 19:32:45 UTC at 40504c0, the owner
-  present and the two fixed blobs approved. All 24 calls passed. The
-  writer's `mb_conv` on three tiles (ca7f3cfe) is bit for bit the
-  installed blob on every seed, and its network on three tiles (716b4aa0)
-  bit for bit its one-tile network; every output is within tolerance; the
-  N4-C calls reproduce; the three time ratios are inside their brackets
-  (0.684, 0.824, 1.219), and the writer's `mb_conv` on three tiles was
-  faster than the installed blob in this run (86.3 to 87.1 us against
-  installed readings of 103 to 142), with only 2 timed runs a call and
-  the installed blob's time moving within the run.
-- **D-0113 isolated:** the fixed `mb_conv` blob differs from the blob that
-  lost the device in three `workload_size_y` fields only and ran cleanly,
-  so those fields caused the device loss.
-- **Predictions:** `n4c-device-run` (2ae11b1) is answered in full and
-  holds. `n4-multi-tile-network` (b8477bf) stays falsified by the first
-  run's device failure; its items left open there are answered by the
-  second run with the fixed blobs in place of the ones it named, and hold.
+- **Version 3.1.0** in `CMakeLists.txt`, `pyproject.toml` and npu-run's
+  manifest.
+- **The offline regression check** (`scripts/r310_regression.py`,
+  `experiments/r310/offline-regression.json`, at ea71572 from a clean
+  tree): 110 of 110 default-path compiles of the 38 members give the
+  recorded blob byte for byte (146 of 146 comparisons, P4 at `-O0`, P8
+  at every level it compiled offline); the six DRIVER cells compile only
+  on the device and were not checked; the four native blobs that ran on
+  the device are written again byte for byte. No blob differs, so
+  nothing stops the release.
+- **The checks**, with the NPU hidden: `npu-check.cmd` 196 of 196 in
+  both trees; `pytest -m "not npu"` 990 passed, 7 skipped, 12
+  deselected; REUSE, ruff, black, mypy, the dash lint and the
+  generators' `--check`s clean.
+- **ADR 0068**: what 3.1.0 promises for the native and hybrid backends.
+- **The report**: the new section "Native code generation"
+  (`report/sections/option2.tex`), every number a traced macro; title,
+  abstract, introduction, conclusion and post-release section for
+  3.1.0; built locally with tectonic 0.17.0 (ADR 0062's binary, sha256
+  checked) without errors.
+- **RELEASE.md** (the 3.1.0 section), **README** (the native and hybrid
+  backends), **CHANGELOG** (`[3.1.0] - 2026-12-27`), ARCHITECTURE, the
+  docs index, OPTION2 and BUILD.
+- **The fresh-clone QA** of `main` (a4180f8), recorded in the engineering
+  log (R310).
 
-N4-C's offline work merged at 40504c0 (PR #44). N4 merged at 5aad3ae (PR
-#43). N3 merged at 16b239b (PR #40) and N3-C at f5c9b6f (PR #41). The
-D-0089 correction merged at c053f4a (PR #42). N0 merged at 113a8fb, N0-C
-at 6bbd720, N1 at f85aa02, N2 at 9c2d723 and N2-C at 2fd65d3 (PR #39).
+Option 2's phases: N0 at 113a8fb (PR #35), N0-C 6bbd720 (#36), N1
+f85aa02 (#37), N2 9c2d723 (#38), N2-C 2fd65d3 (#39), N3 16b239b (#40),
+N3-C f5c9b6f (#41), the D-0089 correction c053f4a (#42), N4 5aad3ae
+(#43), N4-C 40504c0 (#44) and its second run a4180f8 (#45).
 
-**Release line for Option 2: 3.x, decided.** The owner's decision at N0
-(2026-12-25), because the backend is additive and opt-in and nothing in
-3.0.0 breaks. The minor number is assigned when an N phase is released;
-the CHANGELOG keeps N0 to N4-C under `[Unreleased]`. Whether to release
-Option 2 now as 3.1.0 is the owner's decision (next command).
-
-## Gate (N4-C's second run)
+## Gate (R310)
 
 | Clause | Status |
 |---|---|
-| The record committed alone, unedited | **Done** (8bf34c5): `experiments/n4/device-run-2.json`, sha256 `e4d02ab69ee6c1158e7ef7429c207f02c3425072a193a6e8bb4f4c681f30833a`, staged and committed byte for byte. |
-| The run's required checks | **All pass**: all_within_tolerance, installed_runs_agree, mb_conv_native_t3_equals_installed, resnet_native_t3_equals_native_t1, resnet_native_t1_and_one_tile_within_tolerance, resnet_native_t3_and_installed_within_tolerance, no_device_failure, deterministic_within_invocation; `passed` true. |
-| The recorded comparisons | resnet_native_t1_equals_one_tile false (as predicted: the multiply's place differs), resnet_one_tile_equals_installed true, reproduces_n4c true. |
-| The prediction `n4c-device-run` | **Answered in full, holds** (committed at 2ae11b1, an ancestor of the run's commit 40504c0). |
-| D-0113 | **Resolved and isolated on the device** (`docs/DEFECT_LOG.md`). |
-| N4's spec gate: a small network runs natively | **Met**: `resnet_block` on one tile and on three, from this project's blobs, within tolerance of Intel's and bit for bit between one tile and three. |
-| The records | **Done** (this commit): OPTION2 (the second run, N4's gate, Option 2's phases done), ADR 0067 addendum, DEFECT_LOG (D-0113), HARDWARE_NOTES (PLAN-20 and PLAN-22 statuses), PHASE_STATE, CHANGELOG, ENGINEERING_LOG, README's Option 2 limitation. |
-| Lints and checks | **Clean**: dash lint and its self test (10 of 10 expectations), reuse lint, ruff, black, mypy and `mypy --platform linux` (173 files), `readme_measured.py --check`. |
-| The device-run tests | **Pass**: 79 passed with the NPU hidden from the process (`test_n0_device_run`, `test_n2_device_run`, `test_n3_device_run`, `test_n4_device_run`, `test_n4c_device_run`, `test_n4_partial_eval`, `test_n1_crosscheck`, `test_release`, `test_predictions`, the last of which checks that no prediction file was edited after it landed). Nothing ran on the NPU. |
+| Version 3.1.0 | **Done**: CMake, pyproject, npu-run's manifest; historical mentions of 3.0.0 kept. |
+| RELEASE.md, one row per Option 2 gate with its evidence | **Done**: N0 to N4 met, each with record, script, test and merge commit; `test/Python/test_release.py` checks each gate from the committed records. |
+| ADR 0068 | **Done**. |
+| The report chapter, every number traced | **Done**: `results_to_tex.py --check` clean, `test_report_macros.py` passes (new formats `sha8` and `checked`, two new tables, each traced). |
+| README | **Done**; `readme_measured.py --check` clean, `test_traceability.py` passes. |
+| Offline regression check | **Done, every blob equal** (above). |
+| Fresh-clone QA | **Done** (engineering log, R310). |
+| Lints, checks, tests | See the engineering log's R310 entry for the commands and results. |
 
-**The approvals, closed.** Every approval of an N phase covered only the
-blobs it named, by sha256, and none carries over to any other blob. The
-second N4-C run ran again two blobs that had run cleanly in the first
-(12cba852, 2059872b), which its guard required by sha256, and the owner
-approved only the two fixed blobs for it:
+**The approvals.** No blob awaits approval. Every approval of an N phase
+covered only the blobs it named; 189463a6 and 7fc840d4 are superseded and
+must not run. The rule ships with the release (ADR 0068): any new blob
+either backend writes runs only with the owner's approval of its sha256
+and the owner present.
 
 | Run | Blobs approved | Outcome |
 |---|---|---|
@@ -93,56 +84,54 @@ approved only the two fixed blobs for it:
 | N4-C, first run | Intel's one-tile network (12cba852), the writer's one-tile network (2059872b), `mb_conv` on three tiles (189463a6), the network on three tiles (7fc840d4) | the first two ran cleanly; 189463a6 lost the device (D-0113); 7fc840d4 never ran |
 | N4-C, second run | the fixed `mb_conv` on three tiles (ca7f3cfe), the fixed network on three tiles (716b4aa0) | ran, all 24 calls passed |
 
-No blob awaits approval. 189463a6 and 7fc840d4 are superseded and must
-not run.
-
 ## After the release
 
-The open questions, turned into the post-release list:
+The post-release list:
 
-1. **Option 2's release.** Its planned phases, N0 to N4, are done, each
-   with its attended device run (above): Intel's compiler built and its
-   blob reproduced, the hardware notes and the decoder, the hybrid path,
-   this project's own emitter for one convolution on one tile, and its
-   program writer for a small network and the three tiles. The owner
-   decides whether to release it as 3.1.0 (the 3.x line, decided at N0).
-   Open within Option 2: D-0109 (Intel's DMA split is not reproduced),
-   why the driver's wait in N4-C took 61 s, and everything the writer
-   refuses by name (INT8, SHAVE tasks, depthwise convolutions, pooling, a
-   stride above 1, barrier and CMX reuse); any later N phase needs its
-   own brief and its own approvals.
-2. **The cost model's second round** (decided 2026-12-24): improving the
+1. **The cost model's second round** (decided 2026-12-24): improving the
    convolution predictions needs new held out networks, since the 38 are
    used up as a fair test.
-3. **The real ImageNet validation set**, optional (spec Sections 6, 19
+2. **The real ImageNet validation set**, optional (spec Sections 6, 19
    and 22).
-4. **Upstream reports.** D-0080 is openvinotoolkit/openvino#40750 and
+3. **D-0109**: Intel's split of the DMAs between its two ports is not
+   reproduced by the native backend, so its blobs for other single
+   convolutions differ from Intel's in structure and have not run.
+4. **INT8 and SHAVE tasks in the native backend**, and with them the
+   layer kinds it refuses by name (depthwise convolutions, pooling,
+   matrix products, activations other than ReLU, strides above one,
+   barrier and CMX reuse). Each step is a new N phase with its own brief,
+   prediction and approvals. Also open from N4-C: why the driver's wait
+   lasted about 61 s before `ZE_RESULT_ERROR_DEVICE_LOST`.
+5. **DRIVER against PLUGIN for `efficientnet_b0` and
+   `mobilenet_v3_small`** (D-0100, ADR 0054): revisit the compiler type
+   of the two DRIVER members with the readmitted configurations and a
+   selection split run of each. Their P8 cells are also the only default
+   path blobs the offline regression check cannot recompile.
+6. **Band robustness under load.** The regression check's device time
+   band can go red under sustained load: it happened once, in the
+   orchestrator's full pytest run at 4f41792 (same blob, both sessions
+   out of band, a pass when the test ran alone). Find out what changes
+   the NPU's clock after long load (item 12) before relying on that test
+   in a long run.
+7. **Upstream reports.** D-0080 is openvinotoolkit/openvino#40750 and
    D-0089 #41576, its record corrected on 2026-12-27 after the upstream
-   trace (no reported result affected). D-0088 (FP8 FakeConvert) has no issue recorded. D-0093
-   and D-0099 were not reported, and after D-0100 they are not compiler
-   defects as stated.
-5. **The compiler type of the two DRIVER members** (D-0100, ADR 0054):
-   revisit with the readmitted configurations and a selection split run
-   of each.
-6. **The verdict rule on microbenchmarks** (ADR 0060): 15 false changes
+   trace (no reported result affected). D-0088 (FP8 FakeConvert) has no
+   issue recorded. D-0093 and D-0099 were not reported, and after D-0100
+   they are not compiler defects as stated.
+8. **The verdict rule on microbenchmarks** (ADR 0060): 15 false changes
    in 91 comparisons of one blob. A band based rule is the next step if a
    verdict ever rests on a microbenchmark.
-7. **Quantization loses on three small synthetic graphs**
+9. **Quantization loses on three small synthetic graphs**
    (`lenet_batched`, `resnet_block`, `inception_block`); a size threshold
    would be a new policy.
-8. **That the 5010 is VPUNN's `NPU_5_0`** is still an assumption (ADR
-   0047).
-9. **The C++ coverage route** (ADR 0043): the floor is local only.
-10. **Energy** needs an NPU power domain readable without elevation (ADR
-    0042).
-11. **What drives the NPU's clock**: the settle is measured, not
+10. **That the 5010 is VPUNN's `NPU_5_0`** is still an assumption (ADR
+    0047).
+11. **The C++ coverage route** (ADR 0043): the floor is local only.
+12. **What drives the NPU's clock**: the settle is measured, not
     explained (`docs/MEASUREMENT.md`).
-12. **The torchvision weights' licence** (ADR 0030).
-13. **The regression check's device time band can go red under sustained
-    load.** It happened once, in the orchestrator's full pytest run at
-    4f41792: same blob, both sessions out of band, and a pass when the
-    test ran alone. Find out what changes the NPU's clock after long load
-    (see item 11) before relying on that test in a long run.
+13. **Energy** needs an NPU power domain readable without elevation (ADR
+    0042).
+14. **The torchvision weights' licence** (ADR 0030).
 
 ## What the next phase starts from
 
@@ -188,19 +177,24 @@ The open questions, turned into the post-release list:
   lives in `C:\dev\n0\work\n4\fix`, `n4c` and `device-run-2`). The
   validator's `idu_workloads` checks every variant's IDU workload against
   the input its output needs (PLAN-22).
-- Next free ids: ADR 0068, defect D-0114.
+- `scripts/r310_regression.py run --work DIR` recompiles every default
+  path blob 3.0.0 recorded offline, and the four native blobs that ran,
+  with the NPU hidden, and compares them byte for byte.
+- Next free ids: ADR 0069, defect D-0114.
 
 ## Next command
 
 For the orchestrator, after reviewing the branch: push
-`phase/v3-n4c2-device-run` and merge by PR (check `main` first). Then ask
-the owner whether to release Option 2 as 3.1.0; if so, the release
-follows `docs/RELEASE.md` on the 3.x line. After that, the post-release
-list above: the cost model's second round, the optional real ImageNet
-step and the rest. Locally, the checks without the device:
+`phase/v3-r310-release`, open the PR to `main` (check `main` first), let
+CI and `report.yml` run (the PDF artifact `npu-mlir-report`), merge, then
+tag `v3.1.0` on the merge and publish the GitHub release with that PDF.
+After that, the post-release list above. Locally, the checks without the
+device:
 
 ```
-.venv\Scripts\python -m pytest -m "not npu" test/Python/test_n4c_device_run.py test/Python/test_n4_device_run.py test/Python/test_predictions.py
+set ZE_ENABLE_ALT_DRIVERS=C:\dev\n0\no-driver\ze_no_driver.dll
+.venv\Scripts\python scripts\r310_regression.py check
+.venv\Scripts\python report\scripts\results_to_tex.py --check
 .venv\Scripts\python scripts\readme_measured.py --check
 .venv\Scripts\python -m pytest -m "not npu"
 ```
